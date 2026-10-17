@@ -21,26 +21,35 @@ import {
 
 const register = async (req, res) => {
     try {
-        const { email, password, name } = req.body;
-        const [first_name, ...rest] = (name || '').split(' ');
-        const last_name = rest.join(' ') || first_name;
-        
-        if(!validator.isEmail(email)) 
-            throw new Error("Invalid email address");
+        console.log('register body:', req.body);   // مؤقت للتشخيص، امسحيه بعدين
 
-        if(!validator.isStrongPassword(password))
-            throw new Error("Password is not strong enough");
+        const { password, name } = req.body;
+        const email = req.body.email?.trim().toLowerCase();
+       let first_name = req.body.first_name?.trim();
+let last_name = req.body.last_name?.trim();
+
+if (!first_name && name) {
+    const [f, ...rest] = name.trim().split(/\s+/);
+    first_name = f;
+    last_name = last_name || rest.join(' ') || f;
+}
+        if (!email || !validator.isEmail(email))
+            return res.status(400).json({ success: false, message: "Invalid email address" });
+
+        if (!password || !validator.isStrongPassword(password))
+            return res.status(400).json({ success: false, message: "Password is not strong enough" });
 
         const exits = await retrieveUserByEmail(email);
-        if(exits) 
-            return res.status(400).json({ message: "User already exists"});
-        
+        if (exits)
+            return res.status(400).json({ success: false, message: "User already exists" });
+
         const password_hash = await bcrypt.hash(password, 10);
-        const OTPCode = Math.floor(100000 + 900000 * Math.random());
+        const OTPCode = String(Math.floor(100000 + 900000 * Math.random()));
         const OTPCodeExpiryDate = Date.now() + 3 * 60 * 1000;
-        
-        const user_id = await createUser({ 
+
+        const user_id = await createUser({
             ...req.body,
+            email,
             first_name,
             last_name,
             role: 'passenger',
@@ -54,13 +63,12 @@ const register = async (req, res) => {
         const payload = { email, user_id, role: 'passenger' };
         const token = setupResponse(res, payload);
 
-        // Fixed S-05: non-blocking — email failure must not fail the registration
         sendVerificationEmail(email, OTPCode).catch(err =>
             console.error('Verification email failed:', err)
         );
 
-        return res.status(201).json({ 
-            success: true, 
+        return res.status(201).json({
+            success: true,
             message: "User created successfully",
             token,
             user: {
@@ -69,10 +77,9 @@ const register = async (req, res) => {
                 OTPCode: undefined,
                 OTPCodeExpiryDate: undefined,
                 refresh_token: undefined
-            } 
+            }
         });
 
-        
     } catch (error) {
         console.error("Error in register controller", error);
         return res.status(500).json({ success: false, message: "The registration has failed" });
