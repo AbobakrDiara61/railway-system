@@ -15,5 +15,5 @@ export const authorizeRoles = (...roles) => {
   };
 };
 
-export const adminOnly = authorizeRoles("admin", "super_admin");
+export const adminOnly = authorizeRoles("admin","super_admin");
 export const superAdminOnly = authorizeRoles("super_admin");

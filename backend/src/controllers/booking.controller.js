@@ -9,21 +9,41 @@ import {
     retrieveBookingHistoryForUser,
     cancelBooking,
     retrieveUserBookingById,
-
 } from '../queries/booking.repository.js';
+
+const ADMIN_ROLES = ['admin', 'super_admin'];
+
+// true when a value is missing or an empty string (0 is a valid value)
+const isBlank = (v) => v === undefined || v === null || v === '';
 
 const createBookingHandler = async (req, res) => {
     try {
-        const { total_amount, payment_status, payment_method, payment_transaction_id, status} = req.body;
-        if(
-            !total_amount ||
-            !payment_status ||
-            !payment_method ||
-            !payment_transaction_id ||
-            !status
+        // Take ONLY the fields we need. Never spread req.body into the DB call,
+        // otherwise a client could overwrite user_id or any other column.
+        const { total_amount, payment_status, payment_method, payment_transaction_id, status } = req.body;
+
+        if (
+            isBlank(total_amount) ||
+            isBlank(payment_status) ||
+            isBlank(payment_method) ||
+            isBlank(payment_transaction_id) ||
+            isBlank(status)
         )
             return res.status(400).json({ success: false, message: "All fields are required" });
-        const id = await createBooking({ user_id: req.user.user_id, ...req.body});
+
+        const amount = Number(total_amount);
+        if (!Number.isFinite(amount) || amount <= 0)
+            return res.status(400).json({ success: false, message: "total_amount must be a positive number" });
+
+        const id = await createBooking({
+            user_id: req.user.user_id,   // always from the verified token
+            total_amount: amount,
+            payment_status,
+            payment_method,
+            payment_transaction_id,
+            status,
+        });
+
         const newBooking = await retrieveBooking(id);
         return res.status(201).json({ success: true, message: "Booking created successfully", booking: newBooking });
     } catch (error) {
@@ -32,14 +52,17 @@ const createBookingHandler = async (req, res) => {
     }
 }
 
+// Admin only (enforced in the route)
 const updateBookingHandler = async (req, res) => {
     try {
         const { bookingId, total_amount, payment_status, payment_method } = req.body;
-        if(!bookingId || !total_amount || !payment_status || !payment_method)
+        if (isBlank(bookingId) || isBlank(total_amount) || isBlank(payment_status) || isBlank(payment_method))
             return res.status(400).json({ success: false, message: "All fields are required" });
-        const result = await updateBooking(req.body);
-        if(result.affectedRows === 0) 
+
+        const result = await updateBooking({ bookingId, total_amount, payment_status, payment_method });
+        if (result.affectedRows === 0)
             return res.status(404).json({ success: false, message: "Booking not found" });
+
         const updatedBooking = await retrieveBooking(bookingId);
         return res.status(200).json({ success: true, message: "Booking updated successfully", booking: updatedBooking });
     } catch (error) {
@@ -51,10 +74,10 @@ const updateBookingHandler = async (req, res) => {
 const deleteBookingHandler = async (req, res) => {
     try {
         const { id } = req.params;
-        if(!id)
+        if (!id)
             return res.status(400).json({ success: false, message: "Booking ID is required" });
         const result = await deleteBooking(id);
-        if(result.affectedRows === 0)
+        if (result.affectedRows === 0)
             return res.status(404).json({ success: false, message: "Booking not found" });
         return res.status(200).json({ success: true, message: "Booking deleted successfully" });
     } catch (error) {
@@ -63,11 +86,10 @@ const deleteBookingHandler = async (req, res) => {
     }
 }
 
+// An empty list is a normal result, so these return 200 + [] instead of 404.
 const getAllBookings = async (req, res) => {
     try {
         const bookings = await retrieveAllBookings();
-        if(bookings.length === 0) 
-            return res.status(404).json({ success: false, message: "No bookings found" });
         return res.status(200).json({ success: true, message: "All bookings retrieved successfully", bookings });
     } catch (error) {
         console.error({ message: "Error happened in getAllBookings", error });
@@ -78,8 +100,6 @@ const getAllBookings = async (req, res) => {
 const getUserBookings = async (req, res) => {
     try {
         const bookings = await retrieveUserBookings(req.user.user_id);
-        if(bookings.length === 0) 
-            return res.status(404).json({ success: false, message: "No bookings found for this user" });
         return res.status(200).json({ success: true, message: "User bookings retrieved successfully", bookings });
     } catch (error) {
         console.error({ message: "Error happened in getUserBookings", error });
@@ -91,14 +111,14 @@ const getUserBookingById = async (req, res) => {
     try {
         const { user_id } = req.user;
         const { booking_id } = req.params;
-        if(!booking_id)
+        if (!booking_id)
             return res.status(400).json({ success: false, message: "Booking ID is required" });
         const booking = await retrieveUserBookingById(user_id, booking_id);
-        if(booking.length === 0) 
-            return res.status(404).json({ success: false, message: "No bookings found for this user" });
-        return res.status(200).json({ success: true, message: "User bookings retrieved successfully", booking: booking[0] });
+        if (booking.length === 0)
+            return res.status(404).json({ success: false, message: "Booking not found" });
+        return res.status(200).json({ success: true, message: "Booking retrieved successfully", booking: booking[0] });
     } catch (error) {
-        console.error({ message: "Error happened in getBookingById", error });
+        console.error({ message: "Error happened in getUserBookingById", error });
         return res.status(500).json({ success: false, message: "Failed to retrieve user's booking" });
     }
 }
@@ -106,8 +126,6 @@ const getUserBookingById = async (req, res) => {
 const getBookingHistory = async (req, res) => {
     try {
         const bookingHistory = await retrieveBookingHistory();
-        if(bookingHistory.length === 0) 
-            return res.status(404).json({ success: false, message: "No booking history found" });
         return res.status(200).json({ success: true, message: "Booking history retrieved successfully", bookingHistory });
     } catch (error) {
         console.error({ message: "Error happened in getBookingHistory", error });
@@ -118,8 +136,6 @@ const getBookingHistory = async (req, res) => {
 const getBookingHistoryForUser = async (req, res) => {
     try {
         const bookingHistory = await retrieveBookingHistoryForUser(req.user.user_id);
-        if(bookingHistory.length === 0) 
-            return res.status(404).json({ success: false, message: "No booking history found for this user" });
         return res.status(200).json({ success: true, message: "Booking history retrieved successfully", bookingHistory });
     } catch (error) {
         console.error({ message: "Error happened in getBookingHistoryForUser", error });
@@ -130,14 +146,26 @@ const getBookingHistoryForUser = async (req, res) => {
 const cancelBookingHandler = async (req, res) => {
     try {
         const { id } = req.params;
-        if(!id)
+        if (!id)
             return res.status(400).json({ success: false, message: "Booking ID is required" });
+
+        // Ownership check: a passenger can only cancel their OWN booking.
+        // Admins can cancel any booking.
+        const isAdmin = ADMIN_ROLES.includes(req.user.role);
+        if (!isAdmin) {
+            const mine = await retrieveUserBookingById(req.user.user_id, id);
+            if (mine.length === 0)
+                return res.status(404).json({ success: false, message: "Booking not found" });
+            if (mine[0].status === 'cancelled')
+                return res.status(400).json({ success: false, message: "Booking is already cancelled" });
+        }
+
         const result = await cancelBooking(id);
-        if(result.affectedRows === 0)
+        if (result.affectedRows === 0)
             return res.status(404).json({ success: false, message: "Booking not found" });
         return res.status(200).json({ success: true, message: "Booking cancelled successfully" });
     } catch (error) {
-        console.error({ message: "Error happened in cancelBooking", error });
+        console.error({ message: "Error happened in cancelBookingHandler", error });
         return res.status(500).json({ success: false, message: "Failed to cancel booking" });
     }
 }

@@ -17,8 +17,10 @@ router.post('/', protect, createTicketHandler);
 router.put('/', protect, adminOnly, updateTicketHandler);
 router.put('/cancel/:id', protect, cancelTicketHandler);
 router.delete('/:id', protect, adminOnly, deleteTicketHandler);
-router.get('/:id', protect, getTicketById);
 router.get('/', protect, adminOnly, getAllTickets);
+// IMPORTANT: '/bookings' must be declared BEFORE '/:id',
+// otherwise Express treats "bookings" as an id and never reaches this route.
 router.get('/bookings', protect, adminOnly, getTicketsBookingDetails);
+router.get('/:id', protect, getTicketById);
 
 export default router

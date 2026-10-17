@@ -7,41 +7,76 @@ import {
     retrieveAllTickets,
     retrieveTicketsBookingDetails
 } from "../queries/ticket.repository.js";
+import { retrieveUserBookingById } from "../queries/booking.repository.js";
+
+const ADMIN_ROLES = ['admin', 'super_admin'];
+
+// true when a value is missing or an empty string (0 is a valid value)
+const isBlank = (v) => v === undefined || v === null || v === '';
+
+// Admins can touch any booking; a passenger only their own.
+const ownsBooking = async (user, booking_id) => {
+    if (ADMIN_ROLES.includes(user.role)) return true;
+    const own = await retrieveUserBookingById(user.user_id, booking_id);
+    return own.length > 0;
+};
 
 const createTicketHandler = async (req, res) => {
     try {
-        const { 
+        // Take ONLY the fields we need (no passing req.body straight to the DB)
+        const {
             booking_id,
             journey_id,
             seat_id,
             passenger_name,
             passenger_national_id,
             price_paid,
-            status
+            status = 'valid'
         } = req.body;
-        if(!booking_id || !journey_id || !seat_id || !passenger_name || !passenger_national_id || !price_paid || !status) 
+
+        if (
+            isBlank(booking_id) || isBlank(journey_id) || isBlank(seat_id) ||
+            isBlank(passenger_name) || isBlank(passenger_national_id) || isBlank(price_paid)
+        )
             return res.status(400).json({ success: false, message: "All fields are required" });
-        
-        const id = await createTicket(req.body);
+
+        const price = Number(price_paid);
+        if (!Number.isFinite(price) || price < 0)
+            return res.status(400).json({ success: false, message: "price_paid must be a valid number" });
+
+        // The booking must belong to the logged-in user
+        if (!(await ownsBooking(req.user, booking_id)))
+            return res.status(404).json({ success: false, message: "Booking not found" });
+
+        const id = await createTicket({
+            booking_id, journey_id, seat_id,
+            passenger_name, passenger_national_id,
+            price_paid: price, status
+        });
         const newTicket = await retrieveTicketById(id);
         return res.status(201).json({ success: true, message: "Ticket created successfully", ticket: newTicket });
     } catch (error) {
+        // Duplicate key: the seat is taken (BR: no double-booking) -> 409, not 500
+        if (error.code === 'ER_DUP_ENTRY') {
+            const msg = String(error.sqlMessage || '');
+            if (msg.includes('uq_seat_journey'))
+                return res.status(409).json({ success: false, message: "Seat already reserved for this journey" });
+            return res.status(409).json({ success: false, message: "Duplicate ticket data (check passenger national ID)" });
+        }
         console.error({ message: "Error happened in createTicketHandler", error });
         return res.status(500).json({ success: false, message: "Failed to create ticket." });
     }
 }
 
+// Admin only (enforced in the route)
 const updateTicketHandler = async (req, res) => {
     try {
-        const { 
-            status,
-            ticket_id,
-        } = req.body;
-        if(!status || !ticket_id)
+        const { status, ticket_id } = req.body;
+        if (isBlank(status) || isBlank(ticket_id))
             return res.status(400).json({ success: false, message: "All fields are required" });
-        
-        const result = await updateTicket(req.body);
-        if(result.affectedRows === 0) 
+
+        const result = await updateTicket({ status, ticket_id });
+        if (result.affectedRows === 0)
             return res.status(404).json({ success: false, message: "Ticket not found" });
         const updatedTicket = await retrieveTicketById(ticket_id);
         return res.status(200).json({ success: true, message: "Ticket updated successfully", ticket: updatedTicket });
@@ -54,13 +89,13 @@ const updateTicketHandler = async (req, res) => {
 const deleteTicketHandler = async (req, res) => {
     try {
         const { id } = req.params;
-        if(!id)
+        if (!id)
             return res.status(400).json({ success: false, message: "Ticket ID is required" });
-        
+
         const result = await deleteTicket(id);
-        if(result.affectedRows === 0)
+        if (result.affectedRows === 0)
             return res.status(404).json({ success: false, message: "Ticket not found" });
-        
+
         return res.status(200).json({ success: true, message: "Ticket deleted successfully" });
     } catch (error) {
         console.error({ message: "Error happened in deleteTicketHandler", error });
@@ -71,11 +106,18 @@ const deleteTicketHandler = async (req, res) => {
 const cancelTicketHandler = async (req, res) => {
     try {
         const { id } = req.params;
-        if(!id)
+        if (!id)
             return res.status(400).json({ success: false, message: "Ticket ID is required" });
-        
+
+        // Ownership check: only the ticket's booking owner (or an admin) can cancel
+        const ticket = await retrieveTicketById(id);
+        if (ticket.length === 0 || !(await ownsBooking(req.user, ticket[0].booking_id)))
+            return res.status(404).json({ success: false, message: "Ticket not found" });
+        if (ticket[0].status === 'cancelled')
+            return res.status(400).json({ success: false, message: "Ticket is already cancelled" });
+
         const result = await cancelTicket(id);
-        if(result.affectedRows === 0)
+        if (result.affectedRows === 0)
             return res.status(404).json({ success: false, message: "Ticket not found" });
         const cancelledTicket = await retrieveTicketById(id);
         return res.status(200).json({ success: true, message: "Ticket cancelled successfully", ticket: cancelledTicket });
@@ -88,11 +130,12 @@ const cancelTicketHandler = async (req, res) => {
 const getTicketById = async (req, res) => {
     try {
         const { id } = req.params;
-        if(!id)
+        if (!id)
             return res.status(400).json({ success: false, message: "Ticket ID is required" });
 
         const ticket = await retrieveTicketById(id);
-        if(ticket.length === 0)
+        // Same 404 for "doesn't exist" and "not yours", so ids can't be probed
+        if (ticket.length === 0 || !(await ownsBooking(req.user, ticket[0].booking_id)))
             return res.status(404).json({ success: false, message: "Ticket not found" });
 
         return res.status(200).json({ success: true, message: "Ticket found successfully", ticket });
@@ -102,11 +145,10 @@ const getTicketById = async (req, res) => {
     }
 }
 
+// An empty list is a normal result, so these return 200 + [] instead of 404.
 const getAllTickets = async (req, res) => {
     try {
         const tickets = await retrieveAllTickets();
-        if(tickets.length === 0)
-            return res.status(404).json({ success: false, message: "No tickets found" });
         return res.status(200).json({ success: true, message: "All tickets found successfully", tickets });
     } catch (error) {
         console.error({ message: "Error happened in getAllTickets", error });
@@ -117,8 +159,6 @@ const getAllTickets = async (req, res) => {
 const getTicketsBookingDetails = async (req, res) => {
     try {
         const ticketsBookingDetails = await retrieveTicketsBookingDetails();
-        if(ticketsBookingDetails.length === 0)
-            return res.status(404).json({ success: false, message: "No tickets booking details found" });
         return res.status(200).json({ success: true, message: "All tickets booking details found successfully", ticketsBookingDetails });
     } catch (error) {
         console.error({ message: "Error happened in getTicketsBookingDetails", error });
