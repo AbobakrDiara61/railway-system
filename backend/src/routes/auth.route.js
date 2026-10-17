@@ -6,7 +6,10 @@ import {
     deleteAccount,
     verifyOTP,
     generateOTPCode,
-    isAuthenticated
+    isAuthenticated,
+    changePassword,
+    getProfile,
+    updateProfile,
 } from "../controllers/auth.controller.js"
 import { protect } from '../middlewares/authMiddleware.js';
 
@@ -20,4 +23,9 @@ router.post("/generate-otp", protect, generateOTPCode);
 router.delete("/delete-account", protect, deleteAccount);
 router.get("/is-authenticated", protect, isAuthenticated);
 
-export default router
+// Profile and password management
+router.get("/profile", protect, getProfile);
+router.put("/profile", protect, updateProfile);
+router.put("/change-password", protect, changePassword);
+
+export default router;

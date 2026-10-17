@@ -1,5 +1,6 @@
 import {
     createBooking,
+    createBookingWithTickets,
     updateBooking,
     deleteBooking,
     retrieveBooking,
@@ -18,9 +19,18 @@ const isBlank = (v) => v === undefined || v === null || v === '';
 
 const createBookingHandler = async (req, res) => {
     try {
-        // Take ONLY the fields we need. Never spread req.body into the DB call,
-        // otherwise a client could overwrite user_id or any other column.
-        const { total_amount, payment_status, payment_method, payment_transaction_id, status } = req.body;
+        const {
+            journey_id,
+            seats,
+            seat_ids,
+            passenger_name,
+            passenger_national_id,
+            total_amount,
+            payment_status,
+            payment_method,
+            payment_transaction_id,
+            status
+        } = req.body;
 
         if (
             isBlank(total_amount) ||
@@ -35,20 +45,65 @@ const createBookingHandler = async (req, res) => {
         if (!Number.isFinite(amount) || amount <= 0)
             return res.status(400).json({ success: false, message: "total_amount must be a positive number" });
 
-        const id = await createBooking({
-            user_id: req.user.user_id,   // always from the verified token
-            total_amount: amount,
-            payment_status,
-            payment_method,
-            payment_transaction_id,
-            status,
-        });
+        // Normalize seats if provided
+        let normalizedSeats = null;
+        if (Array.isArray(seats) && seats.length > 0) {
+            normalizedSeats = seats.map((s, idx) => ({
+                seat_id: s.seat_id,
+                passenger_name: s.passenger_name || passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
+                passenger_national_id: s.passenger_national_id || passenger_national_id || `ID-${req.user.user_id}-${s.seat_id}-${Date.now()}`
+            }));
+        } else if (Array.isArray(seat_ids) && seat_ids.length > 0) {
+            normalizedSeats = seat_ids.map((seatId, idx) => ({
+                seat_id: seatId,
+                passenger_name: passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
+                passenger_national_id: passenger_national_id || `ID-${req.user.user_id}-${seatId}-${Date.now()}`
+            }));
+        }
+
+        let id;
+        if (journey_id && normalizedSeats && normalizedSeats.length > 0) {
+            id = await createBookingWithTickets({
+                user_id: req.user.user_id,
+                journey_id: Number(journey_id),
+                seats: normalizedSeats,
+                total_amount: amount,
+                payment_status,
+                payment_method,
+                payment_transaction_id,
+                status,
+            });
+        } else {
+            id = await createBooking({
+                user_id: req.user.user_id,
+                total_amount: amount,
+                payment_status,
+                payment_method,
+                payment_transaction_id,
+                status,
+            });
+        }
 
         const newBooking = await retrieveBooking(id);
-        return res.status(201).json({ success: true, message: "Booking created successfully", booking: newBooking });
+        return res.status(201).json({
+            success: true,
+            message: "Booking created successfully",
+            booking: newBooking,
+            booking_id: id
+        });
     } catch (error) {
+        if (error.code === 'SEAT_ALREADY_BOOKED' || error.statusCode === 409) {
+            return res.status(409).json({ success: false, message: error.message });
+        }
+        if (error.code === 'ER_DUP_ENTRY') {
+            const msg = String(error.sqlMessage || '');
+            if (msg.includes('uq_seat_journey')) {
+                return res.status(409).json({ success: false, message: "Seat already reserved for this journey" });
+            }
+            return res.status(409).json({ success: false, message: "Duplicate passenger national ID or seat entry" });
+        }
         console.error({ message: "Error happened in createBookingHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to create booking" });
+        return res.status(500).json({ success: false, message: error.message || "Failed to create booking" });
     }
 }
 

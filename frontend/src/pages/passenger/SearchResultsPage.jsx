@@ -132,6 +132,7 @@ export function SearchResultsPage() {
   // URL params used as initial filter values
   const urlFrom = params.get('from') ?? '';
   const urlTo   = params.get('to')   ?? '';
+  const urlDate = params.get('date') ?? '';
 
   // ── Data state ──
   const [allJourneys, setAllJourneys] = useState([]);
@@ -162,13 +163,17 @@ export function SearchResultsPage() {
         let raw = [];
 
         if (urlFrom && urlTo) {
-          // Directed search
-          const res = await searchTrains({ from: urlFrom, to: urlTo });
-          raw = Array.isArray(res?.data) ? res.data : [];
+          // Directed search with optional travel date
+          const res = await searchTrains({
+            from: urlFrom,
+            to: urlTo,
+            ...(urlDate ? { date: urlDate } : {}),
+          });
+          raw = Array.isArray(res?.data?.data) ? res.data.data : Array.isArray(res?.data) ? res.data : [];
         } else {
           // No route specified — load all scheduled journeys
           const res = await getScheduledTrainJourneys();
-          raw = Array.isArray(res?.data?.data) ? res.data.data : [];
+          raw = Array.isArray(res?.data?.data) ? res.data.data : Array.isArray(res?.data) ? res.data : [];
         }
 
         if (!cancelled) {

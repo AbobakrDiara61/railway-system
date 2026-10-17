@@ -186,7 +186,7 @@ export const createUser = async (user) => {
     }
 }
 
-// Updating user (admin only) 
+// Updating user password
 export const updateUsersPassword = async (user) => {
     const { 
         password_hash, 
@@ -197,14 +197,32 @@ export const updateUsersPassword = async (user) => {
             UPDATE users
             SET password_hash = ?
             WHERE user_id = ?;
-        `, [password_hash, user_id])
+        `, [password_hash, user_id]);
         return {
             info: updatedUser.info,
             affectedRows: updatedUser.affectedRows
         };
     } catch (error) {
-        console.log("Error happened in updateUser query");
-        console.error(error);
+        console.error("Error happened in updateUsersPassword query", error);
+        throw error;
+    }
+}
+
+// Updating user profile (name, email, phone)
+export const updateUserProfile = async ({ user_id, first_name, last_name, email, phone }) => {
+    try {
+        const [result] = await pool.query(`
+            UPDATE users
+            SET first_name = COALESCE(?, first_name),
+                last_name = COALESCE(?, last_name),
+                email = COALESCE(?, email),
+                phone = COALESCE(?, phone)
+            WHERE user_id = ?;
+        `, [first_name || null, last_name || null, email || null, phone || null, user_id]);
+        return result;
+    } catch (error) {
+        console.error("Error happened in updateUserProfile query", error);
+        throw error;
     }
 }
 

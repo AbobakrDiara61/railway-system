@@ -161,6 +161,93 @@ export const createBooking = async (booking) => {
     }
 }
 
+// Transactional booking + tickets creation with double-booking prevention
+export const createBookingWithTickets = async ({
+    user_id,
+    journey_id,
+    seats,
+    total_amount,
+    payment_status,
+    payment_method,
+    payment_transaction_id,
+    status
+}) => {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+
+        if (!Array.isArray(seats) || seats.length === 0) {
+            const err = new Error("No seats specified for this booking");
+            err.statusCode = 400;
+            throw err;
+        }
+
+        const seatIds = seats.map(s => s.seat_id);
+
+        // Lock & check if any seat is already booked (and not cancelled) for this journey
+        const [takenSeats] = await conn.query(
+            `SELECT tk.seat_id, s.seat_number 
+             FROM ticket tk
+             JOIN seat s ON s.seat_id = tk.seat_id
+             WHERE tk.journey_id = ? AND tk.seat_id IN (?) AND tk.status <> 'cancelled'
+             FOR UPDATE`,
+            [journey_id, seatIds]
+        );
+
+        if (takenSeats.length > 0) {
+            const seatNames = takenSeats.map(ts => ts.seat_number || ts.seat_id).join(', ');
+            const err = new Error(`Seat(s) ${seatNames} already reserved for this journey`);
+            err.code = 'SEAT_ALREADY_BOOKED';
+            err.statusCode = 409;
+            throw err;
+        }
+
+        // Insert into booking table
+        const [newBooking] = await conn.query(
+            `INSERT INTO booking (user_id, total_amount, payment_status, payment_method, payment_transaction_id, status)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [user_id, total_amount, payment_status, payment_method, payment_transaction_id, status]
+        );
+        const bookingId = newBooking.insertId;
+
+        // Insert or reactivate ticket for each seat
+        const pricePerSeat = Number((Number(total_amount) / seats.length).toFixed(2));
+
+        for (const seat of seats) {
+            const { seat_id, passenger_name, passenger_national_id } = seat;
+
+            const [existing] = await conn.query(
+                `SELECT ticket_id FROM ticket WHERE journey_id = ? AND seat_id = ?`,
+                [journey_id, seat_id]
+            );
+
+            if (existing.length > 0) {
+                await conn.query(
+                    `UPDATE ticket 
+                     SET booking_id = ?, passenger_name = ?, passenger_national_id = ?, price_paid = ?, status = 'valid'
+                     WHERE ticket_id = ?`,
+                    [bookingId, passenger_name, passenger_national_id, pricePerSeat, existing[0].ticket_id]
+                );
+            } else {
+                await conn.query(
+                    `INSERT INTO ticket (booking_id, journey_id, seat_id, passenger_name, passenger_national_id, price_paid, status)
+                     VALUES (?, ?, ?, ?, ?, ?, 'valid')`,
+                    [bookingId, journey_id, seat_id, passenger_name, passenger_national_id, pricePerSeat]
+                );
+            }
+        }
+
+        await conn.commit();
+        return bookingId;
+    } catch (error) {
+        await conn.rollback();
+        console.error("Error in createBookingWithTickets transaction", error);
+        throw error;
+    } finally {
+        conn.release();
+    }
+};
+
 // Updating booking information (admin only)
 export const updateBooking = async (booking) => {
     const { bookingId, total_amount, payment_status, payment_method } = booking;

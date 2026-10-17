@@ -1,4 +1,3 @@
-//Done
 import {
   retrieveAllTrains,
   retrieveTrainByStatus,
@@ -8,6 +7,9 @@ import {
   retrieveSpecificTrainJourney,
   retrieveTrainCapacity,
   retrieveScheduledTrainJourneys,
+  createTrain,
+  updateTrain,
+  deleteTrain,
 } from "../queries/train.repository.js";
 
 // GET /api/trains
@@ -88,10 +90,10 @@ export const getScheduledTrainJourneys = async (req, res) => {
   }
 };
 
-// GET /api/trains/search?from=Cairo&to=Alexandria&status=scheduled
+// GET /api/trains/search?from=Cairo&to=Alexandria&date=2026-10-17&status=scheduled
 export const searchTrains = async (req, res) => {
   try {
-    const { from, to, status = "scheduled" } = req.query;
+    const { from, to, date, status = "scheduled" } = req.query;
 
     if (!from || !to) {
       return res.status(400).json({
@@ -103,13 +105,14 @@ export const searchTrains = async (req, res) => {
     const trains = await retrieveSpecificTrainJourney({
       originCity: from,
       destinationCity: to,
+      date,
       status,
     });
 
     if (!trains || trains.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "No trains found between these cities",
+        message: "No trains found matching criteria",
       });
     }
 
@@ -125,6 +128,71 @@ export const getTrainCapacity = async (req, res) => {
     const capacity = await retrieveTrainCapacity();
     res.status(200).json({ success: true, data: capacity });
   } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// POST /api/trains (admin only)
+export const createTrainHandler = async (req, res) => {
+  try {
+    const { train_number, type, driver_name, status = "active" } = req.body;
+    if (!train_number || !type || !driver_name) {
+      return res.status(400).json({
+        success: false,
+        message: "train_number, type, and driver_name are required",
+      });
+    }
+    const newTrainId = await createTrain({ train_number, type, driver_name, status });
+    return res.status(201).json({
+      success: true,
+      message: "Train created successfully",
+      train_id: newTrainId,
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ success: false, message: "Train number already exists" });
+    }
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PUT /api/trains/:id (admin only)
+export const updateTrainHandler = async (req, res) => {
+  try {
+    const train_id = req.params.id || req.body.train_id;
+    const { train_number, type, driver_name, status } = req.body;
+    if (!train_id) {
+      return res.status(400).json({ success: false, message: "train_id is required" });
+    }
+    const result = await updateTrain({ train_id, train_number, type, driver_name, status });
+    if (!result || result.affectedRows === 0) {
+      return res.status(404).json({ success: false, message: "Train not found or no changes made" });
+    }
+    return res.status(200).json({ success: true, message: "Train updated successfully" });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// DELETE /api/trains/:id (admin only)
+export const deleteTrainHandler = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ success: false, message: "train_id is required" });
+    }
+    const affected = await deleteTrain(id);
+    if (!affected) {
+      return res.status(404).json({ success: false, message: "Train not found" });
+    }
+    return res.status(200).json({ success: true, message: "Train deleted successfully" });
+  } catch (error) {
+    if (error.code === "ER_ROW_IS_REFERENCED_2") {
+      return res.status(409).json({
+        success: false,
+        message: "Cannot delete train because it is referenced in journeys or carriages",
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };

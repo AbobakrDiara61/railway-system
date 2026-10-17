@@ -113,9 +113,9 @@ export const retrieveScheduledTrainJourneys = async () => {
 }
 
 export const retrieveSpecificTrainJourney = async (params) => {
-    const { originCity, destinationCity, status } = params;
+    const { originCity, destinationCity, date, status = "scheduled" } = params;
     try {
-        const [trains, _] = await pool.query(`
+        let query = `
             SELECT DISTINCT t.train_id, t.train_number, t.type, 
                 j.journey_id, j.departure_date_time, j.arrival_date_time, route_name,
                 r.distance_km, s1.station_name as origin, s2.station_name as destination
@@ -127,12 +127,22 @@ export const retrieveSpecificTrainJourney = async (params) => {
             WHERE S1.city = ? 
                 AND S2.city = ?
                 AND j.status = ?
-            ORDER BY j.departure_date_time;
-        `, [originCity, destinationCity, status])
+                AND j.departure_date_time > NOW()
+        `;
+        const queryParams = [originCity, destinationCity, status];
+
+        if (date) {
+            query += ` AND DATE(j.departure_date_time) = ?`;
+            queryParams.push(date);
+        }
+
+        query += ` ORDER BY j.departure_date_time;`;
+
+        const [trains, _] = await pool.query(query, queryParams);
         return trains;
     } catch (error) {
-        console.log("Error happened in retrieveSpecificTrainJourney query");
-        console.error(error);
+        console.error("Error happened in retrieveSpecificTrainJourney query", error);
+        throw error;
     }
 }
 
@@ -170,8 +180,8 @@ export const createTrain = async (train) => {
         `, [train_number, type, driver_name, status])
         return newTrain.insertId;
     } catch (error) {
-        console.log("Error happened in createTrain query");
-        console.error(error);
+        console.error("Error happened in createTrain query", error);
+        throw error;
     }
 }
 
@@ -195,8 +205,8 @@ export const updateTrain = async (train) => {
             affectedRows: updatedTrain.affectedRows
         };
     } catch (error) {
-        console.log("Error happened in updateTrain query");
-        console.error(error);
+        console.error("Error happened in updateTrain query", error);
+        throw error;
     }
 }
 
@@ -209,8 +219,8 @@ export const deleteTrain = async (trainId) => {
         `, [trainId])
         return deletedTrain.affectedRows;
     } catch (error) {
-        console.log("Error happened in deleteTrain query");
-        console.error(error);
+        console.error("Error happened in deleteTrain query", error);
+        throw error;
     }
 }
 

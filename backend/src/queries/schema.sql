@@ -117,7 +117,7 @@ CREATE TABLE ticket (
     passenger_name VARCHAR(200) NOT NULL,
     passenger_national_id VARCHAR(50) NOT NULL UNIQUE,
     price_paid DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    status VARCHAR(50) NOT NULL DEFAULT 'valid',
+    status VARCHAR(50) NOT NULL DEFAULT 'valid', -- 'valid', 'cancelled'
     PRIMARY KEY (ticket_id),
     FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
         ON DELETE CASCADE ON UPDATE CASCADE,

@@ -118,15 +118,15 @@ export const retrieveJourneySeats = async (journeyId) => {
              JOIN train t ON j.train_id = t.train_id
              JOIN carriage c ON c.train_id = t.train_id
              JOIN seat s ON s.carriage_id = c.carriage_id
-             LEFT JOIN ticket tk ON tk.seat_id = s.seat_id AND tk.journey_id = j.journey_id
+             LEFT JOIN ticket tk ON tk.seat_id = s.seat_id AND tk.journey_id = j.journey_id AND tk.status <> 'cancelled'
              WHERE j.journey_id = ?
              ORDER BY c.carriage_number, s.seat_number`,
             [journeyId]
         );
         return rows;
     } catch (error) {
-        console.log("Error happened in retrieveJourneySeats query");
-        console.error(error);
+        console.error("Error happened in retrieveJourneySeats query", error);
+        throw error;
     }
 }
 

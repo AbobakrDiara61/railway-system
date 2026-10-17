@@ -3,6 +3,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CreditCard, CheckCircle, ChevronRight, ArrowLeft } from 'lucide-react';
 import { createBooking } from '../../api/bookings.api';
+import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
 import { PageBackground } from '../../components/ui/PageBackground';
 import bookingBg from '../../assets/booking_flow_background.png';
@@ -25,6 +26,7 @@ export function BookingPage() {
   const navigate  = useNavigate();
   const { id }    = useParams();
   const location  = useLocation();
+  const { user }  = useAuthStore();
  
   const { selectedSeats = [], total = 0, journey = null } = location.state ?? {};
 
@@ -33,6 +35,17 @@ export function BookingPage() {
   const [loading,   setLoading]   = useState(false);
   const [card,      setCard]      = useState({ number:'', expiry:'', cvv:'', name:'' });
  
+  const [passengers, setPassengers] = useState(() => {
+    const initial = {};
+    selectedSeats.forEach((s, idx) => {
+      initial[s.seat_id] = {
+        name: idx === 0 ? (user?.full_name || '') : '',
+        national_id: idx === 0 ? (user?.national_id || '') : '',
+      };
+    });
+    return initial;
+  });
+
   const journeyDisplay = {
     train: journey?.train_number ?? journey?.train_id ?? '—',
     from:  journey?.origin_station_name ?? '—',
@@ -43,11 +56,39 @@ export function BookingPage() {
     seats: selectedSeats.map(s => s.seat_number).join(', ') || '—',
   };
 
+  const handleContinue = () => {
+    if (step === 2) {
+      if (!selectedSeats.length) {
+        toast.error('No seats selected.');
+        return;
+      }
+      for (const s of selectedSeats) {
+        const p = passengers[s.seat_id];
+        if (!p?.name?.trim()) {
+          toast.error(`Please enter passenger name for seat ${s.seat_number}`);
+          return;
+        }
+        if (!p?.national_id?.trim()) {
+          toast.error(`Please enter national ID for seat ${s.seat_number}`);
+          return;
+        }
+      }
+    }
+    setStep(s => s + 1);
+  };
+
   const handleConfirm = async () => {
     setLoading(true);
     try {
+      const seatsPayload = selectedSeats.map((s, idx) => ({
+        seat_id: s.seat_id,
+        passenger_name: passengers[s.seat_id]?.name?.trim() || user?.full_name || `Passenger ${idx + 1}`,
+        passenger_national_id: passengers[s.seat_id]?.national_id?.trim() || `ID-${Date.now()}-${s.seat_id}`,
+      }));
+
       await createBooking({
-        journey_id:            id,
+        journey_id:            Number(id),
+        seats:                 seatsPayload,
         payment_method:        payMethod,
         total_amount:          total,
         payment_status:        'paid',
@@ -56,8 +97,10 @@ export function BookingPage() {
         booking_date:          new Date(),
       });
       setStep(4);
-    } catch {
-      toast.error('Booking failed. Please try again.');
+      toast.success('Booking confirmed!');
+    } catch (err) {
+      const msg = err?.response?.data?.message || err?.message || 'Booking failed. Please try again.';
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -151,13 +194,51 @@ export function BookingPage() {
                   <motion.div key="passenger"
                     initial={{ opacity:0, x:20 }} animate={{ opacity:1, x:0 }}
                     className="glass p-6 rounded-2xl border border-[rgba(0,229,255,0.12)] space-y-4">
-                    <h3 className="text-white font-semibold mb-4">Passenger Details</h3>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div><label className="text-sm text-slate-400 mb-1 block">First Name</label><input className="input-glass" placeholder="Ahmed" /></div>
-                      <div><label className="text-sm text-slate-400 mb-1 block">Last Name</label><input className="input-glass" placeholder="Hassan" /></div>
-                      <div className="col-span-2"><label className="text-sm text-slate-400 mb-1 block">National ID</label><input className="input-glass" placeholder="29901010100001" /></div>
-                      <div><label className="text-sm text-slate-400 mb-1 block">Phone</label><input className="input-glass" placeholder="+20 100 000 0000" /></div>
-                      <div><label className="text-sm text-slate-400 mb-1 block">Email</label><input className="input-glass" placeholder="you@example.com" /></div>
+                    <h3 className="text-white font-semibold text-lg mb-1">Passenger Details</h3>
+                    <p className="text-slate-400 text-xs mb-4">Please enter the details for each passenger. Tickets will be issued accordingly.</p>
+                    <div className="space-y-4">
+                      {selectedSeats.length === 0 ? (
+                        <p className="text-slate-400 text-sm">No seats selected. Please go back to select your seats.</p>
+                      ) : (
+                        selectedSeats.map((seat, idx) => (
+                          <div key={seat.seat_id} className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
+                            <div className="flex items-center justify-between pb-2 border-b border-white/5">
+                              <span className="text-[#00e5ff] font-bold text-sm">
+                                Passenger {idx + 1} — Seat {seat.seat_number}
+                              </span>
+                              <span className="text-xs uppercase px-2 py-0.5 rounded bg-white/10 text-slate-300">
+                                Carriage {seat.carriage_number} ({seat.class || 'Standard'})
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <div>
+                                <label className="text-xs text-slate-400 mb-1 block">Full Name *</label>
+                                <input
+                                  className="input-glass w-full"
+                                  placeholder="e.g. Ahmed Hassan"
+                                  value={passengers[seat.seat_id]?.name || ''}
+                                  onChange={e => setPassengers(prev => ({
+                                    ...prev,
+                                    [seat.seat_id]: { ...prev[seat.seat_id], name: e.target.value }
+                                  }))}
+                                />
+                              </div>
+                              <div>
+                                <label className="text-xs text-slate-400 mb-1 block">National ID *</label>
+                                <input
+                                  className="input-glass w-full"
+                                  placeholder="14-digit National ID"
+                                  value={passengers[seat.seat_id]?.national_id || ''}
+                                  onChange={e => setPassengers(prev => ({
+                                    ...prev,
+                                    [seat.seat_id]: { ...prev[seat.seat_id], national_id: e.target.value }
+                                  }))}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </motion.div>
                 )}
@@ -238,7 +319,7 @@ export function BookingPage() {
                   </button>
                 )}
                 {step < 3 ? (
-                  <button onClick={() => setStep(s => s+1)}
+                  <button onClick={handleContinue}
                     className="btn-gold flex-1 py-3 text-sm rounded-xl font-bold flex items-center justify-center gap-2">
                     Continue <ChevronRight className="w-4 h-4" />
                   </button>
