@@ -9,6 +9,8 @@ import {
     deleteUser,
     updateUsersPassword,
     updateUserProfile,
+    setOTP,
+    markVerified,
 } from '../queries/users.repository.js';
 
 import { 
@@ -52,7 +54,10 @@ const register = async (req, res) => {
         const payload = { email, user_id, role: 'passenger' };
         const token = setupResponse(res, payload);
 
-        await sendVerificationEmail(email, OTPCode);
+        // Fixed S-05: non-blocking — email failure must not fail the registration
+        sendVerificationEmail(email, OTPCode).catch(err =>
+            console.error('Verification email failed:', err)
+        );
 
         return res.status(201).json({ 
             success: true, 
@@ -66,6 +71,7 @@ const register = async (req, res) => {
                 refresh_token: undefined
             } 
         });
+
         
     } catch (error) {
         console.error("Error in register controller", error);
@@ -89,27 +95,31 @@ const login = async (req, res) => {
         if(!isPasswordValid)
             return res.status(401).json({ message: "Invalid Password" });
 
-        // const payload = { email, user_id: user._id };
-        // // const refreshToken = generateRefreshToken({ user_id });
-        // setupResponse(res, payload/* , refreshToken */);        
-        
+        // Phase 3 — reject login for unverified accounts (EMAIL_NOT_VERIFIED)
+        // super_admin accounts seeded via script are pre-verified (is_verified=TRUE)
+        if (!user.is_verified) {
+            return res.status(403).json({
+                success: false,
+                code: 'EMAIL_NOT_VERIFIED',
+                message: 'Please verify your email before logging in',
+            });
+        }
+
         const payload = { email, user_id: user.user_id, role: user.role };
-const token = setupResponse(res, payload);
+        const token = setupResponse(res, payload);
 
-        // await updateRefreshToken(refreshToken);
-      try {
-    await sendWelcomeEmail(user.email, user.full_name);
-} catch (emailError) {
-    console.error("Email sending failed:", emailError.message);
-}
-
-   return res.status(200).json({ success: true, message: "Login successful", token, user: {
-            ...user,
-            password_hash: undefined,
-            OTPCode: undefined,
-            OTPCodeExpiryDate: undefined,
-            refresh_token: undefined
-        } });
+        return res.status(200).json({
+            success: true,
+            message: "Login successful",
+            token,
+            user: {
+                ...user,
+                password_hash: undefined,
+                OTPCode: undefined,
+                OTPCodeExpiryDate: undefined,
+                refresh_token: undefined
+            }
+        });
 
     } catch (error) {
         console.error("Error In login controller", error);
@@ -141,20 +151,24 @@ const verifyOTP = async (req, res) => {
         const user = await retrieveUser(user_id);
         if(!user)
             return res.status(404).json({ message: "User not found" });
-        
-        if(code !== user.OTPCode)
+
+        if(user.is_verified)
+            return res.status(400).json({ success: false, message: "Account is already verified" });
+
+        // Fixed: compare as strings — OTPCode stored as VARCHAR, generated as Number
+        if(String(code) !== String(user.OTPCode))
             return res.status(401).json({ message: "Incorrect OTP Code"});
 
-        if(user.OTPCodeExpiryDate < Date.now()) 
+        if(Number(user.OTPCodeExpiryDate) < Date.now())
             return res.status(401).json({ message: "OTP Code has expired"});
-        
-        
-        // user.isVerified = true;
-        // user.OTPCode = undefined;
-        // user.OTPCodeExpiryDate = undefined;
-        // user.lastLoginAt = Date.now();
 
-        await sendWelcomeEmail(user.email, user.full_name);
+        // Phase 3: persist verification to DB (was TODO comment in Phase 2)
+        await markVerified(user_id);
+
+        // Send welcome email once, non-blocking, only after OTP verified (fixed B-10)
+        sendWelcomeEmail(user.email, user.full_name).catch(err =>
+            console.error('Welcome email failed:', err)
+        );
         return res.status(200).json({ success: true, message: "Account Verified successfully"});
     } catch (error) {
         console.error("Error in Verify controller", error);
@@ -182,16 +196,31 @@ const deleteAccount = async (req, res) => {
 
 const generateOTPCode = async (req, res) => {
     try {
-        const { _id } = req.user;
-        const user = await retrieveUser(_id);
+        const { user_id } = req.user;
+        const user = await retrieveUser(user_id);
         if(!user)
             return res.status(404).json({ message: "User not found" });
 
-        const OTPCode = Math.floor(100000 + 900000 * Math.random());
-        // const OTPCodeExpiryDate = Date.now() + 3 * 60 * 1000; // 3 minutes
-        // should be saved in database
+        if(user.is_verified)
+            return res.status(400).json({ success: false, message: "Account is already verified" });
 
-        await sendVerificationEmail(user.email, OTPCode);
+        // Phase 3: simple rate-limit — block re-request if existing OTP is still valid
+        if(user.OTPCode && Number(user.OTPCodeExpiryDate) > Date.now())
+            return res.status(429).json({
+                success: false,
+                message: 'An OTP was recently sent. Please wait before requesting a new one.',
+            });
+
+        const OTPCode = String(Math.floor(100000 + 900000 * Math.random()));
+        const OTPCodeExpiryDate = Date.now() + 3 * 60 * 1000; // 3 minutes
+
+        // Phase 3: persist OTP + expiry to DB
+        await setOTP({ user_id, OTPCode, OTPCodeExpiryDate });
+
+        // Non-blocking send — email failure must not fail the request
+        sendVerificationEmail(user.email, OTPCode).catch(err =>
+            console.error('OTP email failed:', err)
+        );
         return res.status(201).json({ success: true, message: "OTP sent successfully" });
     } catch (error) {
         console.error("Error in generateOTPCode controller", error);

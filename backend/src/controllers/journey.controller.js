@@ -1,4 +1,3 @@
-//Done
 import {
   retrieveAllJourneys,
   retrieveTrainJourneys,
@@ -8,6 +7,7 @@ import {
   retrieveJourneySeats,
   createJourney,
   updateJourney,
+  deleteJourney,
 } from "../queries/journey.repository.js";
 
 // GET /api/journeys
@@ -91,6 +91,16 @@ export const createJourneyHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: "All fields are required" });
     }
 
+    // Validate datetimes (mirrors the DB CHECK constraint with a clearer error)
+    const dep = new Date(departure_date_time);
+    const arr = new Date(arrival_date_time);
+    if (isNaN(dep.getTime()) || isNaN(arr.getTime()))
+      return res.status(400).json({ success: false, message: "Invalid datetime format" });
+    if (dep <= new Date())
+      return res.status(400).json({ success: false, message: "Departure time must be in the future" });
+    if (arr <= dep)
+      return res.status(400).json({ success: false, message: "Arrival time must be after departure time" });
+
     const newId = await createJourney({
       train_id,
       route_id,
@@ -105,23 +115,44 @@ export const createJourneyHandler = async (req, res) => {
   }
 };
 
-// PUT /api/journeys/:id  (admin)
+// PUT /api/journeys/:id  (super_admin)
 export const updateJourneyHandler = async (req, res) => {
   try {
     const { id } = req.params;
     const { departure_date_time, arrival_date_time, status } = req.body;
 
-    const affected = await updateJourney(id, {
-      departure_date_time,
-      arrival_date_time,
-      status,
-    });
+    // Validate datetimes if provided
+    if (departure_date_time || arrival_date_time) {
+      const dep = departure_date_time ? new Date(departure_date_time) : null;
+      const arr = arrival_date_time   ? new Date(arrival_date_time)   : null;
+      if (dep && isNaN(dep.getTime()))
+        return res.status(400).json({ success: false, message: "Invalid departure datetime" });
+      if (arr && isNaN(arr.getTime()))
+        return res.status(400).json({ success: false, message: "Invalid arrival datetime" });
+      if (dep && arr && arr <= dep)
+        return res.status(400).json({ success: false, message: "Arrival must be after departure" });
+    }
+
+    const affected = await updateJourney(id, { departure_date_time, arrival_date_time, status });
 
     if (!affected) {
       return res.status(404).json({ success: false, message: "Journey not found" });
     }
 
     res.status(200).json({ success: true, message: "Journey updated successfully" });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// DELETE /api/journeys/:id  (super_admin)
+export const deleteJourneyHandler = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const affected = await deleteJourney(id);
+    if (!affected)
+      return res.status(404).json({ success: false, message: "Journey not found" });
+    res.status(200).json({ success: true, message: "Journey deleted successfully" });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

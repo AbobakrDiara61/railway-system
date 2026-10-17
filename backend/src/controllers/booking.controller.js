@@ -11,6 +11,11 @@ import {
     cancelBooking,
     retrieveUserBookingById,
 } from '../queries/booking.repository.js';
+import { retrieveJourneyById } from '../queries/journey.repository.js';
+import { totalBookingPrice } from '../config/pricing.js';
+
+// Payment methods accepted by the simulated payment system (S-04)
+const VALID_PAYMENT_METHODS = ['credit_card', 'wallet', 'cash'];
 
 const ADMIN_ROLES = ['admin', 'super_admin'];
 
@@ -25,85 +30,91 @@ const createBookingHandler = async (req, res) => {
             seat_ids,
             passenger_name,
             passenger_national_id,
-            total_amount,
-            payment_status,
             payment_method,
             payment_transaction_id,
-            status
         } = req.body;
 
-        if (
-            isBlank(total_amount) ||
-            isBlank(payment_status) ||
-            isBlank(payment_method) ||
-            isBlank(payment_transaction_id) ||
-            isBlank(status)
-        )
-            return res.status(400).json({ success: false, message: "All fields are required" });
+        // Validate payment method against the whitelist (S-04)
+        if (!VALID_PAYMENT_METHODS.includes(payment_method))
+            return res.status(400).json({
+                success: false,
+                message: `payment_method must be one of: ${VALID_PAYMENT_METHODS.join(', ')}`,
+            });
 
-        const amount = Number(total_amount);
-        if (!Number.isFinite(amount) || amount <= 0)
-            return res.status(400).json({ success: false, message: "total_amount must be a positive number" });
+        if (isBlank(payment_transaction_id))
+            return res.status(400).json({ success: false, message: 'payment_transaction_id is required' });
 
-        // Normalize seats if provided
+        // Normalize seats from either seats[] or seat_ids[]
         let normalizedSeats = null;
         if (Array.isArray(seats) && seats.length > 0) {
             normalizedSeats = seats.map((s, idx) => ({
-                seat_id: s.seat_id,
-                passenger_name: s.passenger_name || passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
-                passenger_national_id: s.passenger_national_id || passenger_national_id || `ID-${req.user.user_id}-${s.seat_id}-${Date.now()}`
+                seat_id:              s.seat_id,
+                passenger_name:       s.passenger_name || passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
+                passenger_national_id: s.passenger_national_id || passenger_national_id || req.user.national_id || `ID-AUTO-${req.user.user_id}-${s.seat_id}`,
             }));
         } else if (Array.isArray(seat_ids) && seat_ids.length > 0) {
             normalizedSeats = seat_ids.map((seatId, idx) => ({
-                seat_id: seatId,
-                passenger_name: passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
-                passenger_national_id: passenger_national_id || `ID-${req.user.user_id}-${seatId}-${Date.now()}`
+                seat_id:              seatId,
+                passenger_name:       passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
+                passenger_national_id: passenger_national_id || req.user.national_id || `ID-AUTO-${req.user.user_id}-${seatId}`,
             }));
+        }
+
+        // S-04: Server-calculated price — client MUST NOT supply total_amount
+        let total_amount = 0;
+        if (journey_id && normalizedSeats && normalizedSeats.length > 0) {
+            const journey = await retrieveJourneyById(journey_id);
+            if (!journey)
+                return res.status(404).json({ success: false, message: 'Journey not found' });
+            // distance_km comes from the route JOIN in retrieveJourneyById
+            // seatClass defaults to 'economy' if the journey has mixed classes;
+            // a future enhancement can look up per-carriage class from the seats array.
+            const distanceKm = Number(journey.distance_km) || 0;
+            const seatClass  = 'economy'; // ASSUMPTION: consistent class per journey (Phase 4 default)
+            total_amount = totalBookingPrice(distanceKm, seatClass, normalizedSeats.length);
         }
 
         let id;
         if (journey_id && normalizedSeats && normalizedSeats.length > 0) {
             id = await createBookingWithTickets({
-                user_id: req.user.user_id,
-                journey_id: Number(journey_id),
-                seats: normalizedSeats,
-                total_amount: amount,
-                payment_status,
+                user_id:               req.user.user_id,
+                journey_id:            Number(journey_id),
+                seats:                 normalizedSeats,
+                total_amount,
+                payment_status:        'pending',  // S-04: always starts as pending
                 payment_method,
                 payment_transaction_id,
-                status,
+                status:                'pending',  // S-04: server-set
             });
         } else {
             id = await createBooking({
-                user_id: req.user.user_id,
-                total_amount: amount,
-                payment_status,
+                user_id:               req.user.user_id,
+                total_amount,
+                payment_status:        'pending',
                 payment_method,
                 payment_transaction_id,
-                status,
+                status:                'pending',
             });
         }
 
         const newBooking = await retrieveBooking(id);
         return res.status(201).json({
             success: true,
-            message: "Booking created successfully",
+            message: 'Booking created successfully',
             booking: newBooking,
-            booking_id: id
+            booking_id: id,
         });
     } catch (error) {
-        if (error.code === 'SEAT_ALREADY_BOOKED' || error.statusCode === 409) {
+        if (error.code === 'SEAT_ALREADY_BOOKED' || error.statusCode === 409)
             return res.status(409).json({ success: false, message: error.message });
-        }
         if (error.code === 'ER_DUP_ENTRY') {
             const msg = String(error.sqlMessage || '');
-            if (msg.includes('uq_seat_journey')) {
-                return res.status(409).json({ success: false, message: "Seat already reserved for this journey" });
-            }
-            return res.status(409).json({ success: false, message: "Duplicate passenger national ID or seat entry" });
+            if (msg.includes('uq_seat_journey'))
+                return res.status(409).json({ success: false, message: 'Seat already reserved for this journey' });
+            return res.status(409).json({ success: false, message: 'Duplicate passenger national ID or seat entry' });
         }
-        console.error({ message: "Error happened in createBookingHandler", error });
-        return res.status(500).json({ success: false, message: error.message || "Failed to create booking" });
+        console.error({ message: 'Error in createBookingHandler', error });
+        return res.status(500).json({ success: false, message: 'Failed to create booking' }); // no leak
     }
 }
 

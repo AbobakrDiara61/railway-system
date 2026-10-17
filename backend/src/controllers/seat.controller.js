@@ -62,10 +62,12 @@ export const getSeatCarriageTrainDetails = async (req, res) => {
     }
 };
 
-// GET /seats/availability
+// GET /seats/availability?journey_id=<id>
+// journey_id is optional — omit to get availability across ALL journeys
 export const getSeatsAvailability = async (req, res) => {
     try {
-        const result = await retrieveSeatsAvailability();
+        const { journey_id } = req.query;
+        const result = await retrieveSeatsAvailability(journey_id || null);
         res.status(200).json({
             success: true,
             count: result.length,
@@ -76,7 +78,6 @@ export const getSeatsAvailability = async (req, res) => {
         res.status(500).json({
             success: false,
             message: "Failed to retrieve seats availability",
-            
         });
     }
 };

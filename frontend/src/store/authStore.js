@@ -5,13 +5,13 @@ import api from '../api/axios';
 export const useAuthStore = create(
   persist(
     (set, get) => ({
-      token: null,
+      // token is in the httpOnly cookie — do NOT persist it to localStorage (S-09)
       user: null,
       isAuthenticated: false,
 
-      // setAuth(user, token)  — pages pass user first, token second
-      setAuth: (user, token) => {
-        set({ user, token, isAuthenticated: true });
+      // setAuth(user, token?) — token param accepted for legacy compat but not stored
+      setAuth: (user, _token) => {
+        set({ user, isAuthenticated: true });
       },
 
       setUser: (user) => set({ user }),
@@ -20,16 +20,17 @@ export const useAuthStore = create(
         set((state) => ({ user: { ...state.user, ...data } })),
 
       logout: () =>
-        set({ token: null, user: null, isAuthenticated: false }),
+        set({ user: null, isAuthenticated: false }),
 
+      // Fixed C-01: was 'superAdmin' — DB/backend uses 'super_admin' (snake_case)
       isAdmin: () => {
         const { user } = get();
-        return user?.role === 'admin' || user?.role === 'superAdmin';
+        return user?.role === 'admin' || user?.role === 'super_admin';
       },
 
       isSuperAdmin: () => {
         const { user } = get();
-        return user?.role === 'superAdmin';
+        return user?.role === 'super_admin';
       },
 
       validateAuth: async () => {
@@ -40,18 +41,20 @@ export const useAuthStore = create(
           if (!user) return logout();
           set({ user, isAuthenticated: true });
         } catch (error) {
-          if (!token) logout();
-          console.log({message: "Error in validateAuth", error});
+          // Fixed: original code referenced undefined `token` variable here
+          logout();
+          console.log({ message: 'Error in validateAuth', error });
         }
-      }
+      },
     }),
     {
       name: 'railway-auth',
+      // Persist only non-sensitive UI state; real auth is the httpOnly cookie
       partialize: (state) => ({
-        token: state.token,
         user: state.user,
         isAuthenticated: state.isAuthenticated,
       }),
     }
   )
 );
+

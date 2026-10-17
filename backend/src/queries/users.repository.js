@@ -59,6 +59,8 @@ export const retrieveUsersBookings = async () => {
 
 export const retrieveCertainUsers = async (status, method) => {
     try {
+        // Fixed B-11: was two separate HAVING clauses which is invalid SQL —
+        // only the last HAVING wins; combined into one HAVING with AND
         let query = `
             SELECT full_name, email, phone, passport_number, payment_status, payment_method
             FROM users as U
@@ -67,20 +69,25 @@ export const retrieveCertainUsers = async (status, method) => {
             GROUP BY U.user_id, booking_id
         `;
         const queryParams = [];
+        const conditions = [];
 
         if (status) {
-            query += " HAVING B.payment_status = ?";
+            conditions.push('B.payment_status = ?');
             queryParams.push(status);
         }
         if (method) {
-            query += " HAVING B.payment_method = ?";
+            conditions.push('B.payment_method = ?');
             queryParams.push(method);
         }
-        const [ user, _ ] = await pool.query(query, queryParams);
+        if (conditions.length > 0) {
+            query += ' HAVING ' + conditions.join(' AND ');
+        }
+
+        const [user] = await pool.query(query, queryParams);
         return user;
     } catch (error) {
-        console.log("Error happened in retrieveCertainUsers query");
-        console.error(error);
+        console.error("Error happened in retrieveCertainUsers query", error);
+        throw error;
     }
 }
 
@@ -158,7 +165,7 @@ export const retrieveBookingCountsPerUser = async () => {
 }
 */
 
-// Creating user (admin only) 
+// Creating user — called at registration; role is always set by the caller (never from client)
 export const createUser = async (user) => {
     const { 
         first_name, 
@@ -169,20 +176,29 @@ export const createUser = async (user) => {
         birth_date, 
         national_id, 
         passport_number, 
-        role, 
+        role,
+        OTPCode,
+        OTPCodeExpiryDate,
         city, 
         street, 
         building
     } = user;
     try {
-        const [newUser, _] = await pool.query(`
-            INSERT INTO users (first_name, last_name, email, password_hash, phone, birth_date, national_id, passport_number, role, city, street, building)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-        `, [first_name, last_name, email, password_hash, phone, birth_date, national_id, passport_number, role, city, street, building])
+        const [newUser] = await pool.query(`
+            INSERT INTO users
+                (first_name, last_name, email, password_hash, phone, birth_date,
+                 national_id, passport_number, role,
+                 OTPCode, OTPCodeExpiryDate,
+                 city, street, building)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        `, [first_name, last_name, email, password_hash, phone, birth_date,
+            national_id, passport_number, role,
+            OTPCode ?? null, OTPCodeExpiryDate ?? null,
+            city, street, building]);
         return newUser.insertId;
     } catch (error) {
-        console.log("Error happened in createUser query");
-        console.error(error);
+        console.error("Error happened in createUser query", error);
+        throw error;
     }
 }
 
@@ -226,27 +242,57 @@ export const updateUserProfile = async ({ user_id, first_name, last_name, email,
     }
 }
 
-// Add refresh token and OTP Code
+// Save OTP code + expiry for a user (used by register and generate-otp)
+export const setOTP = async ({ user_id, OTPCode, OTPCodeExpiryDate }) => {
+    try {
+        const [result] = await pool.query(`
+            UPDATE users
+            SET OTPCode = ?, OTPCodeExpiryDate = ?
+            WHERE user_id = ?;
+        `, [OTPCode, OTPCodeExpiryDate, user_id]);
+        return result.affectedRows;
+    } catch (error) {
+        console.error('Error in setOTP query', error);
+        throw error;
+    }
+};
+
+// Mark user as verified and clear the OTP (called after successful verifyOTP)
+export const markVerified = async (user_id) => {
+    try {
+        const [result] = await pool.query(`
+            UPDATE users
+            SET is_verified = TRUE, OTPCode = NULL, OTPCodeExpiryDate = NULL
+            WHERE user_id = ?;
+        `, [user_id]);
+        return result.affectedRows;
+    } catch (error) {
+        console.error('Error in markVerified query', error);
+        throw error;
+    }
+};
+
+// updateRefreshToken kept for future use; refresh tokens are deferred
 export const updateRefreshToken = async (user) => {
     const { 
         refreshToken, 
         user_id
     } = user;
     try {
-        const [updatedUser, _] = await pool.query(`
+        const [updatedUser] = await pool.query(`
             UPDATE users
             SET refresh_token = ?
             WHERE user_id = ?;
-        `, [refreshToken, user_id])
+        `, [refreshToken, user_id]);
         return {
             info: updatedUser.info,
             affectedRows: updatedUser.affectedRows
         };
     } catch (error) {
-        console.log("Error happened in updateUser query");
-        console.error(error);
+        console.error('Error happened in updateRefreshToken query', error);
     }
 }
+
 
 // Deleting user (admin only) 
 export const deleteUser = async (userId) => {

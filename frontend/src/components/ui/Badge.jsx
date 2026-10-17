@@ -39,7 +39,7 @@ export function StatusBadge({ status }) {
     'on-time': { label: 'On Time', variant: 'success' },
     upcoming: { label: 'Upcoming', variant: 'gold' },
     admin: { label: 'Admin', variant: 'gold' },
-    superAdmin: { label: 'Super Admin', variant: 'error' },
+    super_admin: { label: 'Super Admin', variant: 'error' },
     passenger: { label: 'Passenger', variant: 'info' },
   };
   const config = map[status?.toLowerCase()] || { label: status || 'Unknown', variant: 'default' };

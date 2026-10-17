@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 const ROLE_C = {
   admin: 'badge-gold',
   passenger: 'badge-info',
-  superAdmin: 'badge-purple',
+  super_admin: 'badge-purple',
 };
 
 function UserAvatar({ name, size = 'md' }) {
@@ -145,7 +145,7 @@ export function UsersPage() {
     { label: 'Total Users', value: users.length,                                      color: '#00e5ff' },
     { label: 'Admins',      value: users.filter(u => u.role === 'admin').length,       color: '#f59e0b' },
     { label: 'Passengers',  value: users.filter(u => u.role === 'passenger').length,   color: '#4ade80' },
-    { label: 'Super Admins',value: users.filter(u => u.role === 'superAdmin').length,  color: '#a78bfa' },
+    { label: 'Super Admins',value: users.filter(u => u.role === 'super_admin').length,  color: '#a78bfa' },
   ];
 
   return (
@@ -198,7 +198,7 @@ export function UsersPage() {
           onChange={e => setRoleF(e.target.value)}
           className="input-glass h-9 text-sm w-36"
         >
-          {['All', 'passenger', 'admin', 'superAdmin'].map(r => (
+          {['All', 'passenger', 'admin', 'super_admin'].map(r => (
             <option key={r}>{r}</option>
           ))}
         </select>
