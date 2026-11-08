@@ -47,7 +47,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <HomePage /> },
       { path: '/trains/search', element: <SearchResultsPage /> },
       { path: '/journeys/:id', element: <JourneyDetailsPage /> },
-      { path: '/booking/:journeyId', element: <BookingPage /> },
+      { path: '/booking/:id', element: <BookingPage /> },
       { path: '/my-bookings', element: <MyBookingsPage /> },
       { path: '/my-bookings/:id', element: <BookingDetailsPage /> },
       { path: '/profile', element: <ProfilePage /> },

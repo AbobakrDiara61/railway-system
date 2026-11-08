@@ -56,7 +56,8 @@ if (!first_name && name) {
             password: undefined,
             password_hash,
             OTPCode,
-            OTPCodeExpiryDate
+            OTPCodeExpiryDate,
+            is_verified: true
         });
         const user = await retrieveUser(user_id);
 

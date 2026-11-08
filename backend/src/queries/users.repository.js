@@ -181,7 +181,8 @@ export const createUser = async (user) => {
         OTPCodeExpiryDate,
         city, 
         street, 
-        building
+        building,
+        is_verified = 1
     } = user;
     try {
         const [newUser] = await pool.query(`
@@ -189,12 +190,12 @@ export const createUser = async (user) => {
                 (first_name, last_name, email, password_hash, phone, birth_date,
                  national_id, passport_number, role,
                  OTPCode, OTPCodeExpiryDate,
-                 city, street, building)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                 city, street, building, is_verified)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         `, [first_name, last_name, email, password_hash, phone, birth_date,
             national_id, passport_number, role,
             OTPCode ?? null, OTPCodeExpiryDate ?? null,
-            city, street, building]);
+            city, street, building, is_verified ? 1 : 0]);
         return newUser.insertId;
     } catch (error) {
         console.error("Error happened in createUser query", error);

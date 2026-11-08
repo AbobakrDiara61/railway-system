@@ -71,12 +71,8 @@ export const getJourneySeats = async (req, res) => {
   try {
     const { id } = req.params;
     const seats = await retrieveJourneySeats(id);
-
-    if (!seats || seats.length === 0) {
-      return res.status(404).json({ success: false, message: "No seats found for this journey" });
-    }
-
-    res.status(200).json({ success: true, data: seats });
+    // Return empty array (not 404) when no seats — a 404 would break Promise.all on the client
+    res.status(200).json({ success: true, data: seats ?? [] });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

@@ -41,10 +41,18 @@ export function JourneyDetailsPage() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    Promise.all([getJourneyById(id), getJourneySeats(id)])
-      .then(([journeyRes, seatsRes]) => {
-        setJourney(journeyRes.data?.data);
 
+    // Fetch journey info and seats separately so a seats error won't hide the journey details
+    const fetchData = async () => {
+      try {
+        const journeyRes = await getJourneyById(id);
+        setJourney(journeyRes.data?.data);
+      } catch {
+        toast.error('Failed to load journey details');
+      }
+
+      try {
+        const seatsRes = await getJourneySeats(id);
         const seats = seatsRes.data?.data ?? [];
         setAllSeats(seats);
 
@@ -60,9 +68,14 @@ export function JourneyDetailsPage() {
 
         if (uniqueCarriages.length > 0)
           setActiveCar(uniqueCarriages[0].carriage_number);
-      })
-      .catch(() => toast.error('Failed to load journey'))
-      .finally(() => setLoading(false));
+      } catch {
+        toast.error('Failed to load seat availability');
+      }
+
+      setLoading(false);
+    };
+
+    fetchData();
   }, [id]);
 
   // ✅ فلتر الـ seats بتاعت الـ carriage الـ active
@@ -127,7 +140,7 @@ export function JourneyDetailsPage() {
         <div className="flex gap-2 mb-5 overflow-x-auto pb-1">
           {carriages.map(car => (
             <button key={car.carriage_number}
-              onClick={() => { setActiveCar(car.carriage_number); setSelected([]); }}
+              onClick={() => { setActiveCar(car.carriage_number); }}
               className={`carriage-tab flex-shrink-0 ${activeCar === car.carriage_number ? 'active' : ''}`}>
               Carriage {car.carriage_number}
               {activeCar === car.carriage_number &&

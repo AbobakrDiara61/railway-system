@@ -1,73 +1,56 @@
-import transporter from "../config/nodemailer.js"
+import { sendEmail } from '../config/brevo.js';
 import {
     WELCOME_EMAIL_TEMPLATE,
     OTP_VERIFICATION_EMAIL_TEMPLATE,
-    ACCOUNT_DELETED_TEMPLATE
-} from "./templates.js"
+    ACCOUNT_DELETED_TEMPLATE,
+} from './templates.js';
 
-const sendTestEmail = async () => {
+export const sendVerificationEmail = async (email, OTPCode) => {
     try {
-        const info = await transporter.sendMail({
-            from: process.env.SMTP_SENDER,
-            to: "muhammad.bakr2005@gmail.com",
-            subject: "Test Email",
-            html: "<h1>Hello World</h1>"
+        await sendEmail({
+            to:      email,
+            subject: 'Verify Your Email',
+            html:    OTP_VERIFICATION_EMAIL_TEMPLATE(OTPCode),
         });
-        console.log({ info });
+    } catch (error) {
+        console.error('Verification email failed:', error.message);
     }
-    catch (error) {
-        console.log(error);
-    }
-}
+};
 
-const sendVerificationEmail = async (email, OTPCode) => {
+export const sendWelcomeEmail = async (email, full_name) => {
     try {
-        const info = await transporter.sendMail({
-            from: process.env.SMTP_SENDER,
-            to: email,
-            subject: "Verify Your Email",
-            html: OTP_VERIFICATION_EMAIL_TEMPLATE(OTPCode)
+        await sendEmail({
+            to:      email,
+            subject: 'Welcome to our platform',
+            html:    WELCOME_EMAIL_TEMPLATE(full_name),
         });
-        // console.log({ info });
+    } catch (error) {
+        console.error('Welcome email failed:', error.message);
     }
-    catch (error) {
-        console.log(error);
-    }
-}
+};
 
-const sendWelcomeEmail = async (email, full_name) => {
+export const sendAccountDeletedEmail = async (email) => {
     try {
-        const info = await transporter.sendMail({
-            from: process.env.SMTP_SENDER,
-            to: email,
-            subject: "Welcome to our platform",
-            html: WELCOME_EMAIL_TEMPLATE(full_name)
+        await sendEmail({
+            to:      email,
+            subject: 'Your account has been deleted',
+            html:    ACCOUNT_DELETED_TEMPLATE(),
         });
-        // console.log({ info });
+    } catch (error) {
+        console.error('Account deleted email failed:', error.message);
     }
-    catch (error) {
-        console.log(error);
-    }
-}
+};
 
-const sendAccountDeletedEmail = async (email) => {
+// kept for backward compat (used nowhere in routes, but exported)
+export const sendTestEmail = async () => {
     try {
-        const info = await transporter.sendMail({
-            from: process.env.SMTP_SENDER,
-            to: email,
-            subject: "Your account has been deleted",
-            html: ACCOUNT_DELETED_TEMPLATE()
+        await sendEmail({
+            to:      'muhammad.bakr2005@gmail.com',
+            subject: 'Test Email',
+            html:    '<h1>Hello World</h1>',
         });
-        // console.log({ info });
+        console.log('Test email sent');
+    } catch (error) {
+        console.error('Test email failed:', error.message);
     }
-    catch (error) {
-        console.log(error);
-    }
-}
-
-export {
-    sendTestEmail,
-    sendVerificationEmail,
-    sendWelcomeEmail,
-    sendAccountDeletedEmail,
-}
+};
