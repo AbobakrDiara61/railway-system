@@ -180,7 +180,12 @@ export function SearchResultsPage() {
           setAllJourneys(raw.map(normaliseJourney));
         }
       } catch (err) {
-        if (!cancelled) setError(err?.message ?? 'Failed to load journeys.');
+        // Treat 404 as an empty result instead of an unhandled crash
+        if (err?.response?.status === 404) {
+          if (!cancelled) setAllJourneys([]);
+        } else {
+          if (!cancelled) setError(err?.response?.data?.message || err?.message || 'Failed to load journeys.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }

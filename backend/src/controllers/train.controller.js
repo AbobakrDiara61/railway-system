@@ -27,17 +27,9 @@ export const getTrainByStatus = async (req, res) => {
   try {
     const { status } = req.params;
     const trains = await retrieveTrainByStatus(status);
-
-    if (!trains || trains.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "No trains found with this status",
-      });
-    }
-
-    res.status(200).json({ success: true, data: trains });
+    return res.status(200).json({ success: true, data: trains || [] });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -46,17 +38,9 @@ export const getTrainByType = async (req, res) => {
   try {
     const { type } = req.params;
     const trains = await retrieveTrainByType(type);
-
-    if (!trains || trains.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "No trains found with this type",
-      });
-    }
-
-    res.status(200).json({ success: true, data: trains });
+    return res.status(200).json({ success: true, data: trains || [] });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -109,16 +93,9 @@ export const searchTrains = async (req, res) => {
       status,
     });
 
-    if (!trains || trains.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "No trains found matching criteria",
-      });
-    }
-
-    res.status(200).json({ success: true, data: trains });
+    return res.status(200).json({ success: true, data: trains || [] });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 

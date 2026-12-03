@@ -3,8 +3,8 @@ import dotenv from 'dotenv'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import helmet from 'helmet'
-import { rateLimit } from 'express-rate-limit'
 import pool from './config/db.js'
+import { globalLimiter, authLimiter } from './middlewares/rateLimiters.js'
 
 // ── Route imports ─────────────────────────────────────────────
 import trainRoutes    from './routes/train.route.js'
@@ -17,6 +17,7 @@ import stationRoutes  from './routes/station.route.js';
 import bookingRoutes  from './routes/booking.route.js';
 import ticketRoutes   from './routes/ticket.route.js';
 import authRoutes     from './routes/auth.route.js';
+import aiRoutes       from './routes/ai.route.js';
 
 dotenv.config({ quiet: true });
 
@@ -24,25 +25,6 @@ const app = express();
 
 // ── Security headers (S-01) ───────────────────────────────────
 app.use(helmet());
-
-// ── Rate limiting (S-01) ──────────────────────────────────────
-// Global: 100 requests per 15 minutes per IP
-const globalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many requests, please try again later.' },
-});
-
-// Auth routes: stricter — 10 attempts per hour (login, register, OTP)
-const authLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000,
-    max: 10,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many auth attempts, please try again in an hour.' },
-});
 
 app.use(globalLimiter);
 app.use(express.json());
@@ -76,6 +58,7 @@ app.use('/api/users',     usersRoutes);
 app.use('/api/stations',  stationRoutes);
 app.use('/api/bookings',  bookingRoutes);
 app.use('/api/tickets',   ticketRoutes);
+app.use('/api/ai',        aiRoutes);
 
 // ── 404 handler ───────────────────────────────────────────────
 app.use((req, res) => {

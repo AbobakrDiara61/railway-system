@@ -27,3 +27,8 @@ dist-ssr
 /backend/src/config/nodemailer.js
 /backend/src/utils/sendEmail.js
 /backend/src/test
+
+__pycache__/
+*.pyc
+ai-service/.venv/
+ai-service/data/
