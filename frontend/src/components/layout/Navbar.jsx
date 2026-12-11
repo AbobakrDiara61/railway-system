@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 const navLinks = [
   { label: 'Home',         path: '/' },
   { label: 'Search',       path: '/trains/search' },
+  { label: 'Smart Route',  path: '/smart-route' },
   { label: 'My Trips',     path: '/my-bookings' },
   { label: 'Profile',      path: '/profile' },
 ];
