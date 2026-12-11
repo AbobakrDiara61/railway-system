@@ -1,7 +1,7 @@
 {
   "model_name": "RandomForestRegressor",
   "model_version": "rf-v1",
-  "trained_at": "2026-12-03T20:49:20.290994+00:00",
+  "trained_at": "2026-12-11T19:46:13.560121+00:00",
   "dataset": {
     "real_total_rows": 384,
     "real_train_rows": 288,
@@ -24,54 +24,54 @@
   ],
   "metrics": {
     "random_forest": {
-      "mae": 3.124,
-      "rmse": 4.239,
-      "r2": 0.8829
+      "mae": 3.203,
+      "rmse": 4.28,
+      "r2": 0.881
     },
     "baseline_route_average": {
-      "mae": 8.619,
-      "rmse": 10.677,
-      "r2": 0.2574
+      "mae": 8.913,
+      "rmse": 11.353,
+      "r2": 0.1629
     },
-    "mae_improvement": 5.495,
-    "rmse_improvement": 6.438
+    "mae_improvement": 5.71,
+    "rmse_improvement": 7.073
   },
   "feature_importances": [
     {
       "feature": "hour",
-      "importance": 0.336
+      "importance": 0.3357
     },
     {
       "feature": "distance_km",
-      "importance": 0.2011
+      "importance": 0.2063
     },
     {
       "feature": "month",
-      "importance": 0.1684
-    },
-    {
-      "feature": "destination_city",
-      "importance": 0.082
+      "importance": 0.1589
     },
     {
       "feature": "train_type",
-      "importance": 0.079
+      "importance": 0.0899
+    },
+    {
+      "feature": "destination_city",
+      "importance": 0.0838
     },
     {
       "feature": "route_id",
-      "importance": 0.0481
-    },
-    {
-      "feature": "origin_city",
-      "importance": 0.0306
+      "importance": 0.0441
     },
     {
       "feature": "weekday",
-      "importance": 0.0295
+      "importance": 0.0294
+    },
+    {
+      "feature": "origin_city",
+      "importance": 0.026
     },
     {
       "feature": "is_weekend",
-      "importance": 0.0176
+      "importance": 0.0181
     },
     {
       "feature": "is_holiday",
