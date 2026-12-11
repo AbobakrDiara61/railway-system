@@ -4,14 +4,6 @@ import { Plus, Search, Edit, Trash2, MapPin, X } from 'lucide-react';
 import { getStations, createStation, updateStation, deleteStation } from '../../api/stations.api';
 import toast from 'react-hot-toast';
 
-const MOCK = [
-  { station_id:1, station_name:'Cairo Ramses',         city:'Cairo',       state:'Cairo Governorate',        code:'CAI', platform:12, status:'Active'      },
-  { station_id:2, station_name:'Alexandria Sidi Gaber', city:'Alexandria',  state:'Alexandria Governorate',   code:'ALX', platform:8,  status:'Active'      },
-  { station_id:3, station_name:'Luxor Station',         city:'Luxor',       state:'Luxor Governorate',        code:'LXR', platform:4,  status:'Active'      },
-  { station_id:4, station_name:'Aswan Station',         city:'Aswan',       state:'Aswan Governorate',        code:'ASW', platform:3,  status:'Active'      },
-  { station_id:5, station_name:'Hurghada Terminal',     city:'Hurghada',    state:'Red Sea Governorate',      code:'HRG', platform:2,  status:'Maintenance' },
-  { station_id:6, station_name:'Damietta Central',      city:'Damietta',    state:'Damietta Governorate',     code:'DMT', platform:4,  status:'Active'      },
-];
 
 const STATUS_C = { Active:'badge-success', Maintenance:'badge-warning', Inactive:'badge-error' };
 
@@ -105,7 +97,7 @@ function StationModal({ station, onSave, onClose }) {
 }
 
 export function StationsPage() {
-  const [stations, setStations] = useState(MOCK);
+  const [stations, setStations] = useState([]);
   const [search,   setSearch]   = useState('');
   const [modal,    setModal]    = useState(null);
 
@@ -115,7 +107,7 @@ export function StationsPage() {
         const raw = r.data?.stations;
         if (Array.isArray(raw) && raw.length) setStations(raw.map(normalizeStation));
       })
-      .catch(console.error);
+      .catch(() => toast.error('Failed to load stations'));
   }, []);
 
   const filtered = stations.filter(s =>

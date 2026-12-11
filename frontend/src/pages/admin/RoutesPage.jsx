@@ -5,13 +5,6 @@ import { getRoutesWithDetails, createRoute, deleteRoute } from '../../api/routes
 import { getStations } from '../../api/stations.api';
 import toast from 'react-hot-toast';
 
-const MOCK = [
-  { route_id:1, route_name:'Cairo–Alexandria Main',  origin_station:'Cairo (Ramses)',    origin_city:'Cairo',  destination_station:'Sidi Gaber Station', destination_city:'Alexandria', distance_km:'218', trains:6 },
-  { route_id:2, route_name:'Nile Valley Express',    origin_station:'Ramses Station',    origin_city:'Cairo',  destination_station:'Luxor Station',      destination_city:'Luxor',      distance_km:'676', trains:3 },
-  { route_id:3, route_name:'Upper Egypt Link',       origin_station:'Luxor Station',     origin_city:'Luxor',  destination_station:'Aswan Station',      destination_city:'Aswan',      distance_km:'215', trains:4 },
-  { route_id:4, route_name:'Red Sea Corridor',       origin_station:'Ain Shams Station', origin_city:'Cairo',  destination_station:'Hurghada Terminal',  destination_city:'Hurghada',   distance_km:'490', trains:2 },
-  { route_id:5, route_name:'Delta Northern Line',    origin_station:'Ramses Station',    origin_city:'Cairo',  destination_station:'Damietta Central',   destination_city:'Damietta',   distance_km:'205', trains:5 },
-];
 
 // Normalize raw API route to the shape the UI expects
 const normalizeRoute = (r) => ({
@@ -90,7 +83,7 @@ function RouteModal({ onSave, onClose }) {
 }
 
 export function RoutesPage() {
-  const [routes, setRoutes] = useState(MOCK);
+  const [routes, setRoutes] = useState([]);
   const [search, setSearch] = useState('');
   const [modal,  setModal]  = useState(false);
 
@@ -100,7 +93,7 @@ export function RoutesPage() {
         const raw = r.data?.routes;
         if (Array.isArray(raw) && raw.length) setRoutes(raw.map(normalizeRoute));
       })
-      .catch(() => {});
+      .catch(() => toast.error('Failed to load routes'));
   }, []);
 
   const filtered = routes.filter(r =>
@@ -118,9 +111,13 @@ export function RoutesPage() {
 
   const handleDelete = async (route_id) => {
     if (!confirm('Delete this route?')) return;
-    await deleteRoute(route_id).catch(() => {});
-    setRoutes(prev => prev.filter(r => r.route_id !== route_id));
-    toast.success('Route deleted');
+    try {
+      await deleteRoute(route_id);
+      setRoutes(prev => prev.filter(r => r.route_id !== route_id));
+      toast.success('Route deleted');
+    } catch {
+      toast.error('Failed to delete route');
+    }
   };
 
   return (

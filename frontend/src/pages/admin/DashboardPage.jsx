@@ -7,8 +7,8 @@ import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from 'recharts';
-import { getTrainCounts } from '../../api/trains.api';
-import { getJourneyCount } from '../../api/journeys.api';
+import { getTrainCounts, getTrainCapacity } from '../../api/trains.api';
+import { getJourneyCount, getJourneyReports } from '../../api/journeys.api';
 import { getAllBookings } from '../../api/bookings.api';
 import { getUsers } from '../../api/users.api';
 import { formatDate } from '../../utils/formatDate';
@@ -28,16 +28,22 @@ export function DashboardPage() {
   const [kpi,          setKpi]          = useState({
     trains: '—', journeys: '—', bookings: '—', users: '—'
   });
+  const [fleetCapacity, setFleetCapacity] = useState([]);
+  const [journeyReport, setJourneyReport] = useState([]);
 
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [trainsRes, journeysRes, bookingsRes, usersRes] = await Promise.all([
+        const [trainsRes, journeysRes, bookingsRes, usersRes, capacityRes, reportRes] = await Promise.all([
           getTrainCounts(),
           getJourneyCount(),
           getAllBookings(),
           getUsers(),
+          getTrainCapacity(),
+          getJourneyReports(),
         ]);
+        setFleetCapacity(capacityRes?.data?.data ?? []);
+        setJourneyReport(reportRes?.data?.data ?? []);
 
         // ── KPI ────────────────────────────────────────────────
         const trainsStatusCounts = trainsRes?.data?.data?.trainsStatusCounts ?? [];
@@ -96,10 +102,10 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
   }, []);
 
   const KPI = [
-    { label:'Total Trains',   icon:Train,      color:'#00e5ff', bg:'rgba(0,229,255,0.1)',  border:'rgba(0,229,255,0.2)',  val:kpi.trains,   trend:'+2.5%', up:true  },
-    { label:'Journeys Today', icon:Navigation, color:'#4ade80', bg:'rgba(74,222,128,0.1)', border:'rgba(74,222,128,0.2)', val:kpi.journeys, trend:'+1.2%', up:true  },
-    { label:'Bookings',       icon:Ticket,     color:'#a855f7', bg:'rgba(168,85,247,0.1)', border:'rgba(168,85,247,0.2)', val:kpi.bookings, trend:'-0.5%', up:false },
-    { label:'Users',          icon:Users,      color:'#f59e0b', bg:'rgba(245,158,11,0.1)', border:'rgba(245,158,11,0.2)', val:kpi.users,    trend:'+5.8%', up:true  },
+    { label:'Total Trains',   icon:Train,      color:'#00e5ff', bg:'rgba(0,229,255,0.1)',  border:'rgba(0,229,255,0.2)',  val:kpi.trains },
+    { label:'Total Journeys', icon:Navigation, color:'#4ade80', bg:'rgba(74,222,128,0.1)', border:'rgba(74,222,128,0.2)', val:kpi.journeys },
+    { label:'Bookings',       icon:Ticket,     color:'#a855f7', bg:'rgba(168,85,247,0.1)', border:'rgba(168,85,247,0.2)', val:kpi.bookings },
+    { label:'Users',          icon:Users,      color:'#f59e0b', bg:'rgba(245,158,11,0.1)', border:'rgba(245,158,11,0.2)', val:kpi.users },
   ];
 
   return (
@@ -126,7 +132,7 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {KPI.map(({ label, icon: Icon, color, bg, border, val, trend, up }, i) => (
+        {KPI.map(({ label, icon: Icon, color, bg, border, val }, i) => (
           <motion.div key={i}
             initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
             transition={{ delay: i * 0.08 }}
@@ -136,19 +142,9 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
                 style={{ background: bg, border:`1px solid ${border}` }}>
                 <Icon className="w-5 h-5" style={{ color }} />
               </div>
-              <span className={`text-xs font-bold flex items-center gap-1 ${up ? 'text-[#4ade80]' : 'text-red-400'}`}>
-                {up ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                {trend}
-              </span>
             </div>
             <div className="text-2xl font-black text-white mb-1">{val}</div>
             <div className="text-slate-500 text-sm">{label}</div>
-            <div className="mt-3 flex items-end gap-0.5 h-8">
-              {[30,45,35,60,50,70,80,65,75,90].map((h, j) => (
-                <div key={j} className="flex-1 rounded-sm"
-                  style={{ height:`${h}%`, background: color, opacity: 0.3 + (j/10)*0.5 }} />
-              ))}
-            </div>
           </motion.div>
         ))}
       </div>
@@ -201,6 +197,56 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
               </div>
             ))}
           </div>
+        </motion.div>
+      </div>
+
+      {/* Fleet capacity + journeys by route (PDF FR-19) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ delay:0.42 }}
+          className="glass p-5 rounded-2xl border border-[rgba(0,229,255,0.10)]">
+          <h3 className="text-xs font-bold text-[#00e5ff] uppercase tracking-widest mb-4">Fleet Capacity</h3>
+          <div className="text-2xl font-black text-white mb-3">
+            {fleetCapacity.reduce((sum, c) => sum + (Number(c['Total Seats (MAX Capacity) per train']) || 0), 0).toLocaleString()}
+            <span className="text-sm text-slate-500 font-semibold"> total seats</span>
+          </div>
+          <div className="space-y-1.5">
+            {fleetCapacity.map((c, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <span className="text-slate-400">Train #{c.train_id} · {c['Number of Carriages']} carriages</span>
+                <span className="font-bold text-white">{Number(c['Total Seats (MAX Capacity) per train'] || 0).toLocaleString()}</span>
+              </div>
+            ))}
+            {fleetCapacity.length === 0 && <p className="text-slate-500 text-sm">No capacity data</p>}
+          </div>
+        </motion.div>
+
+        <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ delay:0.44 }}
+          className="lg:col-span-2 glass rounded-2xl border border-[rgba(0,229,255,0.10)] overflow-hidden">
+          <div className="px-5 py-4 border-b border-white/5">
+            <h3 className="text-xs font-bold text-[#00e5ff] uppercase tracking-widest">Journeys by Route</h3>
+          </div>
+          <table className="w-full table-glass">
+            <thead>
+              <tr>
+                <th className="text-left">Route</th>
+                <th className="text-left">From → To</th>
+                <th className="text-left">Train</th>
+                <th className="text-left">Journeys</th>
+              </tr>
+            </thead>
+            <tbody>
+              {journeyReport.length === 0 ? (
+                <tr><td colSpan={4} className="text-center text-slate-500 py-6">No journey data</td></tr>
+              ) : journeyReport.map((r, i) => (
+                <tr key={i}>
+                  <td className="text-white font-medium">{r.route_name}</td>
+                  <td className="text-slate-400">{r.origin} → {r.destination}</td>
+                  <td className="text-slate-400 font-mono text-xs">{r.train_number}</td>
+                  <td className="text-white font-bold">{r['Number of Journeies']}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </motion.div>
       </div>
 
