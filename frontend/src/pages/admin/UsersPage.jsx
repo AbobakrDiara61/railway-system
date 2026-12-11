@@ -116,7 +116,7 @@ export function UsersPage() {
     setLoading(true);
     getUsers()
       .then(r => {
-        const list = r?.data?.users ?? [];
+        const list = r?.data?.data ?? r?.data?.users ?? []; // backend sends { data: [...] }
         setUsers(list);
       })
       .catch(err => {
@@ -138,7 +138,14 @@ export function UsersPage() {
   });
 
   const handleDelete = async (userId) => {
-    await deleteUserById(userId);
+    try {
+      await deleteUserById(userId);
+      setUsers(prev => prev.filter(u => u.user_id !== userId));
+      setSelected(null);
+      toast.success('User deleted');
+    } catch {
+      toast.error('Failed to delete user');
+    }
   };
 
   const STATS = [
