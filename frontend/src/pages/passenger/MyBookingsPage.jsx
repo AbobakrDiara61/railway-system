@@ -15,13 +15,15 @@ const STATUS_COLORS = {
 
 const TABS = ['All', 'Upcoming', 'Completed', 'Cancelled'];
 
-/** Maps payment_status from API → display status */
-function deriveStatus(paymentStatus) {
-  if (!paymentStatus) return 'Upcoming';
-  const s = paymentStatus.toLowerCase();
-  if (s === 'paid')      return 'Completed';
-  if (s === 'cancelled' || s === 'canceled' || s === 'refunded') return 'Cancelled';
-  return 'Upcoming'; // pending, unpaid, etc.
+/** SRS FR-10: status is derived from travel time, never stored.
+ *  Cancelled if booking/payment cancelled; Upcoming if departure is in the
+ *  future; Completed once departure time has passed. */
+function deriveStatus(booking) {
+  const ps = (booking.payment_status || '').toLowerCase();
+  const bs = (booking.status || '').toLowerCase();
+  if (ps === 'cancelled' || bs === 'cancelled' || ps === 'refunded') return 'Cancelled';
+  if (booking.departure_date_time && new Date(booking.departure_date_time) < new Date()) return 'Completed';
+  return 'Upcoming';
 }
 
 /** Formats an ISO datetime string → "Mon, Nov 18, 2024" */
@@ -63,7 +65,7 @@ export function MyBookingsPage() {
   }, []);
 
   const filtered = bookings
-    .map(b => ({ ...b, _status: deriveStatus(b.payment_status) }))
+    .map(b => ({ ...b, _status: deriveStatus(b) }))
     .filter(b => tab === 'All' || b._status === tab);
 
   const handleCancel = async (bookingId) => {

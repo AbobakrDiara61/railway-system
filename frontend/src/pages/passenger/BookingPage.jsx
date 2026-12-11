@@ -24,7 +24,7 @@ const PAYMENT_METHODS = [
 
 export function BookingPage() {
   const navigate  = useNavigate();
-  const { id }    = useParams();
+  const { journeyId: id } = useParams(); // route is /booking/:journeyId (was reading non-existent `id` -> journey_id NaN -> ticket-less bookings)
   const location  = useLocation();
   const { user }  = useAuthStore();
  

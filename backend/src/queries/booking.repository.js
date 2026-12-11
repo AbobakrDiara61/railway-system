@@ -72,9 +72,9 @@ export const retrieveUserBookingById = async (userId, bookingId) => {
             JOIN booking as B ON U.user_id = B.user_id
             JOIN ticket as TK on B.booking_id = TK.booking_id
             JOIN journey_instance as JI ON TK.journey_id = JI.journey_id
-            JOIN route as R ON R.route_id = JI.route_id
-            JOIN station S1 ON R.origin_station_id = S1.station_id
-            JOIN station S2 ON R.destination_station_id = S2.station_id
+            JOIN route r ON r.route_id = JI.route_id
+            JOIN station s1 ON r.origin_station_id = s1.station_id
+            JOIN station s2 ON r.destination_station_id = s2.station_id
             WHERE U.user_id = ? AND B.booking_id = ?;
         `, [userId, bookingId]);
         return booking;
@@ -97,11 +97,11 @@ export const retrieveBookingHistory = async () => {
             JOIN booking as B ON U.user_id = B.user_id
             JOIN ticket as TK on B.booking_id = TK.booking_id
             JOIN journey_instance as JI ON TK.journey_id = JI.journey_id
-            JOIN route as R ON R.route_id = JI.route_id
-            JOIN station S1 ON R.origin_station_id = S1.station_id
-            JOIN station S2 ON R.destination_station_id = S2.station_id
+            JOIN route r ON r.route_id = JI.route_id
+            JOIN station s1 ON r.origin_station_id = s1.station_id
+            JOIN station s2 ON r.destination_station_id = s2.station_id
             GROUP BY U.user_id, booking_id, TK.journey_id
-            ORDER BY U.full_name DESC;
+            ORDER BY B.booking_date DESC;
         `);
         return users;
     } catch (error) {
@@ -123,12 +123,12 @@ export const retrieveBookingHistoryForUser = async (userId) => {
             JOIN booking as B ON U.user_id = B.user_id
             JOIN ticket as TK on B.booking_id = TK.booking_id
             JOIN journey_instance as JI ON TK.journey_id = JI.journey_id
-            JOIN route as R ON R.route_id = JI.route_id
-            JOIN station S1 ON R.origin_station_id = S1.station_id
-            JOIN station S2 ON R.destination_station_id = S2.station_id
+            JOIN route r ON r.route_id = JI.route_id
+            JOIN station s1 ON r.origin_station_id = s1.station_id
+            JOIN station s2 ON r.destination_station_id = s2.station_id
             WHERE U.user_id = ?
             GROUP BY U.user_id, booking_id, TK.journey_id
-            ORDER BY U.full_name DESC;
+            ORDER BY B.booking_date DESC;
         `, [userId]);
         return userBookingHistory;
     } catch (error) {
