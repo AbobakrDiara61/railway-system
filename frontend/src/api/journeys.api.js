@@ -8,3 +8,4 @@ export const getJourneyCount = () => api.get('/journeys/count');
 export const getJourneyReports = () => api.get('/journeys/reports');
 export const createJourney = (data) => api.post('/journeys', data);
 export const updateJourney = (id, data) => api.put(`/journeys/${id}`, data);
+export const deleteJourney = (id) => api.delete(`/journeys/${id}`); // Super Admin only (PDF FR-17)

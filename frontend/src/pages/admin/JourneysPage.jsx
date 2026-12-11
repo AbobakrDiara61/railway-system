@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, Edit, Trash2, Train, X } from 'lucide-react';
-import { getJourneysWithTrains, createJourney, updateJourney } from '../../api/journeys.api';
+import { getJourneysWithTrains, createJourney, updateJourney, deleteJourney } from '../../api/journeys.api';
+import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
 
 // ---------------------------------------------------------------------------
@@ -250,8 +251,16 @@ export function JourneysPage() {
     setModal(null);
   }, []);
 
-  const handleDelete = useCallback((journey_id) => {
-    setJourneys(prev => prev.filter(j => j.journey_id !== journey_id));
+  const { isSuperAdmin } = useAuthStore();
+  const handleDelete = useCallback(async (journey_id) => {
+    if (!confirm('Delete this journey? This cannot be undone.')) return;
+    try {
+      await deleteJourney(journey_id);
+      setJourneys(prev => prev.filter(j => j.journey_id !== journey_id));
+      toast.success('Journey deleted');
+    } catch {
+      toast.error('Failed to delete journey');
+    }
   }, []);
 
   // Filter by train number or status
@@ -371,8 +380,9 @@ export function JourneysPage() {
                         <span className={`badge ${badgeClass} capitalize`}>{j.status ?? '—'}</span>
                       </td>
 
-                      {/* Actions */}
+                      {/* Actions — PDF FR-17: Edit/Delete are Super Admin only */}
                       <td>
+                        {isSuperAdmin() ? (
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => setModal(j)}
@@ -389,6 +399,9 @@ export function JourneysPage() {
                             <Trash2 className="w-3 h-3" /> Delete
                           </button>
                         </div>
+                        ) : (
+                          <span className="text-slate-600 text-xs">View only</span>
+                        )}
                       </td>
                     </motion.tr>
                   );

@@ -125,6 +125,8 @@ export const updateJourneyHandler = async (req, res) => {
         return res.status(400).json({ success: false, message: "Invalid departure datetime" });
       if (arr && isNaN(arr.getTime()))
         return res.status(400).json({ success: false, message: "Invalid arrival datetime" });
+      if (dep && dep <= new Date())
+        return res.status(400).json({ success: false, message: "Departure time must be in the future" });
       if (dep && arr && arr <= dep)
         return res.status(400).json({ success: false, message: "Arrival must be after departure" });
     }
