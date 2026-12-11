@@ -77,7 +77,7 @@ Overall: **about 60% done.** The structure is good. Most problems are small conn
 
 ## P1 — PDF requirements still missing (examiner will test these) 🟡
 
-- [ ] **P1-1 Price must be calculated on server (FR-09).** Formula: `distance_km × 0.50 EGP`, minimum `10 EGP` per seat. Browser price must be ignored. Remove fake `1200+150+120` from `JourneyDetailsPage`. Show real price (add price to search API).
+- [x] **P1-1 Price must be calculated on server (FR-09).** *(Backend done on smart-route branch: `pricing.js`, client price ignored — verified 208km = 104 EGP. Still TODO: frontend screens still show fake 1200+150+120 totals.)*
 - [ ] **P1-2 Payment rules (FR-09).** Cash = `pending`, card/wallet = `paid`. Check method is one of `credit_card, wallet, cash`. Card form must be filled before paying.
 - [ ] **P1-3 Email OTP (FR-04).** Add columns `OTPCode`, `OTPCodeExpiryDate`, `is_verified` to users table. Save code on register and on resend. Fix resend (uses wrong id now). Verify sets `is_verified = true`. Add OTP page + resend button in Profile.
 - [ ] **P1-4 New carriage has no seats (FR-08/FR-14).** When admin creates a carriage, auto-create its seats (4 per row: A B | C D, capacity from form). Fix broken `createSeat` SQL.
@@ -102,7 +102,7 @@ Overall: **about 60% done.** The structure is good. Most problems are small conn
 ## P3 — Before submission
 
 - [ ] **P3-1 Clean the repo.** Remove `frontend/skills/` (4,452 junk files, 65 MB) and `frontend/.vite/` from git. Add them to `.gitignore`. Remove stray root `package-lock.json`.
-- [ ] **P3-2 Tests.** Add at least: register, login, search, book, double-book same seat → 409, cancel, permission denied → 403. (Currently: zero tests.)
+- [ ] **P3-2 Tests.** *(Partial: 15 unit tests for route planner exist and pass — `docker compose exec backend npm test`. Still TODO: API integration tests (register/login/search/book/double-book 409/cancel/403) + E2E. See `docs/TEST_PLAN.md`.)*
 - [ ] **P3-3 README.** Short setup guide (Docker commands are already in this file).
 - [ ] **P3-4 Delete old audit.** Remove or update `docs/audit/code_vs_srs.md` (it describes an old PDF).
 - [ ] **P3-5 Remove unused packages.** `react-hook-form`, `zod` installed but never used. Remove console.log spam (82 places).
@@ -118,6 +118,9 @@ Overall: **about 60% done.** The structure is good. Most problems are small conn
 - [x] Profile + change-password endpoints exist
 - [x] Admin pages: trains (add/edit), carriages, stations, routes, journeys (add), users (backend)
 - [x] Docker: `docker compose up --build` runs MySQL + backend + frontend with seed data
+- [x] Smart Route Recommendation merged (direct/transfer routes, fastest/cheapest/safest, delay heatmap) + Python AI delay service with fallback (`--profile ai`)
+- [x] Server-side pricing + payment whitelist + Brevo email + helmet/rate-limiting (from smart-route branch)
+- [x] AI model retrained for current sklearn (committed model crashed on startup before)
 - [x] Search SQL fixed for Linux/MySQL (`train.repository.js` alias case `T/t, J/j` — worked on Windows, failed on Linux)
 
 ## Notes for the team
