@@ -216,8 +216,11 @@ export const createBookingWithTickets = async ({
         for (const seat of seats) {
             const { seat_id, passenger_name, passenger_national_id } = seat;
 
+            // Only reactivate a ticket that was previously CANCELLED.
+            // A 'valid' ticket means the seat is taken — the FOR UPDATE check above
+            // already catches this, but being explicit here adds a safety layer.
             const [existing] = await conn.query(
-                `SELECT ticket_id FROM ticket WHERE journey_id = ? AND seat_id = ?`,
+                `SELECT ticket_id FROM ticket WHERE journey_id = ? AND seat_id = ? AND status = 'cancelled'`,
                 [journey_id, seat_id]
             );
 

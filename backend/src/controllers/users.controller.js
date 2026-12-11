@@ -41,8 +41,9 @@ const deleteUserById = async (req, res) => {
         const { id } = req.params;
         if(!id)
             return res.status(400).json({ success: false, message: "User ID is required" });
-        const result = await deleteUser(id);
-        if(result.affectedRows === 0)
+        // Fixed B-04: deleteUser() returns the affectedRows number directly
+        const affectedRows = await deleteUser(id);
+        if(affectedRows === 0)
             return res.status(404).json({ success: false, message: "User is not found" });
         return res.status(200).json({ success: true, message: "User deleted successfully" });
     } catch (error) {
@@ -50,6 +51,7 @@ const deleteUserById = async (req, res) => {
         return res.status(500).json({ success: false, message: "User deletion has failed" });
     }
 }
+
 
 const getUsersBookings = async (req, res) => {
     try {

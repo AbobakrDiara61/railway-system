@@ -24,7 +24,10 @@ const PAYMENT_METHODS = [
 
 export function BookingPage() {
   const navigate  = useNavigate();
-  const { journeyId: id } = useParams(); // route is /booking/:journeyId (was reading non-existent `id` -> journey_id NaN -> ticket-less bookings)
+  // Merged router uses /booking/:id; accept :journeyId too for safety.
+  // (Reading the wrong name gave journey_id NaN -> ticket-less bookings.)
+  const params = useParams();
+  const id = params.id ?? params.journeyId;
   const location  = useLocation();
   const { user }  = useAuthStore();
  

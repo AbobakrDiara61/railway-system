@@ -68,23 +68,26 @@ export const retrieveJourneysReports = async () => {
 
 export const retrieveJourneyById = async (id) => {
     try {
-        const [rows,_] = await pool.query(
-            `SELECT ji.*, r.route_name,
+        const [rows] = await pool.query(
+            `SELECT ji.*,
+                r.route_name,
+                r.distance_km,
                 s1.station_name AS origin_station_name,
                 s2.station_name AS destination_station_name
              FROM journey_instance ji
-             JOIN route r ON ji.route_id = r.route_id
-             JOIN station s1 ON r.origin_station_id = s1.station_id
+             JOIN route r  ON ji.route_id = r.route_id
+             JOIN station s1 ON r.origin_station_id      = s1.station_id
              JOIN station s2 ON r.destination_station_id = s2.station_id
              WHERE ji.journey_id = ?`,
             [id]
         );
-        return rows[0];
+        return rows[0]; // undefined if not found — caller checks for falsy
     } catch (error) {
-        console.log("Error happened in retrieveJourneyById query");
-        console.error(error);
+        console.error('Error in retrieveJourneyById query', error);
+        throw error;
     }
 }
+
 
 // GET journeys count per train
 export const retrieveJourneysCountPerTrain = async () => {

@@ -3,40 +3,30 @@ import toast from 'react-hot-toast';
 import { useAuthStore } from '../store/authStore';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:4000/api',
   timeout: 15000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  withCredentials: true
+  headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
 });
 
-// Request interceptor — attach token
-api.interceptors.request.use(
-  (config) => {
-    const token = useAuthStore.getState().token;
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+const SILENT_URLS = ['/auth/is-authenticated', '/auth/login', '/auth/register', '/auth/verify-otp', '/auth/generate-otp'];
 
-// Response interceptor — handle errors globally
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error?.response?.status;
 
-    // Auth endpoints (login / register / is-authenticated) return 401 normally
-    // when there is no session yet. NEVER redirect/reload for those — that caused
-    // an infinite reload loop on /login (401 -> location.href -> reload -> 401 ...).
+    // Auth endpoints return 401 normally when there is no session yet.
+    // NEVER redirect/reload for those — that caused an infinite reload
+    // loop on /login (401 -> location.href -> reload -> 401 ...).
+    // (Merged: logic from docker branch + silent-URL list from smart-route branch.)
     const url = error?.config?.url || '';
     const isAuthEndpoint =
       url.includes('/auth/login') ||
       url.includes('/auth/register') ||
-      url.includes('/auth/is-authenticated');
+      url.includes('/auth/is-authenticated') ||
+      url.includes('/auth/verify-otp') ||
+      url.includes('/auth/generate-otp');
 
     if (status === 401) {
       if (!isAuthEndpoint) {
@@ -49,8 +39,6 @@ api.interceptors.response.use(
     } else if (status === 403 && !isAuthEndpoint) {
       toast.error('You are not authorized to access this page.');
       window.location.href = '/access-denied';
-    //      console.error('403 Forbidden:', error.config.url);
-    // toast.error('Access denied: ' + error.config.url);
     } else if (status === 404) {
       toast.error('Resource not found.');
     } else if (status >= 500) {
@@ -63,4 +51,4 @@ api.interceptors.response.use(
   }
 );
 
-export default api;
+export default api;   // ← لازم يكون موجود

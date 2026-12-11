@@ -7,12 +7,23 @@ import {
     createRouteHandler,
     deleteRouteHandler,
 } from "../controllers/route.controller.js";
+import {
+    recommendRoutesHandler,
+    getDelayHeatmapHandler,
+} from "../controllers/routePlanner.controller.js";
 import { adminOnly, superAdminOnly } from "../middlewares/roleMiddleware.js";
- import { protect  } from "../middlewares/authMiddleware.js";
+import { protect } from "../middlewares/authMiddleware.js";
+import { routePlannerLimiter } from "../middlewares/rateLimiters.js";
 
 const router = Router();
 
-// ── Public ────────────────────────────────────────────────────
+// ── Static / Smart Route Planner routes (must be before /:id) ─
+
+// GET /api/routes/recommend?from=&to=&date=&priority=
+router.get("/recommend", protect, routePlannerLimiter, recommendRoutesHandler);
+
+// GET /api/routes/delay-heatmap?hour=&date=&month=
+router.get("/delay-heatmap", protect, routePlannerLimiter, getDelayHeatmapHandler);
 
 // GET /api/routes
 // Returns all routes
