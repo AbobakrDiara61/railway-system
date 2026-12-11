@@ -11,7 +11,7 @@ import {
     recommendRoutesHandler,
     getDelayHeatmapHandler,
 } from "../controllers/routePlanner.controller.js";
-import { adminOnly, superAdminOnly } from "../middlewares/roleMiddleware.js";
+import { adminOnly } from "../middlewares/roleMiddleware.js";
 import { protect } from "../middlewares/authMiddleware.js";
 import { routePlannerLimiter } from "../middlewares/rateLimiters.js";
 
@@ -49,6 +49,6 @@ router.post("/",   protect,adminOnly,   createRouteHandler);
 
 // DELETE /api/routes/:id
 // Deletes a route by ID
-router.delete("/:id",   protect, superAdminOnly,   deleteRouteHandler);
+router.delete("/:id",   protect, adminOnly,   deleteRouteHandler); // PDF FR-16: Admin
 
 export default router;

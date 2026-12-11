@@ -30,8 +30,9 @@ api.interceptors.response.use(
 
     if (status === 401) {
       if (!isAuthEndpoint) {
+        const wasAuthenticated = useAuthStore.getState().isAuthenticated;
         useAuthStore.getState().logout();
-        if (window.location.pathname !== '/login') {
+        if (wasAuthenticated && window.location.pathname !== '/login') {
           toast.error('Session expired. Please login again.');
           window.location.href = '/login';
         }

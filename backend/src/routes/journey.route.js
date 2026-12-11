@@ -16,8 +16,8 @@ import { adminOnly, superAdminOnly } from "../middlewares/roleMiddleware.js";
 const router = express.Router();
 
 // ── Static routes first (before /:id) ────────────────────────
-router.get("/",           getAllJourneys);
-router.get("/trains",     getTrainJourneys);
+router.get("/",           protect, getAllJourneys); // PDF FR-07: guests cannot search
+router.get("/trains",     protect, getTrainJourneys);
 router.get("/count",      protect, getJourneysCountPerTrain);
 router.get("/reports",    protect, adminOnly, getJourneysReports);
 

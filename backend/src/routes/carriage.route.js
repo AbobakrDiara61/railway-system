@@ -9,7 +9,7 @@ import {
     createCarriageHandler,
     deleteCarriageHandler,
 } from "../controllers/carriage.controller.js";
-import { adminOnly, superAdminOnly } from "../middlewares/roleMiddleware.js";
+import { adminOnly } from "../middlewares/roleMiddleware.js";
   import { protect} from "../middlewares/authMiddleware.js";
 
 const router = Router();
@@ -40,11 +40,11 @@ router.get("/:id", protect,getCarriageById);
 
 // POST /api/carriages
 // Creates a new carriage — requires: train_id, carriage_number, class, capacity
-router.post("/",  protect,superAdminOnly, createCarriageHandler);
+router.post("/",  protect,adminOnly, createCarriageHandler); // PDF FR-14: Admin (super_admin inherits via adminOnly)
 
 
 // DELETE /api/carriages/:id
 // Deletes a carriage by ID (cascades to seats)
-router.delete("/:id", protect,superAdminOnly,deleteCarriageHandler);
+router.delete("/:id", protect,adminOnly,deleteCarriageHandler);
 
 export default router;

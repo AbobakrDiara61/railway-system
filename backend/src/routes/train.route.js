@@ -13,7 +13,7 @@ import {
   deleteTrainHandler,
 } from "../controllers/train.controller.js";
 import { protect } from "../middlewares/authMiddleware.js";
-import { adminOnly } from "../middlewares/roleMiddleware.js";
+import { adminOnly, superAdminOnly } from "../middlewares/roleMiddleware.js";
 
 const router = express.Router();
 
@@ -27,6 +27,7 @@ router.get("/journeys", protect, getTrainJourneys);
 router.get("/scheduled-journeys", protect, getScheduledTrainJourneys);
 
 // ── Passenger (logged in) ─────────────────────────────────────
+router.get("/", protect, getAllTrains); // was missing: Trains/Carriages admin pages got 404
 
 
 router.get("/type/:type", protect, getTrainByType);
@@ -40,6 +41,6 @@ router.get("/status/:status", protect, adminOnly, getTrainByStatus);
 router.post("/", protect, adminOnly, createTrainHandler);
 router.put("/:id", protect, adminOnly, updateTrainHandler);
 router.put("/", protect, adminOnly, updateTrainHandler);
-router.delete("/:id", protect, adminOnly, deleteTrainHandler);
+router.delete("/:id", protect, superAdminOnly, deleteTrainHandler); // PDF FR-13: delete trains = Super Admin only
 
 export default router;
