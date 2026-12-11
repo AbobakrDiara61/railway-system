@@ -29,11 +29,24 @@ api.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
 
+    // Auth endpoints (login / register / is-authenticated) return 401 normally
+    // when there is no session yet. NEVER redirect/reload for those — that caused
+    // an infinite reload loop on /login (401 -> location.href -> reload -> 401 ...).
+    const url = error?.config?.url || '';
+    const isAuthEndpoint =
+      url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/is-authenticated');
+
     if (status === 401) {
-      useAuthStore.getState().logout();
-      toast.error('Session expired. Please login again.');
-      window.location.href = '/login';
-    } else if (status === 403) {
+      if (!isAuthEndpoint) {
+        useAuthStore.getState().logout();
+        if (window.location.pathname !== '/login') {
+          toast.error('Session expired. Please login again.');
+          window.location.href = '/login';
+        }
+      }
+    } else if (status === 403 && !isAuthEndpoint) {
       toast.error('You are not authorized to access this page.');
       window.location.href = '/access-denied';
     //      console.error('403 Forbidden:', error.config.url);

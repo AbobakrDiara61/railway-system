@@ -1,0 +1,63 @@
+# Rail Egypt — run everything with:  docker compose up --build
+# Frontend: http://localhost:5173   Backend: http://localhost:5000/api   MySQL: localhost:3307
+services:
+  mysql:
+    image: mysql:8
+    container_name: rail-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: railway
+      MYSQL_USER: railway
+      MYSQL_PASSWORD: ${DB_PASSWORD:-railway123}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root123}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Runs automatically only on FIRST start (empty volume)
+      - ./backend/src/queries/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./docker/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD:-root123}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: rail-backend
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: railway
+      MYSQL_PASS: ${DB_PASSWORD:-railway123}
+      MYSQL_DATABASE: railway
+      JWT_ACCESS_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh}
+      PORT: 5000
+      # Optional email (OTP/welcome). Leave empty to run without email.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SENDER: ${SMTP_SENDER:-noreply@rail.eg}
+    ports:
+      - "5000:5000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    container_name: rail-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:

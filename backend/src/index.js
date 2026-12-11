@@ -38,6 +38,9 @@ app.use('/api/stations',  stationRoutes);
 app.use('/api/bookings',  bookingRoutes);
 app.use('/api/tickets',   ticketRoutes);
 
+// ── Health check (for Docker / uptime) ────────────────────────
+app.get(['/health', '/api/health'], (req, res) => res.json({ success: true, message: "Rail Egypt backend is running" }));
+
 // ── 404 handler ───────────────────────────────────────────────
 app.use((req, res) => {
     res.status(404).json({ success: false, message: "Route not found" });

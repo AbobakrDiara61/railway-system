@@ -25,11 +25,29 @@ export function LoginPage() {
       const { token, user } = res.data;
       setAuth(user, token);
       toast.success(`Welcome back, ${user.name || 'traveller'}!`);
-      navigate(user.role === 'admin' ? '/admin/dashboard' : '/');
+      navigate(user.role === 'admin' || user.role === 'super_admin' ? '/admin/dashboard' : '/');
       
     } catch (err) {
       const msg = err.response?.data?.message || 'Invalid email or password';
       setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // One-click demo login against the REAL seeded accounts (docker/seed.sql).
+  // This goes through the backend like a normal login — real cookie + JWT.
+  const handleDemoLogin = async (demoEmail, demoPassword) => {
+    setError('');
+    setLoading(true);
+    try {
+      const res = await login({ email: demoEmail, password: demoPassword });
+      const { token, user } = res.data;
+      setAuth(user, token);
+      toast.success(`Demo: signed in as ${user.full_name || demoEmail}`);
+      navigate(user.role === 'admin' || user.role === 'super_admin' ? '/admin/dashboard' : '/');
+    } catch {
+      setError('Demo account not found. Run: docker compose down -v && docker compose up --build (recreates seed data), or register a new account.');
     } finally {
       setLoading(false);
     }
@@ -125,7 +143,7 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* ── DEMO QUICK ACCESS ── */}
+        {/* ── DEMO QUICK ACCESS (real login with seeded accounts) ── */}
         <div className="mt-5">
           <div className="flex items-center gap-3 mb-3">
             <div className="flex-1 h-px bg-white/8" />
@@ -133,49 +151,28 @@ export function LoginPage() {
             <div className="flex-1 h-px bg-white/8" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {/* Passenger demo */}
             <button
-              onClick={() => {
-                setAuth(
-                  { id: 1, name: 'Ahmed Hassan', email: 'passenger@rail.eg', role: 'passenger' },
-                  'demo-passenger-token'
-                );
-                toast.success('Demo: Passenger session started');
-                navigate('/');
-              }}
-              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all"
-              style={{
-                background: 'rgba(0,229,255,0.06)',
-                border: '1px solid rgba(0,229,255,0.25)',
-                color: '#00e5ff',
-              }}
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemoLogin('passenger@rail.eg', 'Passenger123!')}
+              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all disabled:opacity-50"
+              style={{ background: 'rgba(0,229,255,0.06)', border: '1px solid rgba(0,229,255,0.25)', color: '#00e5ff' }}
             >
               <Zap className="w-4 h-4" />
               <span>Passenger View</span>
             </button>
-
-            {/* Admin demo */}
             <button
-              onClick={() => {
-                setAuth(
-                  { id: 99, name: 'Admin User', email: 'admin@rail.eg', role: 'admin' },
-                  'demo-admin-token'
-                );
-                toast.success('Demo: Admin session started');
-                navigate('/admin/dashboard');
-              }}
-              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all"
-              style={{
-                background: 'rgba(245,158,11,0.08)',
-                border: '1px solid rgba(245,158,11,0.30)',
-                color: '#f59e0b',
-              }}
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemoLogin('admin@rail.eg', 'Admin123!')}
+              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all disabled:opacity-50"
+              style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.30)', color: '#f59e0b' }}
             >
               <Zap className="w-4 h-4" />
               <span>Admin Dashboard</span>
             </button>
           </div>
-          <p className="text-center text-xs text-slate-700 mt-3">No backend required for demo mode</p>
+          <p className="text-center text-xs text-slate-700 mt-3">Demo login uses seeded accounts (docker/seed.sql)</p>
         </div>
       </motion.div>
     </div>

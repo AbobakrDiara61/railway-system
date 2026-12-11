@@ -1,8 +1,8 @@
-CREATE DATABASE railway;
+CREATE DATABASE IF NOT EXISTS railway;
 
 USE railway;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     user_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE users (
     INDEX idx_user_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE train (
+CREATE TABLE IF NOT EXISTS train (
     train_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     train_number VARCHAR(50) NOT NULL UNIQUE,
     type VARCHAR(50) NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE train (
     PRIMARY KEY (train_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE carriage (
+CREATE TABLE IF NOT EXISTS carriage (
     carriage_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     train_id INT UNSIGNED NOT NULL,
     carriage_number VARCHAR(20) NOT NULL,
@@ -46,7 +46,7 @@ CREATE TABLE carriage (
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE seat (
+CREATE TABLE IF NOT EXISTS seat (
     seat_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     carriage_id INT UNSIGNED NOT NULL,
     seat_type VARCHAR(30) NOT NULL,
@@ -59,7 +59,7 @@ CREATE TABLE seat (
     INDEX idx_seat_carriage (carriage_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE station (
+CREATE TABLE IF NOT EXISTS station (
 	station_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     station_name VARCHAR(100) NOT NULL,
     city VARCHAR(100) NOT NULL,
@@ -67,7 +67,7 @@ CREATE TABLE station (
     PRIMARY KEY (station_id)
 );
 
-CREATE TABLE route (
+CREATE TABLE IF NOT EXISTS route (
 	route_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     route_name VARCHAR(100) NOT NULL,
     origin_station_id INT UNSIGNED NOT NULL,
@@ -78,7 +78,7 @@ CREATE TABLE route (
     PRIMARY KEY (route_id)
 );
 
-CREATE TABLE journey_instance (
+CREATE TABLE IF NOT EXISTS journey_instance (
     journey_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     train_id INT UNSIGNED NOT NULL,
     route_id INT UNSIGNED NOT NULL,
@@ -94,7 +94,7 @@ CREATE TABLE journey_instance (
     CHECK (arrival_date_time > departure_date_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE booking (
+CREATE TABLE IF NOT EXISTS booking (
     booking_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id INT UNSIGNED NOT NULL,
     booking_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -109,7 +109,7 @@ CREATE TABLE booking (
     INDEX idx_booking_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE ticket (
+CREATE TABLE IF NOT EXISTS ticket (
     ticket_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     booking_id INT UNSIGNED NOT NULL,
     journey_id INT UNSIGNED NOT NULL,
