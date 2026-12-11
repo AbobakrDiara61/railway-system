@@ -40,11 +40,17 @@ export const router = createBrowserRouter([
       { path: '/register', element: <RegisterPage /> },
     ],
   },
-  // Main (passenger) routes
+  // Main (passenger) routes — PDF: guests may view home (UO-01);
+  // search/booking/history stay behind login (FR-20).
+  {
+    element: <MainLayout />,
+    children: [
+      { path: '/', element: <HomePage /> },
+    ],
+  },
   {
     element: <ProtectedRoute><MainLayout /></ProtectedRoute>,
     children: [
-      { path: '/', element: <HomePage /> },
       { path: '/trains/search', element: <SearchResultsPage /> },
       { path: '/journeys/:id', element: <JourneyDetailsPage /> },
       { path: '/booking/:id', element: <BookingPage /> },

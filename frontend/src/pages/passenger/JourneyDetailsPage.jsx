@@ -95,10 +95,12 @@ export function JourneyDetailsPage() {
       : [...prev, seat]
   );
 
-  const BASE  = 1200;
-  const FEE   = 150;
-  const TAXES = 120;
-  const total = selectedSeats.length * (BASE + FEE + TAXES);
+  // Display-only mirror of server pricing (backend/src/config/pricing.js):
+  // max(10 EGP, distance_km x 0.50) per seat. Server always recomputes.
+  const pricePerSeat = journey?.distance_km != null
+    ? Math.max(10, Number(journey.distance_km) * 0.5)
+    : null;
+  const total = pricePerSeat != null ? selectedSeats.length * pricePerSeat : 0;
 
   return (
     <div className="min-h-screen bg-navy relative overflow-hidden">
@@ -237,16 +239,12 @@ export function JourneyDetailsPage() {
               {selectedSeats.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-[rgba(255,255,255,0.06)] space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Base Fare:</span>
-                    <span className="text-white">{(selectedSeats.length * BASE).toLocaleString()} EGP</span>
+                    <span className="text-slate-500">Price per seat:</span>
+                    <span className="text-white">{pricePerSeat != null ? `${pricePerSeat.toLocaleString()} EGP` : '—'}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Service Fee:</span>
-                    <span className="text-white">{(selectedSeats.length * FEE).toLocaleString()} EGP</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Taxes:</span>
-                    <span className="text-white">{(selectedSeats.length * TAXES).toLocaleString()} EGP</span>
+                    <span className="text-slate-500">Seats:</span>
+                    <span className="text-white">× {selectedSeats.length}</span>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-[rgba(255,255,255,0.06)]">
                     <span className="text-white font-bold">Total:</span>
