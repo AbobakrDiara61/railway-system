@@ -179,10 +179,13 @@ const getUserBookingById = async (req, res) => {
         const { booking_id } = req.params;
         if (!booking_id)
             return res.status(400).json({ success: false, message: "Booking ID is required" });
-        const booking = await retrieveUserBookingById(user_id, booking_id);
+        // PDF FR-12: owners see own booking; admins may view any booking.
+        const isAdmin = ADMIN_ROLES.includes(req.user.role);
+        const booking = await retrieveUserBookingById(isAdmin ? null : user_id, booking_id);
         if (booking.length === 0)
             return res.status(404).json({ success: false, message: "Booking not found" });
-        return res.status(200).json({ success: true, message: "Booking retrieved successfully", booking: booking[0] });
+        // Return ALL ticket rows (multi-seat bookings), not just the first.
+        return res.status(200).json({ success: true, message: "Booking retrieved successfully", booking });
     } catch (error) {
         console.error({ message: "Error happened in getUserBookingById", error });
         return res.status(500).json({ success: false, message: "Failed to retrieve user's booking" });

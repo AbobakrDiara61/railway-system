@@ -55,24 +55,34 @@ function formatTime(isoString) {
   });
 }
 
-/** Map API payload → normalised ticket shape */
+/** Map API payload (one row per ticket) → normalised ticket shape */
 function normaliseBooking(b) {
+  const rows = Array.isArray(b) ? b : [b];
+  const first = rows[0] ?? {};
   return {
-    id:        b.booking_id ?? '—',
-    trainName: b.route_name  ?? 'NILELUX RAIL',
-    from:      b.origin      ?? '—',
-    to:        b.destination ?? '—',
-    date:      formatDate(b.departure_date_time),
-    time:      formatTime(b.departure_date_time),
-    arrival:   formatTime(b.arrival_date_time),
-    passenger: b.full_name   ?? '—',
-    amount:    b.total_amount != null ? `EGP ${Number(b.total_amount).toFixed(2)}` : null,
-    status:    b.payment_status ?? null,
+    id:        first.booking_id ?? '—',
+    trainName: first.route_name  ?? 'RAIL EGYPT',
+    from:      first.origin      ?? '—',
+    to:        first.destination ?? '—',
+    date:      formatDate(first.departure_date_time),
+    time:      formatTime(first.departure_date_time),
+    arrival:   formatTime(first.arrival_date_time),
+    passenger: first.full_name   ?? '—',
+    amount:    first.total_amount != null ? `EGP ${Number(first.total_amount).toFixed(2)}` : null,
+    status:    first.payment_status ?? null,
+    tickets: rows.map(r => ({
+      passenger: r.passenger_name ?? r.full_name ?? '—',
+      seat: r.seat_number ?? '—',
+      carriage: r.carriage_number ?? '—',
+      cls: r.class ?? '',
+      price: r.price_paid != null ? `EGP ${Number(r.price_paid).toFixed(2)}` : null,
+    })),
   };
 }
 
 const STATUS_STYLES = {
   confirmed: { color: '#4ade80', bg: 'rgba(74,222,128,0.10)', border: 'rgba(74,222,128,0.30)' },
+  paid:      { color: '#4ade80', bg: 'rgba(74,222,128,0.10)', border: 'rgba(74,222,128,0.30)' },
   cancelled: { color: '#f87171', bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.30)' },
   pending:   { color: '#fbbf24', bg: 'rgba(251,191,36,0.10)',  border: 'rgba(251,191,36,0.30)'  },
 };
@@ -119,7 +129,7 @@ export function BookingDetailsPage() {
 
   return (
     <div className="min-h-screen bg-navy relative overflow-hidden">
-      <PageBackground src={ticketBg} opacity={0.85} fixed />
+      <PageBackground src={ticketBg} opacity={0.85} fixed className="print:hidden" />
       {/* Background */}
       {/* <div className="fixed inset-0 pointer-events-none">
         <img src={ticketBg} alt="" className="w-full h-full object-cover opacity-100" />
@@ -132,7 +142,7 @@ export function BookingDetailsPage() {
         {/* Back */}
         <button
           onClick={() => navigate(-1)}
-          className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-8 text-sm"
+          className="print:hidden flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-8 text-sm"
         >
           <ArrowLeft className="w-4 h-4" /> Back to My Trips
         </button>
@@ -226,10 +236,19 @@ export function BookingDetailsPage() {
                   </div>
                 </div>
 
-                {/* Passenger */}
-                <div className="mb-4">
-                  <div className="text-slate-600 text-[10px] uppercase tracking-widest mb-0.5">Passenger</div>
-                  <div className="text-white text-sm font-semibold">{ticket.passenger}</div>
+                {/* Passengers — one row per ticket/seat */}
+                <div className="mb-4 space-y-2">
+                  <div className="text-slate-600 text-[10px] uppercase tracking-widest mb-0.5">
+                    {ticket.tickets.length > 1 ? `Passengers (${ticket.tickets.length})` : 'Passenger'}
+                  </div>
+                  {ticket.tickets.map((t, i) => (
+                    <div key={i} className="flex items-center justify-between text-sm">
+                      <span className="text-white font-semibold">{t.passenger}</span>
+                      <span className="text-slate-400 text-xs">
+                        Carriage {t.carriage} · Seat {t.seat}{t.cls ? ` · ${t.cls}` : ''}{t.price ? ` · ${t.price}` : ''}
+                      </span>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Booking ID */}
@@ -266,9 +285,10 @@ export function BookingDetailsPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className="flex gap-3 mt-5"
+              className="flex gap-3 mt-5 print:hidden"
             >
               <button
+                onClick={() => window.print()}
                 className="flex-1 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
                 style={{
                   background: 'rgba(245,158,11,0.10)',
@@ -279,6 +299,7 @@ export function BookingDetailsPage() {
                 <Download className="w-4 h-4" /> Download PDF
               </button>
               <button
+                onClick={() => window.print()}
                 className="flex-1 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
                 style={{
                   background: 'rgba(255,255,255,0.05)',

@@ -60,10 +60,13 @@ export const userOwnsBooking = async (userId, bookingId) => {
 
 // GET user's booking by ID (client)
 export const retrieveUserBookingById = async (userId, bookingId) => {
+    // userId=null means admin lookup (any owner's booking) — PDF FR-12.
     try {
         const [booking] = await pool.query(`
-            SELECT full_name, B.booking_id, B.booking_date, 
-            B.total_amount, B.payment_status, 
+            SELECT full_name, B.booking_id, B.booking_date,
+            B.total_amount, B.payment_status, B.payment_method, B.status,
+            TK.passenger_name, TK.price_paid,
+            s.seat_number, c.carriage_number, c.class,
             JI.journey_id, r.route_name, s1.station_name as origin,
             s2.station_name as destination,
             departure_date_time, arrival_date_time
@@ -75,8 +78,10 @@ export const retrieveUserBookingById = async (userId, bookingId) => {
             JOIN route r ON r.route_id = JI.route_id
             JOIN station s1 ON r.origin_station_id = s1.station_id
             JOIN station s2 ON r.destination_station_id = s2.station_id
-            WHERE U.user_id = ? AND B.booking_id = ?;
-        `, [userId, bookingId]);
+            JOIN seat s ON s.seat_id = TK.seat_id
+            JOIN carriage c ON c.carriage_id = s.carriage_id
+            WHERE B.booking_id = ? ${userId ? 'AND U.user_id = ?' : ''};
+        `, userId ? [bookingId, userId] : [bookingId]);
         return booking;
     } catch (error) {
         console.error("Error happened in retrieveUserBookingById query", error);
