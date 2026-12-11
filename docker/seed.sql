@@ -6,11 +6,11 @@
 
 USE railway;
 
-INSERT INTO users (first_name, last_name, email, password_hash, phone, birth_date, national_id, role, city)
+INSERT INTO users (first_name, last_name, email, password_hash, phone, birth_date, national_id, role, city, is_verified)
 VALUES
-  ('Super', 'Admin', 'admin@rail.eg', '$2b$10$aZoLs6qjxmrlUt2gPwWySejEsazzpFaJ.UUJkEOOxayl0C1uPNPa6', '+201000000001', '1990-01-01', '27701011234567', 'super_admin', 'Cairo'),
-  ('Sara', 'Manager', 'manager@rail.eg', '$2b$10$aZoLs6qjxmrlUt2gPwWySejEsazzpFaJ.UUJkEOOxayl0C1uPNPa6', '+201000000002', '1992-05-05', '28801011234567', 'admin', 'Cairo'),
-  ('Ahmed', 'Hassan', 'passenger@rail.eg', '$2b$10$zizxL8.l8tWn5fbdmwP3FuJC9c1IEHuPiytIIPanK1U0xtK56Hrre', '+201000000003', '1999-09-09', '29901011234567', 'passenger', 'Alexandria');
+  ('Super', 'Admin', 'admin@rail.eg', '$2b$10$aZoLs6qjxmrlUt2gPwWySejEsazzpFaJ.UUJkEOOxayl0C1uPNPa6', '+201000000001', '1990-01-01', '27701011234567', 'super_admin', 'Cairo', 1),
+  ('Sara', 'Manager', 'manager@rail.eg', '$2b$10$aZoLs6qjxmrlUt2gPwWySejEsazzpFaJ.UUJkEOOxayl0C1uPNPa6', '+201000000002', '1992-05-05', '28801011234567', 'admin', 'Cairo', 1),
+  ('Ahmed', 'Hassan', 'passenger@rail.eg', '$2b$10$zizxL8.l8tWn5fbdmwP3FuJC9c1IEHuPiytIIPanK1U0xtK56Hrre', '+201000000003', '1999-09-09', '29901011234567', 'passenger', 'Alexandria', 1);
 
 INSERT INTO station (station_name, city, state) VALUES
   ('Cairo Ramses', 'Cairo', 'Cairo Governorate'),

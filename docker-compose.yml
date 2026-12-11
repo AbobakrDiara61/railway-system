@@ -17,6 +17,8 @@ services:
       # Runs automatically only on FIRST start (empty volume)
       - ./backend/src/queries/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./docker/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      # Smart Route Planner columns (delay_minutes, station lat/lng) — idempotent
+      - ./backend/migrations/004_add_delay_and_coords.sql:/docker-entrypoint-initdb.d/03-migration004.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD:-root123}"]
       interval: 5s
@@ -41,6 +43,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_SENDER: ${SMTP_SENDER:-noreply@rail.eg}
+      # Smart Route Planner / AI delay prediction (merged from feature/smart-route-recommendation)
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://localhost:8000}
     ports:
       - "5000:5000"
     depends_on:
@@ -58,6 +63,17 @@ services:
       - "5173:80"
     depends_on:
       - backend
+
+  # Optional Python AI delay-prediction service (merged from smart-route branch).
+  # Off by default — backend falls back to historical-delay estimates without it.
+  # Run with: docker compose --profile ai up -d   (and set AI_SERVICE_URL=http://ai:8000 in .env)
+  ai:
+    build: ./ai-service
+    container_name: rail-ai
+    restart: unless-stopped
+    profiles: ["ai"]
+    ports:
+      - "8000:8000"
 
 volumes:
   mysql_data:
