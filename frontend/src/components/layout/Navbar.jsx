@@ -20,7 +20,8 @@ export function Navbar() {
   const [menuOpen,    setMenuOpen]    = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await logoutApi(); } catch { /* cookie may already be gone */ }
     logout();
     toast.success('Signed out successfully');
     navigate('/login');
@@ -58,12 +59,6 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           {isAuthenticated ? (
             <>
-              {/* Language toggle */}
-              <div className="hidden sm:flex items-center gap-1 bg-white/5 rounded-lg px-2 py-1 border border-white/10 text-xs font-bold">
-                <span className="text-white">EN</span>
-                <span className="text-slate-600">|</span>
-                <span className="text-slate-500">AR</span>
-              </div>
 
               {/* Bell */}
               <button className="relative w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
@@ -77,10 +72,10 @@ export function Navbar() {
                   className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/5 border border-white/10 hover:border-[rgba(0,229,255,0.25)] transition-all">
                   <div className="w-7 h-7 rounded-full gradient-gold flex items-center justify-center">
                     <span className="text-black text-xs font-black">
-                      {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                      {(user?.full_name || user?.name)?.charAt(0)?.toUpperCase() || 'U'}
                     </span>
                   </div>
-                  <span className="hidden sm:block text-sm text-white font-medium">{user?.name?.split(' ')[0]}</span>
+                  <span className="hidden sm:block text-sm text-white font-medium">{(user?.full_name || user?.name || '')?.split(' ')[0]}</span>
                 </button>
 
                 <AnimatePresence>
@@ -92,7 +87,7 @@ export function Navbar() {
                       className="absolute right-0 top-full mt-2 w-52 glass rounded-xl border border-[rgba(0,229,255,0.12)] overflow-hidden shadow-2xl"
                     >
                       <div className="px-4 py-3 border-b border-white/8">
-                        <div className="text-white font-semibold text-sm">{user?.name}</div>
+                        <div className="text-white font-semibold text-sm">{user?.full_name || user?.name}</div>
                         <div className="text-slate-500 text-xs truncate">{user?.email}</div>
                       </div>
                       <div className="py-1">
@@ -104,7 +99,7 @@ export function Navbar() {
                           className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors">
                           <Ticket className="w-4 h-4" /> My Trips
                         </Link>
-                        {user?.role === 'admin' && (
+                        {(user?.role === 'admin' || user?.role === 'super_admin') && (
                           <Link to="/admin/dashboard" onClick={() => setProfileOpen(false)}
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#00e5ff] hover:bg-[rgba(0,229,255,0.06)] transition-colors">
                             <Settings className="w-4 h-4" /> Admin Panel

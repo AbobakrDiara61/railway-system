@@ -9,14 +9,6 @@ import toast from 'react-hot-toast';
 // Constants
 // ---------------------------------------------------------------------------
 
-const MOCK = [
-  { carriage_id: 1, carriage_number: 'A1', train_id: 1, class: 'gold class',   capacity: 48 },
-  { carriage_id: 2, carriage_number: 'B1', train_id: 1, class: 'silver class', capacity: 64 },
-  { carriage_id: 3, carriage_number: 'A1', train_id: 2, class: 'sleeper',      capacity: 24 },
-  { carriage_id: 4, carriage_number: 'B1', train_id: 2, class: 'gold class',   capacity: 48 },
-  { carriage_id: 5, carriage_number: 'A1', train_id: 3, class: 'economy',      capacity: 80 },
-  { carriage_id: 6, carriage_number: 'B1', train_id: 3, class: 'economy',      capacity: 80 },
-];
 
 const CLASSES = ['Gold Class', 'Silver Class', 'Sleeper', 'Economy', 'Business'];
 
@@ -178,7 +170,7 @@ function CarriageModal({ trains = [], onSave, onClose }) {
 // ---------------------------------------------------------------------------
 
 export function CarriagesPage() {
-  const [carriages, setCarriages] = useState(MOCK);
+  const [carriages, setCarriages] = useState([]);
   // trainMap: { [train_id]: trainName }
   const [trainMap,  setTrainMap]  = useState({});
   const [trains,    setTrains]    = useState([]);
@@ -207,7 +199,7 @@ export function CarriagesPage() {
         if (carriageList.length) setCarriages(carriageList);
       } catch (err) {
         console.error('Failed to load data:', err);
-        // Falls back to MOCK data already in state
+        // Stay empty on failure (no fake data) — error toast below
       } finally {
         setLoading(false);
       }
@@ -247,11 +239,11 @@ export function CarriagesPage() {
     if (!confirm('Delete this carriage?')) return;
     try {
       await deleteCarriage(carriage_id);
+      setCarriages((prev) => prev.filter((c) => c.carriage_id !== carriage_id));
+      toast.success('Carriage deleted');
     } catch {
-      // Optimistic — continue even if API fails
+      toast.error('Failed to delete carriage');
     }
-    setCarriages((prev) => prev.filter((c) => c.carriage_id !== carriage_id));
-    toast.success('Carriage deleted');
   };
 
   // ── Summary stats ────────────────────────────────────────────────────────

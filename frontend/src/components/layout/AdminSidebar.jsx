@@ -11,11 +11,12 @@ import toast from 'react-hot-toast';
 
 const navItems = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/trains',    label: 'Schedule',  icon: Calendar },
+  { to: '/admin/trains',    label: 'Trains',    icon: Calendar },
+  { to: '/admin/journeys',  label: 'Journeys',  icon: LayoutDashboard },
+  { to: '/admin/carriages', label: 'Carriages', icon: Layers },
+  { to: '/admin/stations',  label: 'Stations',  icon: MapPin },
+  { to: '/admin/routes',    label: 'Routes',    icon: Settings },
   { to: '/admin/users',     label: 'Users',     icon: Users },
-  { to: '/admin/journeys',  label: 'Reports',   icon: LayoutDashboard },
-  { to: '/admin/routes',    label: 'Settings',  icon: Settings },
-  { to: '/admin/stations',  label: 'Support',   icon: HeadphonesIcon },
 ];
 
 export function AdminSidebar() {
@@ -23,7 +24,8 @@ export function AdminSidebar() {
   const { logout } = useAuthStore();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await logoutApi(); } catch { /* cookie may already be gone */ }
     logout();
     toast.success('Signed out');
     navigate('/login');
