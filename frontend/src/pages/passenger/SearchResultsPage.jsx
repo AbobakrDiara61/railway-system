@@ -11,11 +11,16 @@ import searchBg from '../../assets/search_journey_background.png';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+// Keys are the DB train.type values (lowercase, per PDF FR-13).
 const TYPE_COLORS = {
-  Express:   'text-[#00e5ff] border-[rgba(0,229,255,0.3)] bg-[rgba(0,229,255,0.08)]',
-  Regional:  'text-[#4ade80] border-[rgba(74,222,128,0.3)] bg-[rgba(74,222,128,0.08)]',
-  Intercity: 'text-[#f59e0b] border-[rgba(245,158,11,0.3)] bg-[rgba(245,158,11,0.08)]',
+  express:   'text-[#00e5ff] border-[rgba(0,229,255,0.3)] bg-[rgba(0,229,255,0.08)]',
+  normal:    'text-[#4ade80] border-[rgba(74,222,128,0.3)] bg-[rgba(74,222,128,0.08)]',
+  intercity: 'text-[#f59e0b] border-[rgba(245,158,11,0.3)] bg-[rgba(245,158,11,0.08)]',
 };
+const TYPE_LABELS = { express: 'Express', normal: 'Normal', intercity: 'Intercity' };
+// Display-only mirror of backend/src/config/pricing.js (server charges the real price).
+const displayPricePerSeat = (distanceKm) =>
+  distanceKm != null && Number(distanceKm) > 0 ? Math.max(10, Number(distanceKm) * 0.5) : null;
 
 const PAGE_SIZE = 5;
 
@@ -61,7 +66,7 @@ function normaliseJourney(raw = {}) {
     id:           raw.journey_id   ?? raw.train_id ?? Math.random(),
     trainId:      raw.train_id     ?? null,
     trainNumber:  raw.train_number ?? 'N/A',
-    trainType:    raw.type         ?? 'Express',
+    trainType:    (raw.type ?? 'express').toLowerCase(),
     journeyId:    raw.journey_id   ?? null,
     // route
     from:         raw.origin      ?? 'Unknown',
@@ -79,7 +84,7 @@ function normaliseJourney(raw = {}) {
     // amenities / class — not in API yet, kept with safe defaults
     trainClass:   raw.class  ?? 'Economy Class',
     seat:         raw.seat   ?? 'Standard Seat',
-    price:        raw.price  ?? null,
+    price:        raw.price  ?? displayPricePerSeat(raw.distance_km),
     hasWifi:      raw.hasWifi  ?? false,
     hasPower:     raw.hasPower ?? false,
   };
@@ -344,10 +349,9 @@ export function SearchResultsPage() {
             <div className="mb-6">
               <p className="text-white text-sm font-semibold mb-3">Train Type</p>
               {[
-                { key: 'Express',   label: 'Express',   dot: 'bg-[#00e5ff]' },
-                { key: 'Economy',   label: 'Economy',   dot: 'bg-[#4ade80]' },
-                { key: 'Intercity', label: 'Intercity', dot: 'bg-[#f59e0b]' },
-                { key: 'Sleeper',   label: 'Sleeper',   dot: 'bg-blue-700' },
+                { key: 'express',   label: 'Express',   dot: 'bg-[#00e5ff]' },
+                { key: 'normal',    label: 'Normal',    dot: 'bg-[#4ade80]' },
+                { key: 'intercity', label: 'Intercity', dot: 'bg-[#f59e0b]' },
               ].map(({ key, label, dot }) => (
                 <label key={key} className="flex items-center gap-2.5 mb-2.5 cursor-pointer group">
                   <input
@@ -385,7 +389,7 @@ export function SearchResultsPage() {
             {/* Class */}
             <div className="mb-6">
               <p className="text-white text-sm font-semibold mb-3">Class</p>
-              {['Economy', 'Business', 'VIP'].map(c => (
+              {['Economy'].map(c => ( // PDF C-09: flat economy rate this version
                 <label key={c} className="flex items-center gap-2.5 mb-2.5 cursor-pointer">
                   <input
                     type="checkbox"
@@ -470,7 +474,7 @@ export function SearchResultsPage() {
               <div className="space-y-4">
                 <AnimatePresence mode="popLayout">
                   {pageJourneys.map((r, i) => {
-                    const typeColor = TYPE_COLORS[r.trainType] ?? TYPE_COLORS.Express;
+                    const typeColor = TYPE_COLORS[r.trainType] ?? TYPE_COLORS.express;
                     return (
                       <motion.div
                         key={r.id}
@@ -487,7 +491,7 @@ export function SearchResultsPage() {
                             {/* Badge row */}
                             <div className="flex items-center gap-2 mb-3 flex-wrap">
                               <span className={`badge text-xs font-bold px-2.5 py-1 rounded-lg border ${typeColor}`}>
-                                {r.trainType ?? 'Train'}
+                                {TYPE_LABELS[r.trainType] ?? r.trainType ?? 'Train'}
                               </span>
                               <span className="text-slate-500 text-sm truncate">
                                 {r.from} → {r.to}

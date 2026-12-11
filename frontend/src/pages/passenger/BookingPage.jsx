@@ -59,6 +59,19 @@ export function BookingPage() {
     seats: selectedSeats.map(s => s.seat_number).join(', ') || '—',
   };
 
+  // Direct URL / refresh loses location.state (seats) — fail loudly, not silently.
+  if (!selectedSeats.length) {
+    return (
+      <div className="min-h-screen bg-navy flex items-center justify-center p-6">
+        <div className="glass rounded-2xl p-8 max-w-md text-center">
+          <h2 className="text-white font-bold text-xl mb-3">No seats selected</h2>
+          <p className="text-slate-400 text-sm mb-6">Your seat selection was lost (page refreshed or opened directly). Please pick your seats again.</p>
+          <button onClick={() => navigate(`/journeys/${id}`)} className="btn-gold px-6 py-3 rounded-xl font-bold text-sm">Back to seat selection</button>
+        </div>
+      </div>
+    );
+  }
+
   const handleContinue = () => {
     if (step === 2) {
       if (!selectedSeats.length) {
@@ -81,6 +94,14 @@ export function BookingPage() {
   };
 
   const handleConfirm = async () => {
+    if (!selectedSeats.length) { toast.error('No seats selected. Go back and pick seats first.'); return; }
+    if (payMethod === 'credit_card') {
+      const digits = card.number.replace(/\s/g, '');
+      if (!/^\d{13,19}$/.test(digits)) { toast.error('Enter a valid card number'); return; }
+      if (!card.expiry) { toast.error('Select card expiry'); return; }
+      if (!/^\d{3,4}$/.test(card.cvv)) { toast.error('Enter valid CVV (3-4 digits)'); return; }
+      if (!card.name.trim()) { toast.error('Enter cardholder name'); return; }
+    }
     setLoading(true);
     try {
       const seatsPayload = selectedSeats.map((s, idx) => ({
@@ -89,15 +110,12 @@ export function BookingPage() {
         passenger_national_id: passengers[s.seat_id]?.national_id?.trim() || `ID-${Date.now()}-${s.seat_id}`,
       }));
 
+      // Server computes price + payment_status (PDF FR-09/C-04) — never send money fields.
       await createBooking({
         journey_id:            Number(id),
         seats:                 seatsPayload,
         payment_method:        payMethod,
-        total_amount:          total,
-        payment_status:        'paid',
         payment_transaction_id:`TXN-${Date.now()}`,
-        status:                'confirmed',
-        booking_date:          new Date(),
       });
       setStep(4);
       toast.success('Booking confirmed!');
