@@ -57,7 +57,7 @@ if (!first_name && name) {
             password_hash,
             OTPCode,
             OTPCodeExpiryDate,
-            is_verified: true
+            is_verified: false // PDF FR-01/FR-04: unverified accounts are fully usable; OTP is optional
         });
         const user = await retrieveUser(user_id);
 
@@ -96,22 +96,11 @@ const login = async (req, res) => {
             return res.status(400).json({ message: "Password is required" });
         
         const user = await retrieveUserByEmail(email);
-        if(!user)
-            return res.status(404).json({ message: "User not found" });
-        
-        const isPasswordValid = await bcrypt.compare(password, user.password_hash);
-        if(!isPasswordValid)
-            return res.status(401).json({ message: "Invalid Password" });
-
-        // Phase 3 — reject login for unverified accounts (EMAIL_NOT_VERIFIED)
-        // super_admin accounts seeded via script are pre-verified (is_verified=TRUE)
-        if (!user.is_verified) {
-            return res.status(403).json({
-                success: false,
-                code: 'EMAIL_NOT_VERIFIED',
-                message: 'Please verify your email before logging in',
-            });
-        }
+        const isPasswordValid = user ? await bcrypt.compare(password, user.password_hash) : false;
+        // PDF FR-02: never reveal whether email or password was wrong.
+        // PDF FR-04: unverified accounts can still log in and book (OTP optional).
+        if(!user || !isPasswordValid)
+            return res.status(401).json({ success: false, message: "Invalid email or password" });
 
         const payload = { email, user_id: user.user_id, role: user.role };
         const token = setupResponse(res, payload);
@@ -279,9 +268,9 @@ const changePassword = async (req, res) => {
             return res.status(400).json({ success: false, message: "Current password is incorrect" });
         }
 
-        if (desiredPassword.length < 8) {
-            return res.status(400).json({ success: false, message: "New password must be at least 8 characters" });
-        }
+        if (!validator.isStrongPassword(desiredPassword)) {
+            return res.status(400).json({ success: false, message: "New password must be at least 8 characters and include uppercase, lowercase, a number and a symbol" });
+        } // PDF FR-06 / NFR-S06
 
         const salt = await bcrypt.genSalt(10);
         const password_hash = await bcrypt.hash(desiredPassword, salt);
