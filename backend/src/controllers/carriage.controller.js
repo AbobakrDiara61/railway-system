@@ -5,7 +5,7 @@ import {
   retrieveCarriageById,
   retrieveCarriageClassCounts,
   retrieveTrainCapacityByCarriage,
-  createCarriage,
+  createCarriageWithSeats,
   deleteCarriage,
 } from "../queries/carriage.repository.js";
 
@@ -86,16 +86,21 @@ export const createCarriageHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: "All fields are required" });
     }
 
-    const newId = await createCarriage({
+    const cap = Number(capacity) || 50;
+    if (!Number.isInteger(cap) || cap < 1 || cap > 500) {
+      return res.status(400).json({ success: false, message: "capacity must be a positive integer (max 500)" });
+    }
+    const newId = await createCarriageWithSeats({
       train_id,
       carriage_number,
       class: carriageClass,
-      capacity: capacity || 50,
+      capacity: cap,
     });
 
     res.status(201).json({ success: true, carriage_id: newId });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Error in createCarriageHandler:', error);
+    res.status(500).json({ success: false, message: "Failed to create carriage" });
   }
 };
 
