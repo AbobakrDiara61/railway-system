@@ -45,7 +45,7 @@ Docker files: `docker-compose.yml` · `backend/Dockerfile` · `frontend/Dockerfi
 | FR-07 | Search journeys | 🟡 | Backend filters by city+date ✓. Price missing, type filter broken |
 | FR-08 | Seat map | 🟡 | Map works, but app never creates seats for new carriages |
 | FR-09 | Book seats + pay | 🔴 | Price comes from browser (PDF forbids it). Booking page bug creates no tickets |
-| FR-10 | My bookings list | 🟡 | Works, but Upcoming/Completed logic is wrong |
+| FR-10 | My bookings list | 🟡 | History API fixed (was 500 on Linux). Status logic fixed. Remaining: refresh guard on booking page |
 | FR-11 | Cancel booking | 🟡 | Works, but Cancel button hidden because of FR-10 bug |
 | FR-12 | View ticket + QR + Print | 🟡 | Ticket shows. Print/PDF buttons do nothing |
 | FR-13 | Admin trains | 🟡 | Add/edit/delete work. Train list endpoint missing |
@@ -63,12 +63,12 @@ Overall: **about 60% done.** The structure is good. Most problems are small conn
 
 ## P0 — Fix first (demo breaks now) 🔴
 
-- [ ] **P0-1 Booking saves no tickets.** `BookingPage.jsx` reads param `id`, route sends `journeyId`. Fix the name. Also: if user refreshes booking page, seats are lost — show error or go back to search.
+- [x] **P0-1 Booking saves no tickets.** `BookingPage.jsx` reads param `id`, route sends `journeyId`. Fix the name. *(Done on fix/my-bookings-history — param fixed; refresh-loses-seats guard still TODO)*
 - [ ] **P0-2 Registered users have empty names.** Backend reads `name`, frontend sends `first_name`/`last_name`. Make backend accept `first_name`/`last_name`.
 - [ ] **P0-3 Train list is empty.** `GET /api/trains` is not registered in `train.route.js`. Add it.
 - [ ] **P0-4 Users page is empty.** Frontend reads `data.users`, backend sends `data`. Fix frontend.
 - [ ] **P0-5 Super Admin cannot enter admin area.** Code checks `superAdmin`, database uses `super_admin`. Fix in `authStore.js`, `UsersPage.jsx`, login redirect, navbar.
-- [ ] **P0-6 All bookings show "Completed".** Status must come from travel date (future = Upcoming, past = Completed, cancelled = Cancelled) — not from payment. Fix `MyBookingsPage.jsx`. This also brings back the Cancel button.
+- [x] **P0-6 All bookings show "Completed".** Status must come from travel date (future = Upcoming, past = Completed, cancelled = Cancelled) — not from payment. Fix `MyBookingsPage.jsx`. *(Done on fix/my-bookings-history — plus fixed 500 alias-case bug in booking history queries)*
 - [ ] **P0-7 Two endpoints can never be reached.** In `station.route.js` and `users.route.js`, `/report` and `/bookings` must be declared BEFORE `/:id`.
 - [x] **P0-8a Fix fake demo login.** Buttons used fake tokens → backend kicked user back to login. *(Done — buttons restored, now do REAL login with seeded accounts passenger@rail.eg / admin@rail.eg. ⚠️ Remove/guard these before final submission.)*
 - [ ] **P0-8b Remove fake `MOCK` data** from Stations/Routes/Carriages pages (start empty, show real error).
