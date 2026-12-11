@@ -84,6 +84,52 @@ export const createCarriage = async (data) => {
     } catch (error) {
         console.log("Error happened in createCarriage query");
         console.error(error);
+        throw error;
+    }
+}
+
+// Seat layout shared with the frontend seat map + seed data (DRY):
+// rows of 4 — A window | B aisle | C aisle | D window.
+export const buildSeatRows = (carriageId, capacity) => {
+    const total = Math.max(0, Math.floor(Number(capacity) || 0));
+    const cols = [['A', 'window'], ['B', 'aisle'], ['C', 'aisle'], ['D', 'window']];
+    const rows = [];
+    for (let seatNo = 1, row = 1; seatNo <= total; row++) {
+        for (const [letter, seatType] of cols) {
+            if (seatNo > total) break;
+            rows.push([carriageId, `${row}${letter}`, seatType]);
+            seatNo++;
+        }
+    }
+    return rows;
+};
+
+// Create a carriage AND its seats in one transaction.
+// Without seats a new carriage renders an empty seat map (PDF FR-08/FR-14).
+export const createCarriageWithSeats = async (data) => {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const [result] = await conn.query(`
+            INSERT INTO carriage (train_id, carriage_number, class, capacity)
+            VALUES (?, ?, ?, ?);
+        `, [data.train_id, data.carriage_number, data.class, data.capacity]);
+        const carriageId = result.insertId;
+        const seatRows = buildSeatRows(carriageId, data.capacity);
+        if (seatRows.length > 0) {
+            await conn.query(
+                `INSERT INTO seat (carriage_id, seat_number, seat_type) VALUES ?`,
+                [seatRows]
+            );
+        }
+        await conn.commit();
+        return carriageId;
+    } catch (error) {
+        await conn.rollback();
+        console.error("Error happened in createCarriageWithSeats query", error);
+        throw error;
+    } finally {
+        conn.release();
     }
 }
 
