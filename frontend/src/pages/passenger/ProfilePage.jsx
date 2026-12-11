@@ -1,29 +1,41 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { User, Lock, Eye, EyeOff, ChevronRight, Train } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { updateProfile, changePassword } from '../../api/auth.api';
-import { getUserBookings } from '../../api/bookings.api';
+import { updateProfile, changePassword, verifyOtp, generateOtp, deleteAccount } from '../../api/auth.api';
+import { getMyBookingHistory } from '../../api/bookings.api';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { PageBackground } from '../../components/ui/PageBackground';
 import profileBg from '../../assets/profile_history_background.png';
 
-const RECENT_BOOKINGS = [
-  { from:'Cairo', to:'Luxor',      date:'26 OCT 2024', status:'View Ticket' },
-  { from:'Alexandria', to:'Aswan', date:'18 NOV 2024', status:'Past Trip'   },
-  { from:'Cairo', to:'Hurghada',   date:'5 DEC 2024',  status:'View Ticket' },
-];
+// Recent bookings are loaded from the API (was: hardcoded fake data).
 
 export function ProfilePage() {
-  const { user, updateUser } = useAuthStore();
+  const { user, updateUser, logout, validateAuth } = useAuthStore();
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState({
-    name:  user?.full_name  || 'Karim Hassan',
-    email: user?.email || 'karim.hassan@email.com',
-    phone: user?.phone || '+20 123 456 7890',
+    name:  user?.full_name  || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    city: user?.city || '',
+    street: user?.street || '',
+    building: user?.building || '',
+    birth_date: user?.birth_date ? String(user.birth_date).slice(0, 10) : '',
+    national_id: user?.national_id || '',
   });
+  const [otpCode, setOtpCode] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [recentBookings, setRecentBookings] = useState([]);
+
+  useEffect(() => {
+    getMyBookingHistory()
+      .then(r => setRecentBookings((r?.data?.bookingHistory ?? []).slice(0, 3)))
+      .catch(() => setRecentBookings([]));
+  }, []);
 
   const [passwords, setPasswords] = useState({ old:'', newP:'', confirm:'' });
   const [showOld,  setShowOld]  = useState(false);
@@ -41,6 +53,41 @@ export function ProfilePage() {
       toast.success('Profile updated!');
     } catch { toast.error('Update failed'); }
     finally { setSaving(false); }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!/^\d{6}$/.test(otpCode.trim())) { toast.error('Enter the 6-digit code from your email'); return; }
+    setVerifying(true);
+    try {
+      await verifyOtp({ code: otpCode.trim() });
+      toast.success('Email verified!');
+      setOtpCode('');
+      await validateAuth();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Verification failed — check the code and try again');
+    } finally { setVerifying(false); }
+  };
+
+  const handleResendOtp = async () => {
+    setResending(true);
+    try {
+      await generateOtp();
+      toast.success('New OTP sent to your email');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Could not send OTP. Wait a minute and try again');
+    } finally { setResending(false); }
+  };
+
+  const handleDeleteAccount = async () => {
+    try {
+      await deleteAccount();
+      logout();
+      toast.success('Account deleted');
+      navigate('/login');
+    } catch {
+      toast.error('Failed to delete account');
+      setConfirmDelete(false);
+    }
   };
 
   const handlePassword = async () => {
@@ -129,6 +176,26 @@ export function ProfilePage() {
                 <input value={profile.phone} onChange={e => setProfile({...profile, phone:e.target.value})}
                   className="input-glass" />
               </div>
+              <div>
+                <label className="text-slate-500 text-xs mb-1 block">City</label>
+                <input value={profile.city} onChange={e => setProfile({...profile, city:e.target.value})} className="input-glass" />
+              </div>
+              <div>
+                <label className="text-slate-500 text-xs mb-1 block">Street</label>
+                <input value={profile.street} onChange={e => setProfile({...profile, street:e.target.value})} className="input-glass" />
+              </div>
+              <div>
+                <label className="text-slate-500 text-xs mb-1 block">Building</label>
+                <input value={profile.building} onChange={e => setProfile({...profile, building:e.target.value})} className="input-glass" />
+              </div>
+              <div>
+                <label className="text-slate-500 text-xs mb-1 block">Birth Date</label>
+                <input type="date" value={profile.birth_date} onChange={e => setProfile({...profile, birth_date:e.target.value})} className="input-glass" style={{ colorScheme: 'dark' }} />
+              </div>
+              <div>
+                <label className="text-slate-500 text-xs mb-1 block">National ID</label>
+                <input value={profile.national_id} onChange={e => setProfile({...profile, national_id:e.target.value})} className="input-glass" />
+              </div>
             </div>
 
             <button onClick={handleSave} disabled={saving}
@@ -207,32 +274,79 @@ export function ProfilePage() {
             <h2 className="text-[#00e5ff] font-bold text-xs uppercase tracking-widest mb-5">Recent Bookings</h2>
 
             <div className="space-y-3">
-              {RECENT_BOOKINGS.map((b, i) => (
-                <div key={i}
+              {recentBookings.length === 0 && (
+                <p className="text-slate-500 text-sm text-center py-4">No bookings yet</p>
+              )}
+              {recentBookings.map((b, i) => (
+                <div key={b.booking_id ?? i}
                   className="p-3 rounded-xl border border-[rgba(0,229,255,0.08)] bg-[rgba(0,229,255,0.02)] flex items-center justify-between">
                   <div>
                     <div className="text-white text-sm font-semibold">
-                      {b.from} to {b.to}
+                      {b.origin} to {b.destination}
                     </div>
-                    <div className="text-slate-500 text-xs mt-0.5">{b.date}</div>
+                    <div className="text-slate-500 text-xs mt-0.5">
+                      {b.departure_date_time ? new Date(b.departure_date_time).toLocaleDateString('en-GB') : '—'}
+                    </div>
                   </div>
                   <button
-                    onClick={() => navigate('/bookings')}
+                    onClick={() => navigate(`/my-bookings/${b.booking_id}`)}
                     className="text-xs font-bold px-3 py-1.5 rounded-lg transition-all"
-                    style={b.status === 'View Ticket' ? {
+                    style={{
                       background:'rgba(0,229,255,0.10)',
                       border:'1px solid rgba(0,229,255,0.25)',
                       color:'#00e5ff',
-                    } : {
-                      background:'rgba(255,255,255,0.05)',
-                      border:'1px solid rgba(255,255,255,0.10)',
-                      color:'#4a6080',
                     }}>
-                    {b.status}
+                    View Ticket
                   </button>
                 </div>
               ))}
             </div>
+          </motion.div>
+        </div>
+
+        {/* Email verification (OTP) + account deletion */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+          <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ delay:0.25 }}
+            className="glass glass-hover rounded-2xl p-5" style={{ border:'1px solid rgba(0,229,255,0.10)' }}>
+            <h2 className="text-[#00e5ff] font-bold text-xs uppercase tracking-widest mb-3">Email Verification</h2>
+            {user?.is_verified ? (
+              <p className="text-[#4ade80] text-sm font-semibold">✓ Your email is verified</p>
+            ) : (
+              <>
+                <p className="text-slate-400 text-sm mb-4">Enter the 6-digit code sent to your email. Verification is optional — you can book without it.</p>
+                <div className="flex gap-2">
+                  <input value={otpCode} onChange={e => setOtpCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                    placeholder="6-digit code" inputMode="numeric" maxLength={6}
+                    className="input-glass flex-1 text-center tracking-[0.3em] font-mono" />
+                  <button onClick={handleVerifyOtp} disabled={verifying} className="btn-gold px-4 py-2 text-xs rounded-xl font-bold">
+                    {verifying ? 'Verifying…' : 'VERIFY'}
+                  </button>
+                </div>
+                <button onClick={handleResendOtp} disabled={resending} className="text-[#00e5ff] text-xs font-semibold mt-3 hover:underline disabled:opacity-50">
+                  {resending ? 'Sending…' : 'Resend code'}
+                </button>
+              </>
+            )}
+          </motion.div>
+
+          <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ delay:0.3 }}
+            className="glass glass-hover rounded-2xl p-5" style={{ border:'1px solid rgba(239,68,68,0.25)' }}>
+            <h2 className="text-red-400 font-bold text-xs uppercase tracking-widest mb-3">Delete Account</h2>
+            <p className="text-slate-400 text-sm mb-4">Permanently deletes your account and personal data. This cannot be undone.</p>
+            {!confirmDelete ? (
+              <button onClick={() => setConfirmDelete(true)} className="px-4 py-2 rounded-xl text-xs font-bold border border-red-500/40 text-red-400 hover:bg-red-500/10 transition-all">
+                Delete my account
+              </button>
+            ) : (
+              <div className="flex gap-2">
+                <button onClick={handleDeleteAccount} className="px-4 py-2 rounded-xl text-xs font-bold bg-red-500 text-white hover:bg-red-600 transition-all">
+                  Yes, delete permanently
+                </button>
+                <button onClick={() => setConfirmDelete(false)} className="px-4 py-2 rounded-xl text-xs font-bold border border-white/15 text-slate-300 hover:bg-white/5 transition-all">
+                  Cancel
+                </button>
+              </div>
+            )}
           </motion.div>
         </div>
       </div>
