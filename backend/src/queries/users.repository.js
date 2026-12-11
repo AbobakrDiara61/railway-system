@@ -226,16 +226,21 @@ export const updateUsersPassword = async (user) => {
 }
 
 // Updating user profile (name, email, phone)
-export const updateUserProfile = async ({ user_id, first_name, last_name, email, phone }) => {
+export const updateUserProfile = async ({ user_id, first_name, last_name, email, phone, city, street, building, birth_date, national_id }) => {
     try {
         const [result] = await pool.query(`
             UPDATE users
             SET first_name = COALESCE(?, first_name),
                 last_name = COALESCE(?, last_name),
                 email = COALESCE(?, email),
-                phone = COALESCE(?, phone)
+                phone = COALESCE(?, phone),
+                city = COALESCE(?, city),
+                street = COALESCE(?, street),
+                building = COALESCE(?, building),
+                birth_date = COALESCE(?, birth_date),
+                national_id = COALESCE(?, national_id)
             WHERE user_id = ?;
-        `, [first_name || null, last_name || null, email || null, phone || null, user_id]);
+        `, [first_name || null, last_name || null, email || null, phone || null, city || null, street || null, building || null, birth_date || null, national_id || null, user_id]);
         return result;
     } catch (error) {
         console.error("Error happened in updateUserProfile query", error);

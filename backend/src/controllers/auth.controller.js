@@ -299,7 +299,10 @@ const getProfile = async (req, res) => {
                 last_name: user.last_name,
                 email: user.email,
                 phone: user.phone,
-                role: user.role
+                role: user.role,
+                city: user.city, street: user.street, building: user.building,
+                birth_date: user.birth_date, national_id: user.national_id,
+                is_verified: !!user.is_verified
             }
         });
     } catch (error) {
@@ -311,7 +314,7 @@ const getProfile = async (req, res) => {
 const updateProfile = async (req, res) => {
     try {
         const { user_id } = req.user;
-        const { name, first_name, last_name, email, phone } = req.body;
+        const { name, first_name, last_name, email, phone, city, street, building, birth_date, national_id } = req.body;
 
         let fName = first_name;
         let lName = last_name;
@@ -325,8 +328,9 @@ const updateProfile = async (req, res) => {
             user_id,
             first_name: fName,
             last_name: lName,
-            email,
-            phone
+            email: email || undefined,
+            phone,
+            city, street, building, birth_date, national_id
         });
 
         const updatedUser = await retrieveUser(user_id);
@@ -340,7 +344,10 @@ const updateProfile = async (req, res) => {
                 last_name: updatedUser.last_name,
                 email: updatedUser.email,
                 phone: updatedUser.phone,
-                role: updatedUser.role
+                role: updatedUser.role,
+                city: updatedUser.city, street: updatedUser.street, building: updatedUser.building,
+                birth_date: updatedUser.birth_date, national_id: updatedUser.national_id,
+                is_verified: !!updatedUser.is_verified
             }
         });
     } catch (error) {
