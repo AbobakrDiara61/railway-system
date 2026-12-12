@@ -54,9 +54,9 @@ const deleteStationnHandler = async (req, res) => {
         if(!id) 
             return res.status(400).json({ success: false, message: "Station ID is required" });
         
-        const result = await deleteStation(id);
+        const affected = await deleteStation(id);
 
-        if(result.affectedRows === 0) 
+        if(!affected) 
             return res.status(404).json({ success: false, message: "Station is not found" });
 
         return res.status(200).json({ success: true, message: "Station deleted successfully" });

@@ -142,5 +142,6 @@ export const deleteCarriage = async (id) => {
     } catch (error) {
         console.log("Error happened in deleteCarriage query");
         console.error(error);
+        throw error; // let controllers map FK conflicts to 409 (sweep fix)
     }
 }

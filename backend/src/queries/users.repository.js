@@ -311,6 +311,7 @@ export const deleteUser = async (userId) => {
     } catch (error) {
         console.log("Error happened in deleteUser query");
         console.error(error);
+        throw error; // let controllers map FK conflicts to 409 (sweep fix)
     }
 }
 
