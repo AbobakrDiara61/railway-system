@@ -52,7 +52,6 @@ export function MyBookingsPage() {
     getMyBookingHistory()
       .then(r => {
         const data = r?.data?.bookingHistory ?? [];
-        console.log({data})
         setBookings(data);
       })
       .catch(e => {
