@@ -1,5 +1,5 @@
 // ============================================================
-// RailConnect Email Templates
+// Rail Egypt Email Templates
 // ============================================================
 
 const BASE_CSS = `
@@ -81,7 +81,7 @@ const BASE_CSS = `
 const HEADER = `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
     <tr><td class="eh">
-      <a href="#" class="eh-brand"><span>🚂</span> RailConnect</a>
+      <a href="#" class="eh-brand"><span>🚂</span> Rail Egypt</a>
       <div class="eh-sub">Your Journey Starts Here</div>
       <div class="eh-bar"></div>
     </td></tr>
@@ -90,7 +90,7 @@ const HEADER = `
 const FOOTER = `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
     <tr><td class="ef">
-      <div class="ef-brand"><span>🚂</span> RailConnect</div>
+      <div class="ef-brand"><span>🚂</span> Rail Egypt</div>
       <div class="ef-sub">Your Journey Starts Here</div>
       <div class="ef-links">
         <a href="#">Help Center</a>
@@ -98,13 +98,13 @@ const FOOTER = `
         <a href="#">Terms of Service</a>
       </div>
       <div class="ef-contact">
-        📞 <a href="tel:+18001234567">1-800-123-4567</a> &nbsp;·&nbsp;
-        ✉️ <a href="mailto:support@railconnect.com">support@railconnect.com</a><br>
-        📍 42 Rail Plaza, Central Station, New Delhi 110001
+        📞 <a href="tel:+20225753555">+20 2 2575 3555</a> &nbsp;·&nbsp;
+        ✉️ <a href="mailto:support@egyptrailways.gov.eg">support@egyptrailways.gov.eg</a><br>
+        📍 Ramses Station, Cairo, Egypt
       </div>
       <div class="ef-hr"></div>
       <div class="ef-copy">
-        © 2025 RailConnect Railway Systems. All rights reserved.<br>
+        © 2025 Rail Egypt Railway Systems. All rights reserved.<br>
         This is an automated email. Please do not reply.
       </div>
     </td></tr>
@@ -115,7 +115,7 @@ const shell = (title, body) => `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>${title} — RailConnect</title>
+  <title>${title} — Rail Egypt</title>
   <style>${BASE_CSS}</style>
 </head>
 <body>
@@ -137,7 +137,7 @@ const shell = (title, body) => `<!DOCTYPE html>
 export const WELCOME_EMAIL_TEMPLATE = (userName) => shell(
   'Welcome',
   `<h1>Welcome aboard, ${userName}! 🎉</h1>
-  <p>We're thrilled to have you join the RailConnect family. Your seamless railway travel experience starts right now.</p>
+  <p>We're thrilled to have you join the Rail Egypt family. Your seamless railway travel experience starts right now.</p>
   <div class="card">
     <div class="card-title">What awaits you</div>
     <div class="feat"><span>🎫</span> Easy online ticket booking across 5,000+ routes</div>
@@ -147,7 +147,7 @@ export const WELCOME_EMAIL_TEMPLATE = (userName) => shell(
   </div>
   <div class="btn-wrap"><a href="#" class="btn btn-red">Start Your First Journey →</a></div>
   <div class="divider"></div>
-  <p class="text-sm">Questions? Call <a href="tel:+18001234567" style="color:#C62828;text-decoration:none">1-800-123-4567</a>. Happy travels! 🚂</p>`
+  <p class="text-sm">Questions? Call <a href="tel:+20225753555" style="color:#C62828;text-decoration:none">+20 2 2575 3555</a>. Happy travels! 🚂</p>`
 );
 
 // ============================================================
@@ -162,8 +162,8 @@ export const OTP_VERIFICATION_EMAIL_TEMPLATE = (otpCode, userName = 'User') => s
     <div class="otp-code">${otpCode}</div>
     <div class="otp-bar"></div>
   </div>
-  <div class="alert alert-warn">⏱️ &nbsp;This code expires in <strong>10 minutes</strong>. Request a new one from the login page if needed.</div>
-  <div class="alert alert-info">🛡️ &nbsp;<strong>Security note:</strong> Never share this code. RailConnect will never ask for your OTP via phone or chat.</div>
+  <div class="alert alert-warn">⏱️ &nbsp;This code expires in <strong>3 minutes</strong>. Request a new one from the login page if needed.</div>
+  <div class="alert alert-info">🛡️ &nbsp;<strong>Security note:</strong> Never share this code. Rail Egypt will never ask for your OTP via phone or chat.</div>
   <p class="text-sm" style="margin-top:8px">Didn't create an account? You can safely ignore this email.</p>`
 );
 
@@ -173,7 +173,7 @@ export const OTP_VERIFICATION_EMAIL_TEMPLATE = (otpCode, userName = 'User') => s
 export const PASSWORD_RESET_REQUEST_TEMPLATE = (resetLink, userName = 'User') => shell(
   'Reset Your Password',
   `<h1>Reset your password 🔑</h1>
-  <p>Hi ${userName}, we received a request to reset your RailConnect account password.</p>
+  <p>Hi ${userName}, we received a request to reset your Rail Egypt account password.</p>
   <p>Click below to set a new password. This link expires in <strong>30 minutes</strong>.</p>
   <div class="btn-wrap"><a href="${resetLink}" class="btn btn-red">Reset Password →</a></div>
   <div class="divider"></div>
@@ -196,7 +196,7 @@ export const PASSWORD_RESET_SUCCESS_TEMPLATE = (userName) => shell(
   <div class="alert alert-success">🔒 &nbsp;Your account is now secured. All previous sessions have been signed out for your safety.</div>
   <div class="btn-wrap"><a href="#" class="btn btn-navy">Login to your account →</a></div>
   <div class="divider"></div>
-  <p class="text-sm" style="text-align:center">Didn't make this change? Contact us at <a href="mailto:support@railconnect.com" style="color:#C62828;text-decoration:none">support@railconnect.com</a> or <a href="tel:+18001234567" style="color:#C62828;text-decoration:none">1-800-123-4567</a>.</p>`
+  <p class="text-sm" style="text-align:center">Didn't make this change? Contact us at <a href="mailto:support@egyptrailways.gov.eg" style="color:#C62828;text-decoration:none">support@egyptrailways.gov.eg</a> or <a href="tel:+20225753555" style="color:#C62828;text-decoration:none">+20 2 2575 3555</a>.</p>`
 );
 
 // ============================================================
@@ -207,7 +207,7 @@ export const ACCOUNT_DELETED_TEMPLATE = (userName = 'User') => shell(
   `<div style="text-align:center">
     <div class="center-icon" style="background:#EEF1F6;font-size:28px">👋</div>
     <h1>Goodbye, ${userName}</h1>
-    <p>Your RailConnect account has been permanently deleted as requested.</p>
+    <p>Your Rail Egypt account has been permanently deleted as requested.</p>
   </div>
   <div class="card">
     <div class="card-title">What happens next</div>
@@ -221,5 +221,5 @@ export const ACCOUNT_DELETED_TEMPLATE = (userName = 'User') => shell(
     <p style="font-size:13px;color:#4A5568;margin-bottom:14px">Create a new account anytime and start fresh with all our latest features.</p>
     <a href="#" class="btn btn-gold">Create new account</a>
   </div>
-  <p class="text-sm" style="text-align:center;margin-top:16px">Thank you for traveling with RailConnect. Safe journeys ahead! 🚂</p>`
+  <p class="text-sm" style="text-align:center;margin-top:16px">Thank you for traveling with Rail Egypt. Safe journeys ahead! 🚂</p>`
 );
