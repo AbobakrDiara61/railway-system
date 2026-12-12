@@ -7,6 +7,7 @@ export const retrieveAllJourneys = async () => {
             SELECT 
                 ji.*,
                 r.route_name,
+                r.distance_km,
                 s1.station_name AS origin_station_name,
                 s1.city AS origin_city,
                 s2.station_name AS destination_station_name,

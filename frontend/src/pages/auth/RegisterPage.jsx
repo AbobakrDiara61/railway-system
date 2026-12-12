@@ -79,6 +79,7 @@ export function RegisterPage() {
     if (step === 1) {
       if (form.password.length < 8) return setError('Password must be at least 8 characters.'), false;
       if (form.password !== form.confirm) return setError("Passwords don't match."), false;
+      if (!/[^A-Za-z0-9]/.test(form.password)) return setError('Password must include a symbol (e.g. ! @ #).'), false;
     }
     if (step === 2) {
       if (!form.national_id.trim() && !form.passport_number.trim())
@@ -195,6 +196,7 @@ export function RegisterPage() {
           ['At least 8 characters', form.password.length >= 8],
           ['Contains a number', /\d/.test(form.password)],
           ['Contains uppercase letter', /[A-Z]/.test(form.password)],
+          ['Contains a symbol', /[^A-Za-z0-9]/.test(form.password)],
         ].map(([txt, ok]) => (
           <div key={txt} className="flex items-center gap-2">
             <span style={{ color: ok ? '#4ade80' : 'rgba(255,255,255,0.2)' }}>

@@ -576,8 +576,9 @@ export function SearchResultsPage() {
                   </button>
 
                   <div className="flex gap-2">
-                    {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                      const n = i + 1;
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+                      const n = start + i;
                       return (
                         <button
                           key={n}

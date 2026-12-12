@@ -30,7 +30,7 @@ export function HomePage() {
   fromSub: j.origin_station_name,
   toSub: j.destination_station_name,
   duration: '',
-  price: '350',
+  price: j.distance_km ? Math.max(10, Number(j.distance_km) * 0.5).toLocaleString() : '—', // was hardcoded '350'
   img: 'https://images.unsplash.com/photo-1568454537842-d933259bb258?w=400&q=70',
 }));
         setPopularRoutes(journeys);
