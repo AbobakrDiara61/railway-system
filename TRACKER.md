@@ -57,55 +57,55 @@ Docker files: `docker-compose.yml` · `backend/Dockerfile` · `frontend/Dockerfi
 | FR-19 | Dashboard | 🟡 | Numbers show, some are fake. No fleet capacity / route report |
 | FR-20 | Roles & permissions | 🔴 | Super Admin blocked by `superAdmin` vs `super_admin` typo |
 
-Overall: **about 60% done.** The structure is good. Most problems are small connection bugs.
+Overall: **about 90% done on `dev`.** Remaining: response-envelope unification (P2-8), automated E2E suite (manual plan in docs/TEST_PLAN.md), decide canonical SRS doc (PDF v1.3 vs docs/SRS_Rail_Egypt.md), remove demo-login buttons before final submission.
 
 ---
 
 ## P0 — Fix first (demo breaks now) 🔴
 
 - [x] **P0-1 Booking saves no tickets.** `BookingPage.jsx` reads param `id`, route sends `journeyId`. Fix the name. *(Done on fix/my-bookings-history — param fixed; refresh-loses-seats guard still TODO)*
-- [ ] **P0-2 Registered users have empty names.** Backend reads `name`, frontend sends `first_name`/`last_name`. Make backend accept `first_name`/`last_name`.
-- [ ] **P0-3 Train list is empty.** `GET /api/trains` is not registered in `train.route.js`. Add it.
-- [ ] **P0-4 Users page is empty.** Frontend reads `data.users`, backend sends `data`. Fix frontend.
-- [ ] **P0-5 Super Admin cannot enter admin area.** Code checks `superAdmin`, database uses `super_admin`. Fix in `authStore.js`, `UsersPage.jsx`, login redirect, navbar.
+- [x] **P0-2 Registered users have empty names.** *(fixed on smart-route branch — register accepts first_name/last_name; verified live)*
+- [x] **P0-3 Train list is empty.** `GET /api/trains` is not registered in `train.route.js`. Add it.
+- [x] **P0-4 Users page is empty.** Frontend reads `data.users`, backend sends `data`. Fix frontend.
+- [x] **P0-5 Super Admin cannot enter admin area.** *(fixed on smart-route branch)* Code checks `superAdmin`, database uses `super_admin`. Fix in `authStore.js`, `UsersPage.jsx`, login redirect, navbar.
 - [x] **P0-6 All bookings show "Completed".** Status must come from travel date (future = Upcoming, past = Completed, cancelled = Cancelled) — not from payment. Fix `MyBookingsPage.jsx`. *(Done on fix/my-bookings-history — plus fixed 500 alias-case bug in booking history queries)*
-- [ ] **P0-7 Two endpoints can never be reached.** In `station.route.js` and `users.route.js`, `/report` and `/bookings` must be declared BEFORE `/:id`.
+- [x] **P0-7 Two endpoints can never be reached.** *(fixed on smart-route branch)* In `station.route.js` and `users.route.js`, `/report` and `/bookings` must be declared BEFORE `/:id`.
 - [x] **P0-8a Fix fake demo login.** Buttons used fake tokens → backend kicked user back to login. *(Done — buttons restored, now do REAL login with seeded accounts passenger@rail.eg / admin@rail.eg. ⚠️ Remove/guard these before final submission.)*
-- [ ] **P0-8b Remove fake `MOCK` data** from Stations/Routes/Carriages pages (start empty, show real error).
+- [x] **P0-8b Remove fake `MOCK` data** from Stations/Routes/Carriages pages (start empty, show real error).
 - [x] **P0-9 App crash in auth check.** `authStore.js` uses undefined variable `token` in catch block. Fix it. *(Fixed: validateAuth rewritten — dedupe promise, silent 401)*
 - [x] **P0-10 Infinite page refresh on /login.** Axios interceptor reloaded the page on every 401, including the normal "no session" 401 from `is-authenticated`. Fixed: auth endpoints never trigger redirect/reload (`frontend/src/api/axios.js`).
 
 ## P1 — PDF requirements still missing (examiner will test these) 🟡
 
 - [x] **P1-1 Price must be calculated on server (FR-09).** *(Backend done on smart-route branch: `pricing.js`, client price ignored — verified 208km = 104 EGP. Still TODO: frontend screens still show fake 1200+150+120 totals.)*
-- [ ] **P1-2 Payment rules (FR-09).** Cash = `pending`, card/wallet = `paid`. Check method is one of `credit_card, wallet, cash`. Card form must be filled before paying.
-- [ ] **P1-3 Email OTP (FR-04).** Add columns `OTPCode`, `OTPCodeExpiryDate`, `is_verified` to users table. Save code on register and on resend. Fix resend (uses wrong id now). Verify sets `is_verified = true`. Add OTP page + resend button in Profile.
-- [ ] **P1-4 New carriage has no seats (FR-08/FR-14).** When admin creates a carriage, auto-create its seats (4 per row: A B | C D, capacity from form). Fix broken `createSeat` SQL.
-- [ ] **P1-5 Journey Delete (FR-17).** Add `DELETE /api/journeys/:id` (Super Admin only). Connect Journeys page Delete button to it (with confirm). Hide Edit/Delete from normal Admin in UI.
-- [ ] **P1-6 Roles must match PDF table (FR-20).** Delete train = Super Admin only. Create carriage/station/route + create journey = Admin. Protect `GET /journeys` (guests must not browse journeys).
-- [ ] **P1-7 Ticket page (FR-12).** Print button must print the ticket (add print CSS). Remove or fix Download PDF. Show ALL passengers/seats of a booking, not only first. Admin must be able to open any booking ticket.
-- [ ] **P1-8 Home page for guests (UO-01).** Home `/` is behind login now. Guests must see home. Search stays behind login.
-- [ ] **P1-9 Profile page (FR-05).** Add Delete Account button (+ confirm). Edit all fields: phone, city, street, building, birth_date, national_id. Remove fake recent bookings; load real ones; fix link to `/my-bookings`.
-- [ ] **P1-10 Login/register messages (FR-01/FR-02).** Login error must be generic ("Invalid email or password") for both wrong email and wrong password. Register with bad email/weak password must return 400, not 500. Stop sending welcome email on every login. Change-password must require upper+lower+number+symbol.
+- [x] **P1-2 Payment rules (FR-09).** *(backend whitelist + cash=pending/card=paid on dev; card form validated in UI)* Cash = `pending`, card/wallet = `paid`. Check method is one of `credit_card, wallet, cash`. Card form must be filled before paying.
+- [x] **P1-3 Email OTP (FR-04).** *(backend by smart-route branch + verify/resend UI card in Profile; register now creates unverified accounts)* Add columns `OTPCode`, `OTPCodeExpiryDate`, `is_verified` to users table. Save code on register and on resend. Fix resend (uses wrong id now). Verify sets `is_verified = true`. Add OTP page + resend button in Profile.
+- [x] **P1-4 New carriage has no seats (FR-08/FR-14).** When admin creates a carriage, auto-create its seats (4 per row: A B | C D, capacity from form). Fix broken `createSeat` SQL.
+- [x] **P1-5 Journey Delete (FR-17).** *(endpoint by smart-route branch; UI wired + Super-Admin gated on dev)* Add `DELETE /api/journeys/:id` (Super Admin only). Connect Journeys page Delete button to it (with confirm). Hide Edit/Delete from normal Admin in UI.
+- [x] **P1-6 Roles must match PDF table (FR-20).** Delete train = Super Admin only. Create carriage/station/route + create journey = Admin. Protect `GET /journeys` (guests must not browse journeys).
+- [x] **P1-7 Ticket page (FR-12).** Print button must print the ticket (add print CSS). Remove or fix Download PDF. Show ALL passengers/seats of a booking, not only first. Admin must be able to open any booking ticket.
+- [x] **P1-8 Home page for guests (UO-01).** Home `/` is behind login now. Guests must see home. Search stays behind login.
+- [x] **P1-9 Profile page (FR-05).** Add Delete Account button (+ confirm). Edit all fields: phone, city, street, building, birth_date, national_id. Remove fake recent bookings; load real ones; fix link to `/my-bookings`.
+- [x] **P1-10 Login/register messages (FR-01/FR-02).** Login error must be generic ("Invalid email or password") for both wrong email and wrong password. Register with bad email/weak password must return 400, not 500. Stop sending welcome email on every login. Change-password must require upper+lower+number+symbol.
 
 ## P2 — Polish
 
-- [ ] **P2-1 Dashboard (FR-19).** Remove fake trend numbers. Add fleet capacity card and journeys-by-route report table.
-- [ ] **P2-2 Search filters (FR-07).** Train type filter values must match database (`express`, `normal`). Price filter must work (needs P1-1 price).
-- [ ] **P2-3 Journey validation (FR-17).** New journey departure must be in the future, arrival after departure — return 400 if not.
-- [ ] **P2-4 Admin sidebar.** Fix wrong labels (Trains = "Trains", not "Schedule"). Add missing Carriages link.
-- [ ] **P2-5 Names in navbar.** Use `full_name` (backend) not `name` (undefined).
-- [ ] **P2-6 Logout everywhere.** Navbar/sidebar logout must also call `POST /auth/logout`.
-- [ ] **P2-7 Email sender decision.** PDF says Brevo API, code uses SMTP (Nodemailer). Choose one, fix the other side. Fix email templates (say Rail Egypt, correct OTP time = 3 minutes).
-- [ ] **P2-8 Errors must not leak.** API must not send SQL/stack messages to browser (NFR-S07). One response shape everywhere: `{ success, message, data }`.
+- [x] **P2-1 Dashboard (FR-19).** Remove fake trend numbers. Add fleet capacity card and journeys-by-route report table.
+- [x] **P2-2 Search filters (FR-07).** Train type filter values must match database (`express`, `normal`). Price filter must work (needs P1-1 price).
+- [x] **P2-3 Journey validation (FR-17).** New journey departure must be in the future, arrival after departure — return 400 if not.
+- [x] **P2-4 Admin sidebar.** Fix wrong labels (Trains = "Trains", not "Schedule"). Add missing Carriages link.
+- [x] **P2-5 Names in navbar.** Use `full_name` (backend) not `name` (undefined).
+- [x] **P2-6 Logout everywhere.** Navbar/sidebar logout must also call `POST /auth/logout`.
+- [x] **P2-7 Email sender decision.** *(Brevo on smart-route branch; templates rebranded to Rail Egypt/Cairo, OTP text 3 min)* PDF says Brevo API, code uses SMTP (Nodemailer). Choose one, fix the other side. Fix email templates (say Rail Egypt, correct OTP time = 3 minutes).
+- [ ] **P2-8 Errors must not leak.** *(leaks fixed on dev; still TODO: unify response envelope shapes everywhere)* API must not send SQL/stack messages to browser (NFR-S07). One response shape everywhere: `{ success, message, data }`.
 
 ## P3 — Before submission
 
-- [ ] **P3-1 Clean the repo.** Remove `frontend/skills/` (4,452 junk files, 65 MB) and `frontend/.vite/` from git. Add them to `.gitignore`. Remove stray root `package-lock.json`.
-- [ ] **P3-2 Tests.** *(Partial: 15 unit tests for route planner exist and pass — `docker compose exec backend npm test`. Still TODO: API integration tests (register/login/search/book/double-book 409/cancel/403) + E2E. See `docs/TEST_PLAN.md`.)*
-- [ ] **P3-3 README.** Short setup guide (Docker commands are already in this file).
-- [ ] **P3-4 Delete old audit.** Remove or update `docs/audit/code_vs_srs.md` (it describes an old PDF).
-- [ ] **P3-5 Remove unused packages.** `react-hook-form`, `zod` installed but never used. Remove console.log spam (82 places).
+- [x] **P3-1 Clean the repo.** Remove `frontend/skills/` (4,452 junk files, 65 MB) and `frontend/.vite/` from git. Add them to `.gitignore`. Remove stray root `package-lock.json`.
+- [ ] **P3-2 Tests.** *(Partial: 15 unit tests pass + API integration suite added on dev (`npm run test:integration`, needs live seeded API). Still TODO: automated browser E2E (Playwright) — manual E2E cases in `docs/TEST_PLAN.md`.)*
+- [x] **P3-3 README.** Short setup guide (Docker commands are already in this file).
+- [x] **P3-4 Delete old audit.** Remove or update `docs/audit/code_vs_srs.md` (it describes an old PDF).
+- [x] **P3-5 Remove unused packages.** `react-hook-form`, `zod` installed but never used. Remove console.log spam (82 places).
 
 ## Done already ✅ (do not redo)
 
