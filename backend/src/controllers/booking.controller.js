@@ -1,274 +1,121 @@
 import {
-    createBooking,
     createBookingWithTickets,
     updateBooking,
     deleteBooking,
     retrieveBooking,
-    retrieveAllBookings,
-    retrieveUserBookings,
     retrieveBookingHistory,
     retrieveBookingHistoryForUser,
-    cancelBooking,
-    retrieveUserBookingById,
+    retrieveBookingTickets,
     retrieveBookingDeparture,
+    cancelBooking,
 } from '../queries/booking.repository.js';
 import { retrieveJourneyById } from '../queries/journey.repository.js';
-import { totalBookingPrice } from '../config/pricing.js';
+import { pricePerSeat } from '../config/pricing.js';
+import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../config/constants.js';
+import { isAdmin } from '../middlewares/roleMiddleware.js';
+import { ok, created } from '../utils/http.js';
+import { badRequest, notFound, orNotFound } from '../utils/httpError.js';
+import { requireFields, oneOf, positiveNumber, assertNationalId } from '../utils/validate.js';
 
-// Payment methods accepted by the simulated payment system (S-04)
-const VALID_PAYMENT_METHODS = ['credit_card', 'wallet', 'cash'];
+const MAX_SEATS_PER_BOOKING = 10;
 
-const ADMIN_ROLES = ['admin', 'super_admin'];
+// FR-09 input: seats[] of { seat_id, passenger_name, passenger_national_id }.
+// A seat listed twice would be charged twice, so ids are de-duplicated first.
+const parseSeats = (seats) => {
+    if (!Array.isArray(seats) || seats.length === 0)
+        throw badRequest('At least one seat is required');
 
-// true when a value is missing or an empty string (0 is a valid value)
-const isBlank = (v) => v === undefined || v === null || v === '';
+    const unique = [...new Map(seats.map(s => [Number(s?.seat_id), s])).values()];
+    if (unique.length > MAX_SEATS_PER_BOOKING)
+        throw badRequest(`A booking can hold at most ${MAX_SEATS_PER_BOOKING} seats`);
 
-const createBookingHandler = async (req, res) => {
-    try {
-        const {
-            journey_id,
-            seats,
-            seat_ids,
-            passenger_name,
-            passenger_national_id,
-            payment_method,
-            payment_transaction_id,
-        } = req.body;
+    return unique.map((seat, i) => {
+        requireFields(seat, ['seat_id', 'passenger_name', 'passenger_national_id']);
+        assertNationalId(seat.passenger_national_id, `seats[${i}].passenger_national_id`);
+        return {
+            seat_id:               positiveNumber(seat.seat_id, `seats[${i}].seat_id`, { integer: true }),
+            passenger_name:        String(seat.passenger_name).trim(),
+            passenger_national_id: String(seat.passenger_national_id).trim(),
+        };
+    });
+};
 
-        // Validate payment method against the whitelist (S-04)
-        if (!VALID_PAYMENT_METHODS.includes(payment_method))
-            return res.status(400).json({
-                success: false,
-                message: `payment_method must be one of: ${VALID_PAYMENT_METHODS.join(', ')}`,
-            });
+// POST /api/bookings — FR-09. The price is always computed here (NFR-S05).
+export const createBookingHandler = async (req, res) => {
+    requireFields(req.body, ['journey_id', 'payment_method', 'payment_transaction_id']);
+    const payment_method = oneOf(req.body.payment_method, PAYMENT_METHODS, 'payment_method');
+    const seats = parseSeats(req.body.seats);
 
-        if (isBlank(payment_transaction_id))
-            return res.status(400).json({ success: false, message: 'payment_transaction_id is required' });
+    const journey = orNotFound(await retrieveJourneyById(req.body.journey_id), 'Journey not found');
+    if (journey.status !== 'scheduled' || new Date(journey.departure_date_time) <= new Date())
+        throw badRequest('This journey is no longer open for booking');
 
-        // Normalize seats from either seats[] or seat_ids[]
-        let normalizedSeats = null;
-        if (Array.isArray(seats) && seats.length > 0) {
-            normalizedSeats = seats.map((s, idx) => ({
-                seat_id:              s.seat_id,
-                passenger_name:       s.passenger_name || passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
-                passenger_national_id: s.passenger_national_id || passenger_national_id || req.user.national_id || `ID-AUTO-${req.user.user_id}-${s.seat_id}`,
-            }));
-        } else if (Array.isArray(seat_ids) && seat_ids.length > 0) {
-            normalizedSeats = seat_ids.map((seatId, idx) => ({
-                seat_id:              seatId,
-                passenger_name:       passenger_name || req.user.full_name || `Passenger ${idx + 1}`,
-                passenger_national_id: passenger_national_id || req.user.national_id || `ID-AUTO-${req.user.user_id}-${seatId}`,
-            }));
-        }
+    const price = pricePerSeat(Number(journey.distance_km), 'economy'); // C-09: flat economy rate
+    const total_amount = Number((price * seats.length).toFixed(2));
 
-        // Dedupe repeated seat_ids in one request (was: charged twice, one ticket).
-        if (normalizedSeats) {
-            normalizedSeats = [...new Map(normalizedSeats.map(s => [Number(s.seat_id), s])).values()];
-        }
+    const bookingId = await createBookingWithTickets({
+        user_id: req.user.user_id,
+        journey,
+        seats,
+        price_per_seat: price,
+        total_amount,
+        payment_method,
+        payment_transaction_id: String(req.body.payment_transaction_id),
+        payment_status: payment_method === 'cash' ? 'pending' : 'paid', // simulated payment (C-07)
+    });
 
-        // S-04: Server-calculated price — client MUST NOT supply total_amount
-        let total_amount = 0;
-        if (journey_id && normalizedSeats && normalizedSeats.length > 0) {
-            const journey = await retrieveJourneyById(journey_id);
-            if (!journey)
-                return res.status(404).json({ success: false, message: 'Journey not found' });
-            // distance_km comes from the route JOIN in retrieveJourneyById
-            // seatClass defaults to 'economy' if the journey has mixed classes;
-            // a future enhancement can look up per-carriage class from the seats array.
-            const distanceKm = Number(journey.distance_km) || 0;
-            const seatClass  = 'economy'; // ASSUMPTION: consistent class per journey (Phase 4 default)
-            total_amount = totalBookingPrice(distanceKm, seatClass, normalizedSeats.length);
-        }
+    return created(res, await retrieveBooking(bookingId), 'Booking created successfully');
+};
 
-        if (!journey_id || !normalizedSeats || normalizedSeats.length === 0)
-            return res.status(400).json({ success: false, message: "journey_id and at least one seat are required" });
+// GET /api/bookings/history/user — FR-10 (own bookings)
+export const getBookingHistoryForUser = async (req, res) =>
+    ok(res, await retrieveBookingHistoryForUser(req.user.user_id));
 
-        // PDF FR-09 step 9: card/wallet are paid (simulated), cash stays pending at station.
-        const paymentStatus = payment_method === 'cash' ? 'pending' : 'paid';
+// GET /api/bookings/history — SF-19 (admin: every booking)
+export const getBookingHistory = async (req, res) =>
+    ok(res, await retrieveBookingHistory());
 
-        let id;
-        if (journey_id && normalizedSeats && normalizedSeats.length > 0) {
-            id = await createBookingWithTickets({
-                user_id:               req.user.user_id,
-                journey_id:            Number(journey_id),
-                seats:                 normalizedSeats,
-                total_amount,
-                payment_status:        paymentStatus,
-                payment_method,
-                payment_transaction_id,
-                status:                'pending',  // S-04: server-set
-            });
-        } else {
-            id = await createBooking({
-                user_id:               req.user.user_id,
-                total_amount,
-                payment_status:        paymentStatus,
-                payment_method,
-                payment_transaction_id,
-                status:                'pending',
-            });
-        }
+// GET /api/bookings/:id — FR-12 ticket: owners see their own, admins any booking.
+export const getBookingById = async (req, res) => {
+    const ownerFilter = isAdmin(req.user) ? null : req.user.user_id;
+    const tickets = await retrieveBookingTickets(req.params.id, ownerFilter);
+    return ok(res, orNotFound(tickets, 'Booking not found'));
+};
 
-        const newBooking = await retrieveBooking(id);
-        return res.status(201).json({
-            success: true,
-            message: 'Booking created successfully',
-            booking: newBooking,
-            booking_id: id,
-        });
-    } catch (error) {
-        if (error.code === 'SEAT_ALREADY_BOOKED' || error.statusCode === 409)
-            return res.status(409).json({ success: false, message: error.message });
-        if (error.code === 'ER_DUP_ENTRY') {
-            const msg = String(error.sqlMessage || '');
-            if (msg.includes('uq_seat_journey'))
-                return res.status(409).json({ success: false, message: 'Seat already reserved for this journey' });
-            return res.status(409).json({ success: false, message: 'Duplicate passenger national ID or seat entry' });
-        }
-        console.error({ message: 'Error in createBookingHandler', error });
-        return res.status(500).json({ success: false, message: 'Failed to create booking' }); // no leak
-    }
-}
+// PUT /api/bookings/:id/cancel — FR-11
+export const cancelBookingHandler = async (req, res) => {
+    const booking = await retrieveBooking(req.params.id);
+    const admin = isAdmin(req.user);
+    // Passengers get the same 404 for "missing" and "not yours" (no id probing).
+    if (!booking || (!admin && booking.user_id !== req.user.user_id))
+        throw notFound('Booking not found');
+    if (booking.status === 'cancelled')
+        throw badRequest('Booking is already cancelled');
 
-// Admin only (enforced in the route)
-const updateBookingHandler = async (req, res) => {
-    try {
-        const { bookingId, total_amount, payment_status, payment_method } = req.body;
-        if (isBlank(bookingId) || isBlank(total_amount) || isBlank(payment_status) || isBlank(payment_method))
-            return res.status(400).json({ success: false, message: "All fields are required" });
+    // UO-10: passengers cancel upcoming trips only; admins may cancel any booking.
+    const departure = await retrieveBookingDeparture(booking.booking_id);
+    if (!admin && departure && new Date(departure) <= new Date())
+        throw badRequest('Cannot cancel a completed journey');
 
-        const result = await updateBooking({ bookingId, total_amount, payment_status, payment_method });
-        if (result.affectedRows === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
+    await cancelBooking(booking.booking_id);
+    return ok(res, null, 'Booking cancelled successfully');
+};
 
-        const updatedBooking = await retrieveBooking(bookingId);
-        return res.status(200).json({ success: true, message: "Booking updated successfully", booking: updatedBooking });
-    } catch (error) {
-        console.error({ message: "Error happened in updateBookingHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to update booking" });
-    }
-}
+// PUT /api/bookings/:id — admin correction of amount / payment fields.
+export const updateBookingHandler = async (req, res) => {
+    requireFields(req.body, ['total_amount', 'payment_status', 'payment_method']);
+    const changes = {
+        booking_id:     req.params.id,
+        total_amount:   positiveNumber(req.body.total_amount, 'total_amount'),
+        payment_status: oneOf(req.body.payment_status, PAYMENT_STATUSES, 'payment_status'),
+        payment_method: oneOf(req.body.payment_method, PAYMENT_METHODS, 'payment_method'),
+    };
+    orNotFound(await updateBooking(changes), 'Booking not found');
+    return ok(res, await retrieveBooking(req.params.id), 'Booking updated successfully');
+};
 
-const deleteBookingHandler = async (req, res) => {
-    try {
-        const { id } = req.params;
-        if (!id)
-            return res.status(400).json({ success: false, message: "Booking ID is required" });
-        const result = await deleteBooking(id);
-        if (result.affectedRows === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
-        return res.status(200).json({ success: true, message: "Booking deleted successfully" });
-    } catch (error) {
-        console.error({ message: "Error happened in deleteBookingHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to delete booking" });
-    }
-}
-
-// An empty list is a normal result, so these return 200 + [] instead of 404.
-const getAllBookings = async (req, res) => {
-    try {
-        const bookings = await retrieveAllBookings();
-        return res.status(200).json({ success: true, message: "All bookings retrieved successfully", bookings });
-    } catch (error) {
-        console.error({ message: "Error happened in getAllBookings", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve all bookings" });
-    }
-}
-
-const getUserBookings = async (req, res) => {
-    try {
-        const bookings = await retrieveUserBookings(req.user.user_id);
-        return res.status(200).json({ success: true, message: "User bookings retrieved successfully", bookings });
-    } catch (error) {
-        console.error({ message: "Error happened in getUserBookings", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve user bookings" });
-    }
-}
-
-const getUserBookingById = async (req, res) => {
-    try {
-        const { user_id } = req.user;
-        const { booking_id } = req.params;
-        if (!booking_id)
-            return res.status(400).json({ success: false, message: "Booking ID is required" });
-        // PDF FR-12: owners see own booking; admins may view any booking.
-        const isAdmin = ADMIN_ROLES.includes(req.user.role);
-        const booking = await retrieveUserBookingById(isAdmin ? null : user_id, booking_id);
-        if (booking.length === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
-        // Return ALL ticket rows (multi-seat bookings), not just the first.
-        return res.status(200).json({ success: true, message: "Booking retrieved successfully", booking });
-    } catch (error) {
-        console.error({ message: "Error happened in getUserBookingById", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve user's booking" });
-    }
-}
-
-const getBookingHistory = async (req, res) => {
-    try {
-        const bookingHistory = await retrieveBookingHistory();
-        return res.status(200).json({ success: true, message: "Booking history retrieved successfully", bookingHistory });
-    } catch (error) {
-        console.error({ message: "Error happened in getBookingHistory", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve all booking history" });
-    }
-}
-
-const getBookingHistoryForUser = async (req, res) => {
-    try {
-        const bookingHistory = await retrieveBookingHistoryForUser(req.user.user_id);
-        return res.status(200).json({ success: true, message: "Booking history retrieved successfully", bookingHistory });
-    } catch (error) {
-        console.error({ message: "Error happened in getBookingHistoryForUser", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve booking history for user" });
-    }
-}
-
-const cancelBookingHandler = async (req, res) => {
-    try {
-        const { id } = req.params;
-        if (!id)
-            return res.status(400).json({ success: false, message: "Booking ID is required" });
-
-        // Ownership check: a passenger can only cancel their OWN booking.
-        // Admins can cancel any booking.
-        const isAdmin = ADMIN_ROLES.includes(req.user.role);
-        if (!isAdmin) {
-            const mine = await retrieveUserBookingById(req.user.user_id, id);
-            if (mine.length === 0)
-                return res.status(404).json({ success: false, message: "Booking not found" });
-            if (mine[0].status === 'cancelled')
-                return res.status(400).json({ success: false, message: "Booking is already cancelled" });
-            // UO-10: passengers cancel upcoming trips only (admins exempt).
-            const departureAt = await retrieveBookingDeparture(Number(id));
-            if (departureAt && new Date(departureAt) < new Date())
-                return res.status(400).json({ success: false, message: "Cannot cancel a completed journey" });
-        } else {
-            const existing = await retrieveBooking(id);
-            if (existing.length === 0)
-                return res.status(404).json({ success: false, message: "Booking not found" });
-            if (existing[0].status === 'cancelled')
-                return res.status(400).json({ success: false, message: "Booking is already cancelled" });
-        }
-
-        const result = await cancelBooking(id);
-        if (result.affectedRows === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
-        return res.status(200).json({ success: true, message: "Booking cancelled successfully" });
-    } catch (error) {
-        console.error({ message: "Error happened in cancelBookingHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to cancel booking" });
-    }
-}
-
-export {
-    createBookingHandler,
-    updateBookingHandler,
-    deleteBookingHandler,
-    getAllBookings,
-    getUserBookings,
-    getBookingHistory,
-    getBookingHistoryForUser,
-    cancelBookingHandler,
-    getUserBookingById,
+// DELETE /api/bookings/:id — admin (tickets cascade)
+export const deleteBookingHandler = async (req, res) => {
+    orNotFound(await deleteBooking(req.params.id), 'Booking not found');
+    return ok(res, null, 'Booking deleted successfully');
 };

@@ -1,36 +1,18 @@
 import { rateLimit } from 'express-rate-limit';
 
-export const ROUTE_PLANNER_PATHS = new Set([
-    '/api/routes/recommend',
-    '/api/routes/delay-heatmap',
-    '/api/ai/status',
-    '/api/ai/model-info',
-]);
-
-// Global limiter: 100 requests / 15 min per IP for all existing endpoints
-export const globalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
+const limiter = (windowMs, max, message) => rateLimit({
+    windowMs,
+    max,
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => ROUTE_PLANNER_PATHS.has(req.path),
-    message: { success: false, message: 'Too many requests, please try again later.' },
+    message: { success: false, message },
 });
 
-// Dedicated higher limiter (600 req / 15 min) ONLY for the Route Planner & AI endpoints
-export const routePlannerLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 600,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many route planner requests, please slow down.' },
-});
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
-// Auth routes: stricter — 10 attempts per hour
-export const authLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000,
-    max: 10,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many auth attempts, please try again in an hour.' },
-});
+// Per client IP (see `trust proxy` in index.js). An admin dashboard alone makes
+// ~8 requests per load, so the general budget must allow normal browsing.
+export const globalLimiter       = limiter(FIFTEEN_MINUTES, 1000, 'Too many requests, please try again later.');
+export const routePlannerLimiter = limiter(FIFTEEN_MINUTES, 600,  'Too many route planner requests, please slow down.');
+// Brute-forceable endpoints (login, register, OTP, password reset).
+export const authLimiter         = limiter(60 * 60 * 1000, 20, 'Too many attempts, please try again in an hour.');

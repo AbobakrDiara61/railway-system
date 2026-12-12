@@ -4,119 +4,41 @@ import {
     deleteStation,
     retrieveStationById,
     retrieveAllStations,
-    retrieveNumberOfStationsPerCity
+    retrieveNumberOfStationsPerCity,
 } from '../queries/station.repository.js';
+import { ok, created } from '../utils/http.js';
+import { orNotFound, whenInUse } from '../utils/httpError.js';
+import { requireFields } from '../utils/validate.js';
 
-const createStationHandler = async (req, res) => {
-    try {
-        const { 
-            station_name, 
-            city, 
-            state 
-        } = req.body;
-        if(!station_name || !city || !state) 
-            return res.status(400).json({ success: false, message: "All fields are required" });
-        
-        const stationId = await createStation({ station_name, city, state });
-        const newStation = await retrieveStationById(stationId);
-        return res.status(201).json({ success: true, message: "Station created successfully", station: newStation });
-    } catch (error) {
-        console.error({ message: "Error in createStationHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to create station" });
-    }
-}
+// FR-15 input: station_name, city, state.
+const parseStation = (body) => {
+    requireFields(body, ['station_name', 'city', 'state']);
+    return {
+        station_name: String(body.station_name).trim(),
+        city:         String(body.city).trim(),
+        state:        String(body.state).trim(),
+    };
+};
 
-const updateStationHandler = async (req, res) => {
-    try {
-        const { 
-            station_name, 
-            city, 
-            state, 
-            station_id
-        } = req.body;
-        if(!station_name || !city || !state || !station_id) 
-            return res.status(400).json({ success: false, message: "All fields are required" });
-        
-        const result = await updateStation(req.body);
-        if(result.affectedRows === 0) 
-            return res.status(404).json({ success: false, message: "Station is not found" });
-        const updatedStation = await retrieveStationById(station_id);
-        return res.status(200).json({ success: true, message: "Station updated successfully", station: updatedStation });
-    } catch (error) {
-        console.error({ message: "Error in updateStationHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to update station" });
-    }
-}
+export const getAllStations = async (req, res) => ok(res, await retrieveAllStations());
+export const getReport      = async (req, res) => ok(res, await retrieveNumberOfStationsPerCity());
 
-const deleteStationnHandler = async (req, res) => {
-    try {
-        const { id } = req.params;
-        if(!id) 
-            return res.status(400).json({ success: false, message: "Station ID is required" });
-        
-        const affected = await deleteStation(id);
+export const getStationById = async (req, res) =>
+    ok(res, orNotFound(await retrieveStationById(req.params.id), 'Station not found'));
 
-        if(!affected) 
-            return res.status(404).json({ success: false, message: "Station is not found" });
+export const createStationHandler = async (req, res) => {
+    const id = await createStation(parseStation(req.body));
+    return created(res, await retrieveStationById(id), 'Station created successfully');
+};
 
-        return res.status(200).json({ success: true, message: "Station deleted successfully" });
-    } catch (error) {
-        if (error.code === "ER_ROW_IS_REFERENCED_2")
-            return res.status(409).json({ success: false, message: "Cannot delete station: routes use it" });
-        console.error({ message: "Error in deleteStationnHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to delete station" });
-    }
-}
+export const updateStationHandler = async (req, res) => {
+    orNotFound(await updateStation({ ...parseStation(req.body), station_id: req.params.id }), 'Station not found');
+    return ok(res, await retrieveStationById(req.params.id), 'Station updated successfully');
+};
 
-const getStationById = async (req, res) => {
-    try {
-        const { id } = req.params;
-        if(!id) 
-            return res.status(400).json({ success: false, message: "Station ID is required" });
-        
-        const station = await retrieveStationById(id);
-        if(station.length === 0) 
-            return res.status(404).json({ success: false, message: "Station is not found" });
-        
-        return res.status(200).json({ success: true, message: "Station found successfully", station });
-    } catch (error) {
-        console.error({ message: "Error in getStationById", error });
-        return res.status(500).json({ success: false, message: "Failed to get station" });
-    }
-}
-
-const getAllStations = async (req, res) => {
-    try {
-        const stations = await retrieveAllStations();
-        if(stations.length === 0)
-            return res.status(404).json({ success: false, message: "No stations are found" });
-        return res.status(200).json({ success: true, message: "All stations are fetched successfully", stations });
-    } catch (error) {
-        console.error({ message: "Error in getAllStations", error });
-        return res.status(500).json({ success: false, message: "Failed to get all the stations" });
-    }
-}
-
-const getReport = async (req, res) => {
-    try {
-        const numberOfStationsPerCity = await retrieveNumberOfStationsPerCity();
-        if(numberOfStationsPerCity.length === 0)
-            return res.status(404).json({ success: false, message: "No data to generate the report" });
-        const report = {
-            numberOfStationsPerCity: numberOfStationsPerCity,
-        };
-        return res.status(200).json({ success: true, message: "Report generated successfully", report });
-    } catch (error) {
-        console.error({ message: "Error in getReport", error });
-        return res.status(500).json({ success: false, message: "Failed to generate the report" });
-    }
-}
-
-export {
-    createStationHandler,
-    updateStationHandler,
-    deleteStationnHandler,
-    getStationById,
-    getAllStations,
-    getReport
-}
+export const deleteStationHandler = async (req, res) => {
+    const affected = await deleteStation(req.params.id)
+        .catch(whenInUse('Cannot delete station: routes use it'));
+    orNotFound(affected, 'Station not found');
+    return ok(res, null, 'Station deleted successfully');
+};

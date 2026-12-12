@@ -1,160 +1,83 @@
 import {
-  retrieveAllJourneys,
-  retrieveTrainJourneys,
-  retrieveJourneysReports,
-  retrieveJourneyById,
-  retrieveJourneysCountPerTrain,
-  retrieveJourneySeats,
-  createJourney,
-  updateJourney,
-  deleteJourney,
-} from "../queries/journey.repository.js";
+    retrieveAllJourneys,
+    retrieveJourneyById,
+    searchJourneys,
+    retrieveJourneysReports,
+    retrieveJourneysCountPerTrain,
+    retrieveJourneySeats,
+    createJourney,
+    updateJourney,
+    deleteJourney,
+} from '../queries/journey.repository.js';
+import { JOURNEY_STATUSES } from '../config/constants.js';
+import { ok, created } from '../utils/http.js';
+import { badRequest, orNotFound, whenInUse } from '../utils/httpError.js';
+import { requireFields, oneOf, positiveNumber, validDate } from '../utils/validate.js';
 
-// GET /api/journeys
-export const getAllJourneys = async (req, res) => {
-  try {
-    const journeys = await retrieveAllJourneys();
-    res.status(200).json({ success: true, data: journeys });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
+// FR-17: arrival must be after departure; a (new) departure must be in the future.
+const assertSchedule = (departure, arrival, { departureChanged = true } = {}) => {
+    if (departureChanged && departure <= new Date())
+        throw badRequest('Departure time must be in the future');
+    if (arrival <= departure)
+        throw badRequest('Arrival time must be after departure time');
 };
 
-// GET /api/journeys/trains
-export const getTrainJourneys = async (req, res) => {
-  try {
-    const journeys = await retrieveTrainJourneys();
-    res.status(200).json({ success: true, data: journeys });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
+// GET /api/journeys/search?from=&to=&date= — FR-07 (all filters optional)
+export const searchJourneysHandler = async (req, res) => {
+    const { from, to, date } = req.query;
+    if (date) validDate(date, 'date');
+    return ok(res, await searchJourneys({ originCity: from, destinationCity: to, date }));
 };
 
-// GET /api/journeys/reports
-export const getJourneysReports = async (req, res) => {
-  try {
-    const reports = await retrieveJourneysReports();
-    res.status(200).json({ success: true, data: reports });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
-};
+export const getAllJourneys           = async (req, res) => ok(res, await retrieveAllJourneys());
+export const getJourneysReports       = async (req, res) => ok(res, await retrieveJourneysReports());
+export const getJourneysCountPerTrain = async (req, res) => ok(res, await retrieveJourneysCountPerTrain());
+export const getJourneySeats          = async (req, res) => ok(res, await retrieveJourneySeats(req.params.id));
 
-// GET /api/journeys/count
-export const getJourneysCountPerTrain = async (req, res) => {
-  try {
-    const counts = await retrieveJourneysCountPerTrain();
-    res.status(200).json({ success: true, data: counts });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
-};
+export const getJourneyById = async (req, res) =>
+    ok(res, orNotFound(await retrieveJourneyById(req.params.id), 'Journey not found'));
 
-// GET /api/journeys/:id
-export const getJourneyById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const journey = await retrieveJourneyById(id);
-
-    if (!journey) {
-      return res.status(404).json({ success: false, message: "Journey not found" });
-    }
-
-    res.status(200).json({ success: true, data: journey });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
-};
-
-// GET /api/journeys/:id/seats
-export const getJourneySeats = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const seats = await retrieveJourneySeats(id);
-    // Return empty array (not 404) when no seats — a 404 would break Promise.all on the client
-    res.status(200).json({ success: true, data: seats ?? [] });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
-};
-
-// POST /api/journeys  (admin)
+// POST /api/journeys — Admin
 export const createJourneyHandler = async (req, res) => {
-  try {
-    const { train_id, route_id, departure_date_time, arrival_date_time, status } = req.body;
+    requireFields(req.body, ['train_id', 'route_id', 'departure_date_time', 'arrival_date_time']);
+    const departure = validDate(req.body.departure_date_time, 'departure_date_time');
+    const arrival   = validDate(req.body.arrival_date_time, 'arrival_date_time');
+    assertSchedule(departure, arrival);
 
-    if (!train_id || !route_id || !departure_date_time || !arrival_date_time) {
-      return res.status(400).json({ success: false, message: "All fields are required" });
-    }
-
-    // Validate datetimes (mirrors the DB CHECK constraint with a clearer error)
-    const dep = new Date(departure_date_time);
-    const arr = new Date(arrival_date_time);
-    if (isNaN(dep.getTime()) || isNaN(arr.getTime()))
-      return res.status(400).json({ success: false, message: "Invalid datetime format" });
-    if (dep <= new Date())
-      return res.status(400).json({ success: false, message: "Departure time must be in the future" });
-    if (arr <= dep)
-      return res.status(400).json({ success: false, message: "Arrival time must be after departure time" });
-
-    const newId = await createJourney({
-      train_id,
-      route_id,
-      departure_date_time,
-      arrival_date_time,
-      status: status || "scheduled",
+    const id = await createJourney({
+        train_id:            positiveNumber(req.body.train_id, 'train_id', { integer: true }),
+        route_id:            positiveNumber(req.body.route_id, 'route_id', { integer: true }),
+        departure_date_time: departure,
+        arrival_date_time:   arrival,
+        status:              oneOf(req.body.status ?? 'scheduled', JOURNEY_STATUSES, 'status'),
     });
-
-    res.status(201).json({ success: true, journey_id: newId });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
+    return created(res, await retrieveJourneyById(id), 'Journey created successfully');
 };
 
-// PUT /api/journeys/:id  (super_admin)
+// PUT /api/journeys/:id — Super Admin: schedule and/or status (partial update).
 export const updateJourneyHandler = async (req, res) => {
-  try {
-    const { id } = req.params;
+    const current = orNotFound(await retrieveJourneyById(req.params.id), 'Journey not found');
     const { departure_date_time, arrival_date_time, status } = req.body;
 
-    // Validate datetimes if provided
-    if (departure_date_time || arrival_date_time) {
-      const dep = departure_date_time ? new Date(departure_date_time) : null;
-      const arr = arrival_date_time   ? new Date(arrival_date_time)   : null;
-      if (dep && isNaN(dep.getTime()))
-        return res.status(400).json({ success: false, message: "Invalid departure datetime" });
-      if (arr && isNaN(arr.getTime()))
-        return res.status(400).json({ success: false, message: "Invalid arrival datetime" });
-      if (dep && dep <= new Date())
-        return res.status(400).json({ success: false, message: "Departure time must be in the future" });
-      if (dep && arr && arr <= dep)
-        return res.status(400).json({ success: false, message: "Arrival must be after departure" });
-    }
+    const departure = departure_date_time ? validDate(departure_date_time, 'departure_date_time') : new Date(current.departure_date_time);
+    const arrival   = arrival_date_time   ? validDate(arrival_date_time, 'arrival_date_time')     : new Date(current.arrival_date_time);
+    if (departure_date_time || arrival_date_time)
+        assertSchedule(departure, arrival, {
+            departureChanged: departure.getTime() !== new Date(current.departure_date_time).getTime(),
+        });
 
-    const affected = await updateJourney(id, { departure_date_time, arrival_date_time, status });
-
-    if (!affected) {
-      return res.status(404).json({ success: false, message: "Journey not found" });
-    }
-
-    res.status(200).json({ success: true, message: "Journey updated successfully" });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
+    await updateJourney(req.params.id, {
+        departure_date_time: departure_date_time ? departure : undefined,
+        arrival_date_time:   arrival_date_time ? arrival : undefined,
+        status:              status ? oneOf(status, JOURNEY_STATUSES, 'status') : undefined,
+    });
+    return ok(res, await retrieveJourneyById(req.params.id), 'Journey updated successfully');
 };
 
-// DELETE /api/journeys/:id  (super_admin)
+// DELETE /api/journeys/:id — Super Admin
 export const deleteJourneyHandler = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const affected = await deleteJourney(id);
-    if (!affected)
-      return res.status(404).json({ success: false, message: "Journey not found" });
-    res.status(200).json({ success: true, message: "Journey deleted successfully" });
-  } catch (error) {
-    if (error.code === "ER_ROW_IS_REFERENCED_2")
-      return res.status(409).json({ success: false, message: "Cannot delete journey: tickets already exist for it" });
-    console.error('Error in deleteJourneyHandler:', error);
-    res.status(500).json({ success: false, message: "Internal server error" });
-  }
+    const affected = await deleteJourney(req.params.id)
+        .catch(whenInUse('Cannot delete journey: passengers have tickets for it'));
+    orNotFound(affected, 'Journey not found');
+    return ok(res, null, 'Journey deleted successfully');
 };
