@@ -10,7 +10,7 @@ import toast from 'react-hot-toast';
 // ---------------------------------------------------------------------------
 
 
-const CLASSES = ['Gold Class', 'Silver Class', 'Sleeper', 'Economy', 'Business'];
+const CLASSES = ['Economy', 'Business', 'First']; // PDF FR-14 classes (stored lowercase via toLowerCase below)
 
 // Normalise API class strings (lowercase) → display labels
 const formatClass = (raw = '') =>
@@ -18,11 +18,9 @@ const formatClass = (raw = '') =>
 
 // Badge colours — keys are lowercase for easy matching
 const CLASS_BADGE = {
-  'gold class':   'badge-gold',
-  'silver class': 'badge-info',
-  'sleeper':      'badge-purple',
-  'economy':      'badge-default',
-  'business':     'badge-success',
+  'economy':  'badge-default',
+  'business': 'badge-success',
+  'first':    'badge-gold',
 };
 
 const BLANK_FORM = {

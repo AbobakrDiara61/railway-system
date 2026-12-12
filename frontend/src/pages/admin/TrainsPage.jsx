@@ -22,7 +22,7 @@ import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const TYPE_OPTS   = ['Express', 'Intercity', 'Local', 'Sleeper'];
+const TYPE_OPTS   = [{ value: 'express', label: 'Express' }, { value: 'normal', label: 'Normal' }]; // PDF FR-13 types (DB values lowercase)
 const STATUS_OPTS = ['active', 'maintenance', 'delayed', 'inactive'];
 
 const STATUS_LABEL = {
@@ -101,7 +101,7 @@ function TrainFormModal({ train, onSave, onClose }) {
             onChange={e => setForm(p => ({ ...p, type: e.target.value }))}
             className="input-glass w-full"
           >
-            {TYPE_OPTS.map(t => <option key={t} value={t}>{t}</option>)}
+            {TYPE_OPTS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
 
@@ -471,7 +471,7 @@ export function TrainsPage() {
 
         <select value={typeF} onChange={e => setTypeF(e.target.value)} className="input-glass h-9 text-sm w-36">
           <option value="All">All Types</option>
-          {TYPE_OPTS.map(t => <option key={t} value={t}>{t}</option>)}
+          {TYPE_OPTS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
 
         <select value={statusF} onChange={e => setStatusF(e.target.value)} className="input-glass h-9 text-sm w-40">
