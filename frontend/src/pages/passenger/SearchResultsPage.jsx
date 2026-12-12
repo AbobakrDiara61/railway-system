@@ -198,7 +198,7 @@ export function SearchResultsPage() {
 
     fetchData();
     return () => { cancelled = true; };
-  }, [urlFrom, urlTo]);
+  }, [urlFrom, urlTo, urlDate]); // sweep: date changes must refetch
 
   // Reset to page 1 whenever filters change
   useEffect(() => { setPage(1); }, [searchQuery, filterFrom, filterTo, selectedTypes, selectedTimes, selectedClasses, priceRange, sortKey]);
