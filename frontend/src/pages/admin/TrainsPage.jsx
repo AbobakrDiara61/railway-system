@@ -18,6 +18,7 @@ import {
   deleteTrain,
 } from '../../api/trains.api';
 import { Modal } from '../../components/ui/Modal';
+import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -261,6 +262,7 @@ const PieTooltip = ({ active, payload }) => {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export function TrainsPage() {
+  const { isSuperAdmin } = useAuthStore(); // PDF FR-13: train delete is Super-Admin only
   const [trains,    setTrains]    = useState([]);
   const [journeys,  setJourneys]  = useState([]);   // from getTrainsWithJourneys
   const [capacity,  setCapacity]  = useState([]);   // from getTrainCapacity
@@ -567,6 +569,7 @@ export function TrainsPage() {
                           >
                             <Edit className="w-3 h-3" /> Edit
                           </button>
+                          {isSuperAdmin() && (
                           <button
                             onClick={() => handleDelete(t.train_id)}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
@@ -574,6 +577,7 @@ export function TrainsPage() {
                           >
                             <Trash2 className="w-3 h-3" /> Delete
                           </button>
+                          )}
                         </div>
                       </td>
                     </motion.tr>
