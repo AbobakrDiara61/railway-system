@@ -62,8 +62,7 @@ Docker files: `docker-compose.yml` · `backend/Dockerfile` · `frontend/Dockerfi
 
 Overall: **about 95% done on `dev`** (all FR-01→FR-20 implemented and verified). Honest remaining items:
 1. P2-8 (partial): error leaks fixed, but response envelope shapes are not yet unified everywhere (`data` vs `stations` vs `bookings` keys).
-2. P3-2 (partial): 15 unit + 7 integration tests exist; automated browser E2E (Playwright) not added — manual E2E cases in `docs/TEST_PLAN.md`.
-3. Cancel as **admin** on an already-cancelled booking returns success instead of 400 (passenger path is correct).
+2. P3-2 (partial): 15 unit + 7 integration tests pass on `dev`; automated browser E2E (Playwright) not added — manual E2E cases in `docs/TEST_PLAN.md`.
 4. Decide canonical SRS: PDF v1.3 vs `docs/SRS_Rail_Egypt.md` (both in repo).
 5. Remove/guard the one-click demo-login buttons before final submission (they use seeded passwords).
 
