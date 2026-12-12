@@ -1,11 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 export function Modal({ isOpen, onClose, title, children, size = 'md', className }) {
-  const overlayRef = useRef(null);
-
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -30,21 +29,21 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', className
     xl: 'max-w-4xl',
   };
 
-  return (
+  // Portalled to <body> so no parent stacking context (sidebar, animated page wrapper) can sit above it.
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          ref={overlayRef}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          onClick={(e) => e.target === overlayRef.current && onClose?.()}
         >
-          {/* Backdrop */}
+          {/* Backdrop — clicking it closes the modal */}
           <motion.div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -67,6 +66,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', className
                 <h2 className="text-lg font-semibold text-white">{title}</h2>
                 <button
                   onClick={onClose}
+                  aria-label="Close"
                   className="text-slate-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/5"
                 >
                   <X className="w-5 h-5" />
@@ -76,6 +76,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', className
             {!title && (
               <button
                 onClick={onClose}
+                aria-label="Close"
                 className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/5 z-10"
               >
                 <X className="w-5 h-5" />
@@ -88,6 +89,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', className
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
