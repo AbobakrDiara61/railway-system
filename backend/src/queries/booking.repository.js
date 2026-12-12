@@ -17,6 +17,23 @@ export const retrieveAllBookings = async () => {
     }
 }
 
+// Departure time for a booking (via its tickets) — used to block cancelling past trips.
+export const retrieveBookingDeparture = async (booking_id) => {
+    try {
+        const [rows] = await pool.query(`
+            SELECT j.departure_date_time
+            FROM ticket t
+            JOIN journey_instance j ON j.journey_id = t.journey_id
+            WHERE t.booking_id = ?
+            LIMIT 1;
+        `, [booking_id]);
+        return rows[0]?.departure_date_time || null;
+    } catch (error) {
+        console.error("Error happened in retrieveBookingDeparture query", error);
+        throw error;
+    }
+}
+
 // GET booking
 export const retrieveBooking = async (booking_id) => {
     try {

@@ -10,6 +10,7 @@ import {
     retrieveBookingHistoryForUser,
     cancelBooking,
     retrieveUserBookingById,
+    retrieveBookingDeparture,
 } from '../queries/booking.repository.js';
 import { retrieveJourneyById } from '../queries/journey.repository.js';
 import { totalBookingPrice } from '../config/pricing.js';
@@ -239,7 +240,8 @@ const cancelBookingHandler = async (req, res) => {
             if (mine[0].status === 'cancelled')
                 return res.status(400).json({ success: false, message: "Booking is already cancelled" });
             // UO-10: passengers cancel upcoming trips only (admins exempt).
-            if (mine[0].departure_date_time && new Date(mine[0].departure_date_time) < new Date())
+            const departureAt = await retrieveBookingDeparture(Number(id));
+            if (departureAt && new Date(departureAt) < new Date())
                 return res.status(400).json({ success: false, message: "Cannot cancel a completed journey" });
         } else {
             const existing = await retrieveBooking(id);
