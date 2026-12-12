@@ -134,9 +134,9 @@ CREATE TABLE IF NOT EXISTS booking (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── ticket ────────────────────────────────────────────────────
--- Phase 2: removed global UNIQUE on passenger_national_id
---          (one person can now hold multiple tickets on different journeys)
---          Kept UNIQUE(seat_id, journey_id) to prevent double-booking a seat
+-- Double-booking guard (NFR-R02): at most ONE live ticket per (seat, journey).
+-- active_flag is 1 for live tickets and NULL for cancelled ones; a unique key
+-- ignores NULLs, so cancelled tickets stay in their booking's history.
 CREATE TABLE IF NOT EXISTS ticket (
     ticket_id            INT UNSIGNED    NOT NULL AUTO_INCREMENT,
     booking_id           INT UNSIGNED    NOT NULL,
@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS ticket (
     passenger_national_id VARCHAR(50)   NOT NULL,
     price_paid           DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
     status               VARCHAR(50)     NOT NULL DEFAULT 'valid', -- 'valid', 'cancelled'
+    active_flag          TINYINT         GENERATED ALWAYS AS (IF(status = 'cancelled', NULL, 1)) VIRTUAL,
     PRIMARY KEY (ticket_id),
     FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
@@ -153,7 +154,7 @@ CREATE TABLE IF NOT EXISTS ticket (
         ON DELETE RESTRICT ON UPDATE CASCADE,
     FOREIGN KEY (seat_id) REFERENCES seat(seat_id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
-    UNIQUE KEY uq_seat_journey (seat_id, journey_id),
+    UNIQUE KEY uq_seat_journey (seat_id, journey_id, active_flag),
     INDEX idx_ticket_booking (booking_id),
     INDEX idx_ticket_journey (journey_id),
     INDEX idx_ticket_seat (seat_id)

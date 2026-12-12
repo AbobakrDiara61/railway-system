@@ -868,7 +868,7 @@ sequenceDiagram
     participant DB as MySQL Database
 
     P->>F: Search journeys (origin, destination, date)
-    F->>B: GET /trains/search?from=...&to=...
+    F->>B: GET /journeys/search?from=...&to=...
     B->>B: Verify JWT (auth middleware)
     B->>DB: SELECT journeys with route/station joins
     DB-->>B: Journey rows
@@ -1092,49 +1092,69 @@ Milestones:  M1          M2                      M3      M4  M5
 
 | Method | Endpoint | Access Level | Description |
 |--------|----------|-------------|-------------|
-| POST | /api/auth/register | Public | Register a new user account |
-| POST | /api/auth/login | Public | Log in with email and password |
-| POST | /api/auth/logout | Authenticated | Log out (clear JWT cookie) |
+| POST | /api/auth/register | Public | Register a new passenger account |
+| POST | /api/auth/login | Public | Log in; sets the HttpOnly `accessToken` cookie |
+| POST | /api/auth/logout | Public | Clear the `accessToken` cookie |
+| POST | /api/auth/forgot-password | Public | Email a password-reset code |
+| POST | /api/auth/reset-password | Public | Reset the password with the emailed code |
+| GET | /api/auth/is-authenticated | Authenticated | Current session user |
 | GET | /api/auth/profile | Authenticated | Retrieve own profile |
-| PUT | /api/auth/profile | Authenticated | Update own profile |
-| PUT | /api/auth/change-password | Authenticated | Change password |
+| PUT | /api/auth/profile | Authenticated | Update own profile (email cannot change) |
+| PUT | /api/auth/change-password | Authenticated | Change password (`current_password`, `new_password`) |
 | POST | /api/auth/generate-otp | Authenticated | Generate and send OTP email |
 | POST | /api/auth/verify-otp | Authenticated | Verify submitted OTP code |
 | DELETE | /api/auth/delete-account | Authenticated | Permanently delete own account |
-| GET | /api/trains/search | Authenticated | Search journeys by origin/destination/date |
-| GET | /api/trains/scheduled-journeys | Authenticated | List all scheduled journeys |
-| GET | /api/trains/journeys | Authenticated | List trains with their journeys |
-| GET | /api/trains/type/:type | Authenticated | Filter trains by type (express, normal) |
-| GET | /api/trains/status/:status | Admin | Filter trains by operational status (active, maintenance, delayed) |
+| GET | /api/journeys/search | Authenticated | Upcoming scheduled journeys; optional `from`, `to` (cities), `date` |
+| GET | /api/journeys | Authenticated | List all journey instances |
+| GET | /api/journeys/:id | Authenticated | Journey details |
+| GET | /api/journeys/:id/seats | Authenticated | Seat availability for a journey |
+| GET | /api/journeys/count | Admin | Journey count per train |
+| GET | /api/journeys/reports | Admin | Journey report grouped by route |
+| POST | /api/journeys | Admin | Create a journey |
+| PUT | /api/journeys/:id | **Super Admin** | Update a journey (partial) |
+| DELETE | /api/journeys/:id | **Super Admin** | Delete a journey |
+| GET | /api/trains | Admin | List trains |
+| GET | /api/trains/type/:type | Admin | Filter trains by type (express, normal) |
+| GET | /api/trains/status/:status | Admin | Filter trains by status |
 | GET | /api/trains/counts | Admin | Train count statistics |
 | GET | /api/trains/capacity | Admin | Train capacity report |
-| POST | /api/trains | Admin | Create a new train |
+| POST | /api/trains | Admin | Create a train |
 | PUT | /api/trains/:id | Admin | Update a train |
 | DELETE | /api/trains/:id | **Super Admin** | Delete a train |
-| GET | /api/journeys | **Authenticated** | List all journey instances |
-| GET | /api/journeys/:id | Authenticated | Get journey details by ID |
-| GET | /api/journeys/:id/seats | Authenticated | Get seat availability for a journey |
-| POST | /api/journeys | Admin | Create a new journey |
-| PUT | /api/journeys/:id | **Super Admin** | Update a journey |
-| DELETE | /api/journeys/:id | **Super Admin** | Delete a journey |
-| POST | /api/bookings | Authenticated | Create a new booking with tickets |
-| GET | /api/bookings | Admin | List all bookings |
-| GET | /api/bookings/user | Authenticated | List own bookings |
-| GET | /api/bookings/user/:id | Authenticated | Get own booking details (ticket view) |
-| PUT | /api/bookings/:id/cancel | Authenticated | Cancel a booking (ownership enforced for passengers; admins can cancel any booking) |
-| GET | /api/bookings/history | Admin | View all booking history |
-| GET | /api/bookings/history/user | Authenticated | View own booking history |
-| GET | /api/carriages | Authenticated | List all carriages |
-| POST | /api/carriages | Admin | Create a carriage |
+| POST | /api/bookings | Authenticated | Book seats (server computes the price) |
+| GET | /api/bookings/history/user | Authenticated | Own booking history |
+| GET | /api/bookings/history | Admin | All bookings |
+| GET | /api/bookings/:id | Owner or Admin | Booking tickets (one row per seat) |
+| PUT | /api/bookings/:id/cancel | Owner or Admin | Cancel a booking (passengers: upcoming journeys only) |
+| PUT | /api/bookings/:id | Admin | Update a booking's payment fields |
+| DELETE | /api/bookings/:id | Admin | Delete a booking |
+| GET | /api/tickets | Admin | List all tickets |
+| GET | /api/tickets/bookings | Admin | Tickets with booking details |
+| GET | /api/tickets/:id | Owner or Admin | Ticket details |
+| PUT | /api/tickets/:id | Admin | Update a ticket's status |
+| DELETE | /api/tickets/:id | Admin | Delete a ticket |
+| GET | /api/carriages | Admin | List all carriages |
+| GET | /api/carriages/classes | Admin | Carriage count per class |
+| GET | /api/carriages/train/:trainId | Admin | Carriages of a train |
+| POST | /api/carriages | Admin | Create a carriage with its seats |
 | DELETE | /api/carriages/:id | Admin | Delete a carriage |
-| GET | /api/stations | Authenticated | List all stations |
+| GET | /api/seats/availability | Authenticated | Seat availability |
+| GET | /api/stations | Public | List all stations |
+| GET | /api/stations/report | Admin | Station count per city |
 | POST | /api/stations | Admin | Create a station |
+| PUT | /api/stations/:id | Admin | Update a station |
 | DELETE | /api/stations/:id | Admin | Delete a station |
 | GET | /api/routes | Authenticated | List all routes |
+| GET | /api/routes/details | Authenticated | Routes with origin/destination stations |
+| GET | /api/routes/recommend | Authenticated | Smart route recommendations |
+| GET | /api/routes/delay-heatmap | Authenticated | Predicted delay heatmap |
 | POST | /api/routes | Admin | Create a route |
 | DELETE | /api/routes/:id | Admin | Delete a route |
 | GET | /api/users | Admin | List all users |
-| DELETE | /api/users/:id | Admin | Delete a user |
+| GET | /api/users/report | Admin | Booking/payment report |
+| DELETE | /api/users/:id | Admin | Delete a user (admins only by a Super Admin) |
+
+All responses use the envelope `{ "success": boolean, "message": string, "data": any }` (NFR-M04).
 
 ### Appendix B — Pricing Configuration
 

@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Train, Eye, EyeOff, AlertCircle, Zap } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { login } from '../../api/auth.api';
+import { errorMessage } from '../../api/axios';
 import toast from 'react-hot-toast';
 
 export function LoginPage() {
-  const navigate = useNavigate();
   const { setAuth } = useAuthStore();
 
   const [email,    setEmail]    = useState('');
@@ -16,42 +16,27 @@ export function LoginPage() {
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const signIn = async (credentials) => {
     setError('');
     setLoading(true);
     try {
-      const res = await login({ email, password });
-      const { token, user } = res.data;
-      setAuth(user, token);
-      toast.success(`Welcome back, ${user.name || 'traveller'}!`);
-      navigate(user.role === 'admin' || user.role === 'super_admin' ? '/admin/dashboard' : '/');
-      
+      const user = await login(credentials);
+      setAuth(user);
+      toast.success(`Welcome back, ${user.first_name}!`); // AuthLayout then redirects
     } catch (err) {
-      const msg = err.response?.data?.message || 'Invalid email or password';
-      setError(msg);
+      setError(errorMessage(err, 'Invalid email or password'));
     } finally {
       setLoading(false);
     }
   };
 
-  // One-click demo login against the REAL seeded accounts (docker/seed.sql).
-  // This goes through the backend like a normal login — real cookie + JWT.
-  const handleDemoLogin = async (demoEmail, demoPassword) => {
-    setError('');
-    setLoading(true);
-    try {
-      const res = await login({ email: demoEmail, password: demoPassword });
-      const { token, user } = res.data;
-      setAuth(user, token);
-      toast.success(`Demo: signed in as ${user.full_name || demoEmail}`);
-      navigate(user.role === 'admin' || user.role === 'super_admin' ? '/admin/dashboard' : '/');
-    } catch {
-      setError('Demo account not found. Run: docker compose down -v && docker compose up --build (recreates seed data), or register a new account.');
-    } finally {
-      setLoading(false);
-    }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    signIn({ email, password });
   };
+
+  // One-click demo login with the seeded accounts (docker/seed.sql) — a real login.
+  const handleDemoLogin = (demoEmail, demoPassword) => signIn({ email: demoEmail, password: demoPassword });
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden">

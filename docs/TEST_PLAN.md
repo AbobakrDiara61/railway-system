@@ -53,7 +53,7 @@ Rule: unit tests prove the route-planner math. Integration proves API+DB. E2E/ma
 | A7 | Login wrong email | Non-existent email | Error shown (note exact wording for comparison with A6) | P1 |
 | A8 | Demo buttons | Click “Passenger View”, log out, click “Admin Dashboard” | Lands on Home / Admin dashboard, stays logged in after refresh (F5) | P0 |
 | A9 | Logout | Navbar → Sign Out → press Back / type `/profile` in address bar | Redirected to login, cannot see profile | P0 |
-| A10 | Session expiry | Login, wait/delete cookie (DevTools → Application → Cookies → delete `token`), refresh | Redirect to login, no crash loop | P1 |
+| A10 | Session expiry | Login, wait/delete cookie (DevTools → Application → Cookies → delete `accessToken`), refresh | Redirect to login, no crash loop | P1 |
 | A11 | Change password OK | Profile → old correct + new strong (`New123!x`) → login with new | Password changed, new login works, old fails | P0 |
 | A12 | Change password wrong old | Old password wrong | Error “current password incorrect” | P1 |
 | A13 | Change password weak new | New password `12345678` | Rejected | P1 |
@@ -140,7 +140,7 @@ Rule: unit tests prove the route-planner math. Integration proves API+DB. E2E/ma
 | G2 | No internal errors leaked | Trigger any 400/404 (e.g. D6) | Message is friendly, **no SQL/stack trace** in response | P1 |
 | G3 | Auth rate limit | Login wrong password 11+ times quickly | After limit: “Too many auth attempts” (429). Note: limit is 10/hour per IP — do this test **last** | P2 |
 | G4 | SQL injection smoke | Search `from=' OR 1=1 --` | No data dump, no 500 (parameterized queries) | P1 |
-| G5 | Cookie flags | DevTools → Application → Cookies | `token` cookie exists; note HttpOnly/SameSite values | P2 |
+| G5 | Cookie flags | DevTools → Application → Cookies | `accessToken` cookie exists; note HttpOnly/SameSite values | P2 |
 
 ### H. Unit tests (automated — just run them)
 
@@ -161,7 +161,7 @@ curl -c cookies.txt -X POST http://localhost:5173/api/auth/login \
   -d '{"email":"passenger@rail.eg","password":"Passenger123!"}'
 
 # 2) Search (cookie auth)
-curl -b cookies.txt "http://localhost:5173/api/trains/search?from=Cairo&to=Alexandria"
+curl -b cookies.txt "http://localhost:5173/api/journeys/search?from=Cairo&to=Alexandria"
 
 # 3) Book seat 1 on journey 1 with a FAKE price (server must recompute)
 curl -b cookies.txt -X POST http://localhost:5173/api/bookings \

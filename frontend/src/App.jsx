@@ -5,12 +5,10 @@ import { router } from './router';
 import { useAuthStore } from './store/authStore';
 
 export default function App() {
-  const { validateAuth } = useAuthStore();
+  // Re-check a remembered session once (the cookie may have expired); guests have nothing to check.
   useEffect(() => {
-    const checkAuth = async () => {
-      await validateAuth();
-    };
-    checkAuth();
+    const { isAuthenticated, validateAuth } = useAuthStore.getState();
+    if (isAuthenticated) validateAuth();
   }, []);
 
   return (

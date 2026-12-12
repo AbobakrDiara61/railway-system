@@ -28,6 +28,7 @@ import { CarriagesPage } from '../pages/admin/CarriagesPage';
 import { RoutesPage } from '../pages/admin/RoutesPage';
 import { StationsPage } from '../pages/admin/StationsPage';
 import { UsersPage } from '../pages/admin/UsersPage';
+import { BookingsPage } from '../pages/admin/BookingsPage';
 
 // Error pages
 import { AccessDeniedPage } from '../pages/AccessDeniedPage';
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
     element: <AdminRoute><AdminLayout /></AdminRoute>,
     children: [
       { path: '/admin/dashboard', element: <DashboardPage /> },
+      { path: '/admin/bookings', element: <BookingsPage /> },
       { path: '/admin/trains', element: <TrainsPage /> },
       { path: '/admin/journeys', element: <JourneysPage /> },
       { path: '/admin/carriages', element: <CarriagesPage /> },

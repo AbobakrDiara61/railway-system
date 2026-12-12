@@ -1,26 +1,20 @@
-import express from 'express'
+import express from 'express';
 import {
-    createTicketHandler,
-    updateTicketHandler,
-    deleteTicketHandler,
-    cancelTicketHandler,
     getTicketById,
     getAllTickets,
-    getTicketsBookingDetails
+    getTicketsBookingDetails,
+    updateTicketHandler,
+    deleteTicketHandler,
 } from '../controllers/ticket.controller.js';
 import { protect } from '../middlewares/authMiddleware.js';
 import { adminOnly } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
 
-router.post('/', protect, createTicketHandler);
-router.put('/', protect, adminOnly, updateTicketHandler);
-router.put('/cancel/:id', protect, cancelTicketHandler);
-router.delete('/:id', protect, adminOnly, deleteTicketHandler);
-router.get('/', protect, adminOnly, getAllTickets);
-// IMPORTANT: '/bookings' must be declared BEFORE '/:id',
-// otherwise Express treats "bookings" as an id and never reaches this route.
+router.get('/',         protect, adminOnly, getAllTickets);
 router.get('/bookings', protect, adminOnly, getTicketsBookingDetails);
-router.get('/:id', protect, getTicketById);
+router.get('/:id',      protect, getTicketById);
+router.put('/:id',      protect, adminOnly, updateTicketHandler);
+router.delete('/:id',   protect, adminOnly, deleteTicketHandler);
 
-export default router
+export default router;

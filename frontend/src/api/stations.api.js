@@ -1,8 +1,6 @@
-import api from './axios';
+import api, { unwrap } from './axios';
 
-export const getStations = () => api.get('/stations');
-export const getStationById = (id) => api.get(`/stations/${id}`);
-export const getStationsReport = () => api.get('/stations/report');
-export const createStation = (data) => api.post('/stations', data);
-export const updateStation = (data) => api.put('/stations', data);
-export const deleteStation = (id) => api.delete(`/stations/${id}`);
+export const getStations   = ()         => api.get('/stations').then(unwrap);
+export const createStation = (data)     => api.post('/stations', data).then(unwrap);
+export const updateStation = (id, data) => api.put(`/stations/${id}`, data).then(unwrap);
+export const deleteStation = (id)       => api.delete(`/stations/${id}`);

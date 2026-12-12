@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Train, Menu, X, User, LogOut, Settings, Ticket, Bell, Search } from 'lucide-react';
+import { Train, Menu, X, User, LogOut, Settings, Ticket } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import toast from 'react-hot-toast';
+import { useSignOut } from '../../hooks/useSignOut';
 
 const navLinks = [
   { label: 'Home',         path: '/' },
@@ -16,16 +16,11 @@ const navLinks = [
 export function Navbar() {
   const navigate   = useNavigate();
   const location   = useLocation();
-  const { user, isAuthenticated, logout } = useAuthStore();
+  const { user, isAuthenticated } = useAuthStore();
   const [menuOpen,    setMenuOpen]    = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  const handleLogout = async () => {
-    try { await logoutApi(); } catch { /* cookie may already be gone */ }
-    logout();
-    toast.success('Signed out successfully');
-    navigate('/login');
-  };
+  const handleLogout = useSignOut();
 
   return (
     <nav className="navbar fixed top-0 left-0 right-0 z-50">
@@ -60,22 +55,16 @@ export function Navbar() {
           {isAuthenticated ? (
             <>
 
-              {/* Bell */}
-              <button className="relative w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
-                <Bell className="w-4 h-4" />
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#f59e0b]" />
-              </button>
-
               {/* Profile */}
               <div className="relative">
                 <button onClick={() => setProfileOpen(!profileOpen)}
                   className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/5 border border-white/10 hover:border-[rgba(0,229,255,0.25)] transition-all">
                   <div className="w-7 h-7 rounded-full gradient-gold flex items-center justify-center">
                     <span className="text-black text-xs font-black">
-                      {(user?.full_name || user?.name)?.charAt(0)?.toUpperCase() || 'U'}
+                      {user?.first_name?.charAt(0)?.toUpperCase() || 'U'}
                     </span>
                   </div>
-                  <span className="hidden sm:block text-sm text-white font-medium">{(user?.full_name || user?.name || '')?.split(' ')[0]}</span>
+                  <span className="hidden sm:block text-sm text-white font-medium">{user?.first_name}</span>
                 </button>
 
                 <AnimatePresence>
@@ -87,7 +76,7 @@ export function Navbar() {
                       className="absolute right-0 top-full mt-2 w-52 glass rounded-xl border border-[rgba(0,229,255,0.12)] overflow-hidden shadow-2xl"
                     >
                       <div className="px-4 py-3 border-b border-white/8">
-                        <div className="text-white font-semibold text-sm">{user?.full_name || user?.name}</div>
+                        <div className="text-white font-semibold text-sm">{user?.full_name}</div>
                         <div className="text-slate-500 text-xs truncate">{user?.email}</div>
                       </div>
                       <div className="py-1">

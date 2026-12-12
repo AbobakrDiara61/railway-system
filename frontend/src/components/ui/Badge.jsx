@@ -27,21 +27,26 @@ export function Badge({ children, variant = 'default', className, dot = false })
   );
 }
 
-export function StatusBadge({ status }) {
-  const map = {
-    active: { label: 'Active', variant: 'success' },
-    confirmed: { label: 'Confirmed', variant: 'success' },
-    completed: { label: 'Completed', variant: 'info' },
-    cancelled: { label: 'Cancelled', variant: 'error' },
-    pending: { label: 'Pending', variant: 'warning' },
-    delayed: { label: 'Delayed', variant: 'warning' },
-    maintenance: { label: 'Maintenance', variant: 'error' },
-    'on-time': { label: 'On Time', variant: 'success' },
-    upcoming: { label: 'Upcoming', variant: 'gold' },
-    admin: { label: 'Admin', variant: 'gold' },
-    super_admin: { label: 'Super Admin', variant: 'error' },
-    passenger: { label: 'Passenger', variant: 'info' },
-  };
-  const config = map[status?.toLowerCase()] || { label: status || 'Unknown', variant: 'default' };
-  return <Badge variant={config.variant} dot>{config.label}</Badge>;
+// One label/colour per status value used anywhere in the app
+// (journey, train, booking payment, ticket and user role values).
+const STATUS = {
+  scheduled:   { label: 'Scheduled',   variant: 'gold' },
+  active:      { label: 'Active',      variant: 'success' },
+  completed:   { label: 'Completed',   variant: 'info' },
+  cancelled:   { label: 'Cancelled',   variant: 'error' },
+  delayed:     { label: 'Delayed',     variant: 'warning' },
+  maintenance: { label: 'Maintenance', variant: 'warning' },
+  inactive:    { label: 'Inactive',    variant: 'default' },
+  paid:        { label: 'Paid',        variant: 'success' },
+  pending:     { label: 'Pending',     variant: 'warning' },
+  refunded:    { label: 'Refunded',    variant: 'info' },
+  valid:       { label: 'Valid',       variant: 'success' },
+  passenger:   { label: 'Passenger',   variant: 'info' },
+  admin:       { label: 'Admin',       variant: 'gold' },
+  super_admin: { label: 'Super Admin', variant: 'error' },
+};
+
+export function StatusBadge({ status, dot = true }) {
+  const config = STATUS[status?.toLowerCase()] ?? { label: status || 'Unknown', variant: 'default' };
+  return <Badge variant={config.variant} dot={dot}>{config.label}</Badge>;
 }

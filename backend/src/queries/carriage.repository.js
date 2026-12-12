@@ -1,147 +1,53 @@
-//Done
-import pool from "../config/db.js";
+import { query, queryOne, execute, transaction } from "../config/db.js";
 
-export const retrieveAllCarriages = async () => {
-    try {
-        const [carriages, _] = await pool.query(`
-            SELECT * FROM carriage;
-        `)
-        return carriages;
-    } catch (error) {
-        console.log("Error happened in retrieveAllCarriages query");
-        console.error(error);
-    }
-}
+export const retrieveAllCarriages = () =>
+    query(`
+        SELECT c.*, t.train_number
+        FROM carriage c
+        JOIN train t ON t.train_id = c.train_id
+        ORDER BY t.train_number, c.carriage_number`);
 
-export const retrieveCarriagesByTrain = async (trainId) => {
-    try {
-        const [carriages, _] = await pool.query(`
-            SELECT *
-            FROM train
-            JOIN carriage ON train.train_id = carriage.train_id
-            WHERE train.train_id = ?;
-        `, [trainId])
-        return carriages;
-    } catch (error) {
-        console.log("Error happened in retrieveCarriagesByTrain query");
-        console.error(error);
-    }
-}
+export const retrieveCarriagesByTrain = (trainId) =>
+    query(`SELECT * FROM carriage WHERE train_id = ? ORDER BY carriage_number`, [trainId]);
 
-export const retrieveCarriageById = async (id) => {
-    try {
-        const [rows,_] = await pool.query(`
-            SELECT * FROM carriage WHERE carriage_id = ?;
-        `, [id])
-        return rows[0];
-    } catch (error) {
-        console.log("Error happened in retrieveCarriageById query");
-        console.error(error);
-    }
-}
+export const retrieveCarriageById = (id) =>
+    queryOne(`SELECT * FROM carriage WHERE carriage_id = ?`, [id]);
 
-export const retrieveCarriageClassCounts = async () => {
-    try {
-        const [counts, _] = await pool.query(`
-            SELECT class, train_id, COUNT(*) as number_of_class_per_train
-            FROM carriage
-            GROUP BY class, train_id;
-        `)
-        return counts;
+export const retrieveCarriageClassCounts = () =>
+    query(`SELECT class, train_id, COUNT(*) AS carriage_count FROM carriage GROUP BY class, train_id`);
 
-    } catch (error) {
-        console.log("Error happened in retrieveCarriageClassCounts query");
-        console.error(error);
-    }
-}
+export const retrieveTrainCapacityByCarriage = (trainId) =>
+    queryOne(`
+        SELECT train_id, COUNT(*) AS carriage_count, SUM(capacity) AS total_capacity
+        FROM carriage
+        WHERE train_id = ?
+        GROUP BY train_id`, [trainId]);
 
-export const retrieveTrainCapacityByCarriage = async (trainId) => {
-    try {
-        const [rows,_] = await pool.query(`
-            SELECT 
-                train.train_id, 
-                COUNT(carriage.carriage_id) as number_of_carriages,
-                SUM(carriage.capacity) AS total_seats
-            FROM train
-            JOIN carriage ON train.train_id = carriage.train_id
-            WHERE train.train_id = ?
-            GROUP BY train.train_id;
-        `, [trainId])
-        return rows[0];
-    } catch (error) {
-        console.log("Error happened in retrieveTrainCapacityByCarriage query");
-        console.error(error);
-    }
-}
-
-export const createCarriage = async (data) => {
-    try {
-        const [result,_] = await pool.query(`
-            INSERT INTO carriage (train_id, carriage_number, class, capacity)
-            VALUES (?, ?, ?, ?);
-        `, [data.train_id, data.carriage_number, data.class, data.capacity])
-        return result.insertId;
-    } catch (error) {
-        console.log("Error happened in createCarriage query");
-        console.error(error);
-        throw error;
-    }
-}
-
-// Seat layout shared with the frontend seat map + seed data (DRY):
+// Seat layout shared with the frontend seat map + seed data:
 // rows of 4 — A window | B aisle | C aisle | D window.
+const SEAT_COLUMNS = [['A', 'window'], ['B', 'aisle'], ['C', 'aisle'], ['D', 'window']];
+
 export const buildSeatRows = (carriageId, capacity) => {
     const total = Math.max(0, Math.floor(Number(capacity) || 0));
-    const cols = [['A', 'window'], ['B', 'aisle'], ['C', 'aisle'], ['D', 'window']];
-    const rows = [];
-    for (let seatNo = 1, row = 1; seatNo <= total; row++) {
-        for (const [letter, seatType] of cols) {
-            if (seatNo > total) break;
-            rows.push([carriageId, `${row}${letter}`, seatType]);
-            seatNo++;
-        }
-    }
-    return rows;
+    return Array.from({ length: total }, (_, i) => {
+        const [letter, seatType] = SEAT_COLUMNS[i % SEAT_COLUMNS.length];
+        return [carriageId, `${Math.floor(i / SEAT_COLUMNS.length) + 1}${letter}`, seatType];
+    });
 };
 
-// Create a carriage AND its seats in one transaction.
-// Without seats a new carriage renders an empty seat map (PDF FR-08/FR-14).
-export const createCarriageWithSeats = async (data) => {
-    const conn = await pool.getConnection();
-    try {
-        await conn.beginTransaction();
-        const [result] = await conn.query(`
-            INSERT INTO carriage (train_id, carriage_number, class, capacity)
-            VALUES (?, ?, ?, ?);
-        `, [data.train_id, data.carriage_number, data.class, data.capacity]);
-        const carriageId = result.insertId;
-        const seatRows = buildSeatRows(carriageId, data.capacity);
-        if (seatRows.length > 0) {
-            await conn.query(
-                `INSERT INTO seat (carriage_id, seat_number, seat_type) VALUES ?`,
-                [seatRows]
-            );
-        }
-        await conn.commit();
-        return carriageId;
-    } catch (error) {
-        await conn.rollback();
-        console.error("Error happened in createCarriageWithSeats query", error);
-        throw error;
-    } finally {
-        conn.release();
-    }
-}
+// A carriage and its seats are created together, otherwise the new carriage
+// would render an empty seat map (PDF FR-08 / FR-14).
+export const createCarriageWithSeats = ({ train_id, carriage_number, class: carriageClass, capacity }) =>
+    transaction(async (conn) => {
+        const [result] = await conn.query(
+            `INSERT INTO carriage (train_id, carriage_number, class, capacity) VALUES (?, ?, ?, ?)`,
+            [train_id, carriage_number, carriageClass, capacity],
+        );
+        const seatRows = buildSeatRows(result.insertId, capacity);
+        if (seatRows.length > 0)
+            await conn.query(`INSERT INTO seat (carriage_id, seat_number, seat_type) VALUES ?`, [seatRows]);
+        return result.insertId;
+    });
 
-export const deleteCarriage = async (id) => {
-    try {
-        const [result,_] = await pool.query(`
-            DELETE FROM carriage WHERE carriage_id = ?;
-        `, [id])
-        return result.affectedRows;
-    } catch (error) {
-        console.log("Error happened in deleteCarriage query");
-        console.error(error);
-        throw error; // let controllers map FK conflicts to 409 (sweep fix)
-    }
-}
+export const deleteCarriage = async (id) =>
+    (await execute(`DELETE FROM carriage WHERE carriage_id = ?`, [id])).affectedRows;

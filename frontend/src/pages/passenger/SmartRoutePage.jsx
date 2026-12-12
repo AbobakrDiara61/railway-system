@@ -5,6 +5,9 @@ import { Train, Clock, Wallet, ShieldAlert, Zap, ArrowRight, RefreshCw } from 'l
 import toast from 'react-hot-toast';
 import { recommendRoutes, getDelayHeatmap } from '../../api/smartRoute.api';
 import { getStations } from '../../api/stations.api';
+import { errorMessage } from '../../api/axios';
+import { formatDateTime, formatDuration, todayISO } from '../../utils/formatDate';
+import { formatPrice } from '../../utils/formatPrice';
 import { PageBackground } from '../../components/ui/PageBackground';
 import smartBg from '../../assets/precision_engineering_background.png';
 
@@ -14,8 +17,7 @@ const PRIORITIES = [
   { key: 'safest', label: 'Safest', icon: ShieldAlert },
 ];
 
-const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
-const fmtMins = (m) => (m == null ? '—' : `${Math.floor(m / 60)}h ${Math.round(m % 60)}m`);
+const SEVERITY_COLOR = { high: 'text-red-400', medium: 'text-amber-400', low: 'text-green-400' };
 
 function RecommendationCard({ name, rec, onBook }) {
   if (!rec?.found) {
@@ -32,24 +34,24 @@ function RecommendationCard({ name, rec, onBook }) {
       className="glass rounded-2xl p-5 border border-[rgba(0,229,255,0.15)]">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h3 className="text-white font-black capitalize">{name}</h3>
-        <span className="text-[#f59e0b] font-black">{Number(t.total_price ?? 0).toLocaleString()} EGP</span>
+        <span className="text-[#f59e0b] font-black">{formatPrice(t.total_price)}</span>
       </div>
       <div className="flex flex-wrap gap-4 text-xs text-slate-400 mb-4">
-        <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {fmtMins(t.total_time_minutes)}</span>
+        <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {formatDuration(t.total_time_minutes)}</span>
         <span>Transfers: {t.transfers ?? 0}</span>
         <span>Expected delay: {t.expected_delay_minutes ?? 0} min</span>
       </div>
       <div className="space-y-2 mb-4">
-        {rec.segments.map((s, i) => (
-          <div key={i}>
+        {rec.segments.map((s) => (
+          <div key={s.journey_id}>
             {s.wait_before_minutes > 0 && (
-              <div className="text-center text-amber-400 text-xs py-1">— wait {fmtMins(s.wait_before_minutes)} —</div>
+              <div className="text-center text-amber-400 text-xs py-1">— wait {formatDuration(s.wait_before_minutes)} —</div>
             )}
             <div className="rounded-xl bg-white/5 border border-white/10 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="flex items-center gap-1.5 text-white font-semibold"><Train className="w-4 h-4 text-[#00e5ff]" />{s.train_number}</span>
               <span className="text-slate-300">{s.from_station} → {s.to_station}</span>
-              <span className="text-slate-500 text-xs">{fmtTime(s.departure)} → {fmtTime(s.arrival)}</span>
-              <span className="text-slate-400 text-xs">{Number(s.price).toLocaleString()} EGP · {s.available_seats} seats left</span>
+              <span className="text-slate-500 text-xs">{formatDateTime(s.departure)} → {formatDateTime(s.arrival)}</span>
+              <span className="text-slate-400 text-xs">{formatPrice(s.price)} · {s.available_seats} seats left</span>
             </div>
           </div>
         ))}
@@ -76,8 +78,8 @@ export function SmartRoutePage() {
 
   useEffect(() => {
     getStations()
-      .then(r => setStations(r?.data?.stations ?? []))
-      .catch(() => setStations([]));
+      .then(setStations)
+      .catch(() => {}); // suggestions only; typing a city still works
   }, []);
 
   const cityOptions = [...new Set([
@@ -98,24 +100,25 @@ export function SmartRoutePage() {
         ...(useCustom ? weights : {}),
       };
       const res = await recommendRoutes(params);
-      setResult(res.data);
-      if (!res.data.found) toast('No route matches those constraints — try another date or priority');
+      setResult(res);
+      if (!res.found) toast('No route matches those constraints — try another date or priority');
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Route search failed');
+      toast.error(errorMessage(err, 'Route search failed.'));
       setResult(null);
     } finally { setLoading(false); }
   };
 
   const handleHeatmap = async () => {
     try {
-      const res = await getDelayHeatmap({ hour: new Date().getHours() });
-      setHeatmap(res.data);
-    } catch { toast.error('Could not load delay heatmap'); }
+      setHeatmap(await getDelayHeatmap({ hour: new Date().getHours() }));
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not load the delay heatmap.'));
+    }
   };
 
   const stationOptions = (
     <datalist id="station-options">
-      {cityOptions.map((c, i) => <option key={i} value={c} />)}
+      {cityOptions.map((c) => <option key={c} value={c} />)}
     </datalist>
   );
 
@@ -138,7 +141,7 @@ export function SmartRoutePage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1 pl-1">Date (optional)</label>
-              <input type="date" value={form.date} min={new Date().toISOString().slice(0, 10)} onChange={e => setForm({ ...form, date: e.target.value })} className="input-glass" style={{ colorScheme: 'dark' }} />
+              <input type="date" value={form.date} min={todayISO()} onChange={e => setForm({ ...form, date: e.target.value })} className="input-glass" style={{ colorScheme: 'dark' }} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1 pl-1">Priority</label>
@@ -191,10 +194,10 @@ export function SmartRoutePage() {
           {!heatmap && <p className="text-slate-500 text-sm">Shows how late trains usually are on each route right now.</p>}
           {heatmap && (
             <div className="space-y-1.5">
-              {heatmap.routes.map((r, i) => (
-                <div key={i} className="flex items-center justify-between text-sm rounded-lg bg-white/5 border border-white/5 px-3 py-2">
+              {heatmap.routes.map((r) => (
+                <div key={r.route_id} className="flex items-center justify-between text-sm rounded-lg bg-white/5 border border-white/5 px-3 py-2">
                   <span className="text-slate-300">{r.route_name}</span>
-                  <span className={`font-bold ${r.expected_delay_minutes >= 30 ? 'text-red-400' : r.expected_delay_minutes >= 15 ? 'text-amber-400' : 'text-green-400'}`}>
+                  <span className={`font-bold ${SEVERITY_COLOR[r.severity]}`}>
                     ~{Math.round(r.expected_delay_minutes)} min ({r.severity})
                   </span>
                 </div>
