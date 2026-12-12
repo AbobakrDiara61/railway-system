@@ -178,6 +178,7 @@ export const deleteJourney = async (journeyId) => {
     } catch (error) {
         console.log("Error happened in deleteJourney query");
         console.error(error);
+        throw error; // let controllers map FK conflicts to 409 (sweep fix)
     }
 }
 

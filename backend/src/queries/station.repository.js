@@ -9,6 +9,7 @@ export const retrieveAllStations = async () => {
     } catch (error) {
         console.log("Error happened in retrieveAllStations query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -94,6 +95,7 @@ export const deleteStation = async (stationId) => {
     } catch (error) {
         console.log("Error happened in deleteStation query");
         console.error(error);
+        throw error; // let controllers map FK conflicts to 409 (sweep fix)
     }
 }
 
