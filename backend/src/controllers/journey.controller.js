@@ -152,6 +152,9 @@ export const deleteJourneyHandler = async (req, res) => {
       return res.status(404).json({ success: false, message: "Journey not found" });
     res.status(200).json({ success: true, message: "Journey deleted successfully" });
   } catch (error) {
+    if (error.code === "ER_ROW_IS_REFERENCED_2")
+      return res.status(409).json({ success: false, message: "Cannot delete journey: tickets already exist for it" });
+    console.error('Error in deleteJourneyHandler:', error);
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

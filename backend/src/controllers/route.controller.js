@@ -77,6 +77,9 @@ export const deleteRouteHandler = async (req, res) => {
 
     res.status(200).json({ success: true, message: "Route deleted successfully" });
   } catch (error) {
+    if (error.code === "ER_ROW_IS_REFERENCED_2")
+      return res.status(409).json({ success: false, message: "Cannot delete route: journeys use it" });
+    console.error('Error in deleteRouteHandler:', error);
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

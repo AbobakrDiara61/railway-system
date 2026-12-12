@@ -61,6 +61,8 @@ const deleteStationnHandler = async (req, res) => {
 
         return res.status(200).json({ success: true, message: "Station deleted successfully" });
     } catch (error) {
+        if (error.code === "ER_ROW_IS_REFERENCED_2")
+            return res.status(409).json({ success: false, message: "Cannot delete station: routes use it" });
         console.error({ message: "Error in deleteStationnHandler", error });
         return res.status(500).json({ success: false, message: "Failed to delete station" });
     }
