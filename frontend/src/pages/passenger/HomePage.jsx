@@ -155,7 +155,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ── POPULAR ROUTES ── */}
+      {/* ── POPULAR ROUTES ── (hidden for guests: journeys require login, PDF FR-07) */}
+      {popularRoutes.length > 0 && (
       <section className="max-w-6xl mx-auto px-6 pb-20">
         <div className="flex items-center justify-between mb-8">
           <div>
@@ -207,6 +208,7 @@ export function HomePage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* ── WHY CHOOSE US ── */}
       <section className="max-w-6xl mx-auto px-6 pb-24">

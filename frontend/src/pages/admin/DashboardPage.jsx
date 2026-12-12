@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Train, Navigation, Ticket, Users, Plus, Bell, Mail,
-         TrendingUp, TrendingDown } from 'lucide-react';
+import { Train, Navigation, Ticket, Users, Plus,
+         TrendingUp } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
@@ -117,14 +117,7 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
           <p className="text-slate-500 text-sm mt-0.5">Welcome back — here's what's happening today</p>
         </div>
         <div className="flex items-center gap-2">
-          <button className="w-10 h-10 rounded-xl glass border border-[rgba(0,229,255,0.12)] flex items-center justify-center text-slate-400 hover:text-[#00e5ff] transition-colors relative">
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500" />
-          </button>
-          <button className="w-10 h-10 rounded-xl glass border border-[rgba(0,229,255,0.12)] flex items-center justify-center text-slate-400 hover:text-[#00e5ff] transition-colors">
-            <Mail className="w-4 h-4" />
-          </button>
-          <button className="w-10 h-10 rounded-xl gradient-gold flex items-center justify-center">
+          <button onClick={() => navigate('/admin/trains')} title="Add train" className="w-10 h-10 rounded-xl gradient-gold flex items-center justify-center">
             <Plus className="w-4 h-4 text-black" />
           </button>
         </div>
@@ -295,9 +288,9 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
           <div className="grid grid-cols-2 gap-3">
            {[
   { label:'Add New Train',   icon:Train,      path:'/admin/trains'   },
-  { label:'Generate Report', icon:TrendingUp, path:'/admin/users'    },
+  { label:'Manage Users',    icon:Users,       path:'/admin/users'    },
   { label:'Manage Schedule', icon:Navigation, path:'/admin/journeys' },
-  { label:'View Alerts',     icon:Bell,       path:'/admin/dashboard'},
+  { label:'Journey Reports', icon:TrendingUp, path:'/admin/journeys' },
 ].map(({ label, icon: Icon, path }, i) => (
   <button key={i}
     onClick={() => navigate(path)}
