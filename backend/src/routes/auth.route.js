@@ -12,14 +12,15 @@ import {
     updateProfile,
 } from "../controllers/auth.controller.js"
 import { protect } from '../middlewares/authMiddleware.js';
+import { authLimiter } from '../middlewares/rateLimiters.js';
 
 const router = express.Router();
 
-router.post("/register", register);
-router.post("/login", login);
+router.post("/register", authLimiter, register);
+router.post("/login", authLimiter, login);
 router.post("/logout", protect, logout);
-router.post("/verify-otp", protect, verifyOTP);
-router.post("/generate-otp", protect, generateOTPCode);
+router.post("/verify-otp", protect, authLimiter, verifyOTP);
+router.post("/generate-otp", protect, authLimiter, generateOTPCode);
 router.delete("/delete-account", protect, deleteAccount);
 router.get("/is-authenticated", protect, isAuthenticated);
 
