@@ -8,6 +8,7 @@ import { AdminRoute } from './AdminRoute';
 // Auth pages
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 
 // Passenger pages
 import { HomePage } from '../pages/passenger/HomePage';
@@ -39,6 +40,8 @@ export const router = createBrowserRouter([
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ForgotPasswordPage /> },
     ],
   },
   // Main (passenger) routes — PDF: guests may view home (UO-01);

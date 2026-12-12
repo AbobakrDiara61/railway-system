@@ -114,14 +114,10 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
-              <label className="flex items-center gap-2 text-slate-400 cursor-pointer">
-                <input type="checkbox" className="checkbox-cyan" />
-                Remember me
-              </label>
-              <button type="button" className="text-[#00e5ff] hover:opacity-75 transition-opacity">
+            <div className="flex items-center justify-end text-xs">
+              <Link to="/forgot-password" className="text-[#00e5ff] hover:opacity-75 transition-opacity">
                 Forgot password?
-              </button>
+              </Link>
             </div>
 
             <button type="submit" disabled={loading}
