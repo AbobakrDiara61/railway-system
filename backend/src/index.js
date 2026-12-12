@@ -4,7 +4,7 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import helmet from 'helmet'
 import pool from './config/db.js'
-import { globalLimiter, authLimiter } from './middlewares/rateLimiters.js'
+import { globalLimiter } from './middlewares/rateLimiters.js'
 
 // ── Route imports ─────────────────────────────────────────────
 import trainRoutes    from './routes/train.route.js'
@@ -43,12 +43,12 @@ app.get('/api/health', async (req, res) => {
         await pool.query('SELECT 1');
         res.status(200).json({ status: 'OK', database: 'connected' });
     } catch (err) {
-        res.status(503).json({ status: 'ERROR', database: 'disconnected', message: err.message });
+        res.status(503).json({ status: 'ERROR', database: 'disconnected' }); // sweep: don't leak DB error text
     }
 });
 
 // ── Routes ────────────────────────────────────────────────────
-app.use('/api/auth',      authLimiter, authRoutes);  // stricter limit on auth
+app.use('/api/auth',      authRoutes);  // authLimiter applied per-route in auth.route.js (login/register/OTP only)
 app.use('/api/trains',    trainRoutes);
 app.use('/api/routes',    routeRoutes);
 app.use('/api/journeys',  journeyRoutes);

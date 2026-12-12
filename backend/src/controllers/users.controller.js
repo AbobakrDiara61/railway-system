@@ -9,12 +9,15 @@ import {
     deleteUser
 } from '../queries/users.repository.js';
 
+// Never send password hashes or OTP secrets to the client (even admins).
+const stripSecrets = ({ password_hash, OTPCode, OTPCodeExpiryDate, refresh_token, ...safe }) => safe;
+
 const getAllUsers = async (req, res) => {
     try {
         const users = await retrieveAllUsers();
         if(users.length === 0)
             return res.status(404).json({ success: false, message: "No users are found" });
-       return res.status(200).json({ success: true, message: "All users are fetched successfully", data: users });
+       return res.status(200).json({ success: true, message: "All users are fetched successfully", data: users.map(stripSecrets) });
     } catch (error) {
         console.error("Error in getAllUsers controller", error);
         return res.status(500).json({ success: false, message: "Users retrieval has failed" });
@@ -29,7 +32,7 @@ const getUserById = async (req, res) => {
         const user = await retrieveUser(id);
         if(!user)
             return res.status(404).json({ success: false, message: "User is not found" });
-        return res.status(200).json({ success: true, message: "User found successfully", user });
+        return res.status(200).json({ success: true, message: "User found successfully", user: stripSecrets(user) });
     } catch (error) {
         console.error("Error in getUserById controller", error);
         return res.status(500).json({ success: false, message: "User retrieval has failed" });

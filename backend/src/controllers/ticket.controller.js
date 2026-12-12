@@ -8,6 +8,8 @@ import {
     retrieveTicketsBookingDetails
 } from "../queries/ticket.repository.js";
 import { retrieveUserBookingById } from "../queries/booking.repository.js";
+import { retrieveJourneyById } from "../queries/journey.repository.js";
+import { pricePerSeat } from "../config/pricing.js";
 
 const ADMIN_ROLES = ['admin', 'super_admin'];
 
@@ -36,13 +38,16 @@ const createTicketHandler = async (req, res) => {
 
         if (
             isBlank(booking_id) || isBlank(journey_id) || isBlank(seat_id) ||
-            isBlank(passenger_name) || isBlank(passenger_national_id) || isBlank(price_paid)
+            isBlank(passenger_name) || isBlank(passenger_national_id)
         )
             return res.status(400).json({ success: false, message: "All fields are required" });
 
-        const price = Number(price_paid);
-        if (!Number.isFinite(price) || price < 0)
-            return res.status(400).json({ success: false, message: "price_paid must be a valid number" });
+        // Sweep fix: price is ALWAYS server-calculated (PDF C-04) — any
+        // client-supplied price_paid/status is ignored on this endpoint.
+        const journey = await retrieveJourneyById(journey_id);
+        if (!journey)
+            return res.status(404).json({ success: false, message: "Journey not found" });
+        const price = pricePerSeat(Number(journey.distance_km) || 0, 'economy');
 
         // The booking must belong to the logged-in user
         if (!(await ownsBooking(req.user, booking_id)))
@@ -51,7 +56,7 @@ const createTicketHandler = async (req, res) => {
         const id = await createTicket({
             booking_id, journey_id, seat_id,
             passenger_name, passenger_national_id,
-            price_paid: price, status
+            price_paid: price, status: 'valid'
         });
         const newTicket = await retrieveTicketById(id);
         return res.status(201).json({ success: true, message: "Ticket created successfully", ticket: newTicket });

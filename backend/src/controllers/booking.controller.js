@@ -74,6 +74,9 @@ const createBookingHandler = async (req, res) => {
             total_amount = totalBookingPrice(distanceKm, seatClass, normalizedSeats.length);
         }
 
+        if (!journey_id || !normalizedSeats || normalizedSeats.length === 0)
+            return res.status(400).json({ success: false, message: "journey_id and at least one seat are required" });
+
         // PDF FR-09 step 9: card/wallet are paid (simulated), cash stays pending at station.
         const paymentStatus = payment_method === 'cash' ? 'pending' : 'paid';
 
@@ -229,6 +232,12 @@ const cancelBookingHandler = async (req, res) => {
             if (mine.length === 0)
                 return res.status(404).json({ success: false, message: "Booking not found" });
             if (mine[0].status === 'cancelled')
+                return res.status(400).json({ success: false, message: "Booking is already cancelled" });
+        } else {
+            const existing = await retrieveBooking(id);
+            if (existing.length === 0)
+                return res.status(404).json({ success: false, message: "Booking not found" });
+            if (existing[0].status === 'cancelled')
                 return res.status(400).json({ success: false, message: "Booking is already cancelled" });
         }
 
