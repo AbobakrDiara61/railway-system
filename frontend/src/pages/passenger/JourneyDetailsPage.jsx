@@ -89,21 +89,41 @@ export function JourneyDetailsPage() {
     seatsByRow[row].push({ ...s, col });
   });
 
-  const toggle = (seat) => setSelected(prev =>
-    prev.find(s => s.seat_id === seat.seat_id)
-      ? prev.filter(s => s.seat_id !== seat.seat_id)
-      : [...prev, seat]
-  );
+  // A journey can be booked while it is scheduled and has not left yet. It keeps the
+  // status 'scheduled' after departure, so the time decides as well.
+  const notBookableReason = !journey ? null
+    : journey.status === 'cancelled' ? 'This journey was cancelled by the operator.'
+    : journey.status !== 'scheduled' ? `This journey is ${journey.status} and cannot be booked.`
+    : new Date(journey.departure_date_time).getTime() <= Date.now()
+      ? 'This journey has already departed and cannot be booked.'
+      : null;
 
-  const BASE  = 1200;
-  const FEE   = 150;
-  const TAXES = 120;
-  const total = selectedSeats.length * (BASE + FEE + TAXES);
+  const toggle = (seat) => {
+    if (notBookableReason) { toast.error(notBookableReason); return; }
+    setSelected(prev =>
+      prev.find(s => s.seat_id === seat.seat_id)
+        ? prev.filter(s => s.seat_id !== seat.seat_id)
+        : [...prev, seat]
+    );
+  };
+
+  // The fare is the one the server charges: the economy rate per km, sent with the journey
+  const BASE  = Number(journey?.price_per_seat ?? 0);
+  const total = selectedSeats.length * BASE;
 
   return (
     <div className="min-h-screen bg-navy relative overflow-hidden">
       <PageBackground src={journeyBg} opacity={0.2} fixed />
       <div className="relative z-10 max-w-6xl mx-auto px-4 py-8">
+
+        {notBookableReason && (
+          <div role="alert" className="mb-6 glass rounded-2xl p-4 border border-[rgba(239,68,68,0.35)] flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm font-semibold text-[#f87171]">{notBookableReason}</span>
+            <button type="button" onClick={() => navigate('/trains/search')} className="btn-cyan px-3 py-1.5 text-xs">
+              Find another journey
+            </button>
+          </div>
+        )}
 
         {/* Journey info bar */}
         <motion.div initial={{ opacity:0, y:-16 }} animate={{ opacity:1, y:0 }}
@@ -128,7 +148,7 @@ export function JourneyDetailsPage() {
           </span>
           <div className="h-4 w-px bg-white/10" />
           <span className="text-slate-400 text-sm">
-            Train: {allSeats[0]?.train_number ?? '—'}
+            Train: {journey?.train_number ?? '—'}{journey?.train_type ? ` (${journey.train_type})` : ''}
           </span>
           <div className="ml-auto flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-[#f59e0b]" />
@@ -237,16 +257,8 @@ export function JourneyDetailsPage() {
               {selectedSeats.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-[rgba(255,255,255,0.06)] space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Base Fare:</span>
+                    <span className="text-slate-500">Fare ({BASE.toLocaleString()} EGP per seat):</span>
                     <span className="text-white">{(selectedSeats.length * BASE).toLocaleString()} EGP</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Service Fee:</span>
-                    <span className="text-white">{(selectedSeats.length * FEE).toLocaleString()} EGP</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Taxes:</span>
-                    <span className="text-white">{(selectedSeats.length * TAXES).toLocaleString()} EGP</span>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-[rgba(255,255,255,0.06)]">
                     <span className="text-white font-bold">Total:</span>
@@ -256,7 +268,9 @@ export function JourneyDetailsPage() {
               )}
 
               <button
+                disabled={Boolean(notBookableReason)}
                 onClick={() => {
+                  if (notBookableReason) { toast.error(notBookableReason); return; }
                   if (!selectedSeats.length) { toast.error('Select at least one seat'); return; }
                   navigate(`/booking/${id}`, { state: { selectedSeats, total, journey } });
                 }}

@@ -20,20 +20,25 @@ export const retrieveAllJourneys = async () => {
     } catch (error) {
         console.log("Error happened in retrieveAllJourneys query");
         console.error(error);
+        throw error;
     }
 }
 export const retrieveTrainJourneys = async () => {
     try {
         const [result, _] = await pool.query(`
-            SELECT *
-            FROM journey_instance
-            JOIN train
-            ON journey_instance.train_id = train.train_id;
+            SELECT j.*,
+                t.train_number,
+                t.type,
+                t.driver_name,
+                t.status AS train_status
+         FROM journey_instance j
+         JOIN train t ON j.train_id = t.train_id;
         `)
         return result;
     } catch (error) {
         console.log("Error happened in retrieveTrainJourneys query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -63,19 +68,28 @@ export const retrieveJourneysReports = async () => {
     } catch (error) {
         console.log("Error happened in retrieveJourneysReports query");
         console.error(error);
+        throw error;
     }
 }
 
+// Train, cities and the per-seat fare travel with the journey, so a page (or
+// the assistant) does not have to guess them.
 export const retrieveJourneyById = async (id) => {
     try {
         const [rows] = await pool.query(
             `SELECT ji.*,
                 r.route_name,
                 r.distance_km,
+                t.train_number,
+                t.type AS train_type,
+                t.status AS train_status,
                 s1.station_name AS origin_station_name,
-                s2.station_name AS destination_station_name
+                s1.city AS origin_city,
+                s2.station_name AS destination_station_name,
+                s2.city AS destination_city
              FROM journey_instance ji
              JOIN route r  ON ji.route_id = r.route_id
+             JOIN train t  ON ji.train_id = t.train_id
              JOIN station s1 ON r.origin_station_id      = s1.station_id
              JOIN station s2 ON r.destination_station_id = s2.station_id
              WHERE ji.journey_id = ?`,
@@ -102,6 +116,20 @@ export const retrieveJourneysCountPerTrain = async () => {
     } catch (error) {
         console.log("Error happened in retrieveJourneysCountPerTrain query");
         console.error(error);
+        throw error;
+    }
+}
+
+// GET journey counts by status (admin dashboard)
+export const retrieveJourneyStatusCounts = async () => {
+    try {
+        const [rows] = await pool.query(
+            'SELECT status, COUNT(*) AS count FROM journey_instance GROUP BY status ORDER BY status'
+        );
+        return rows;
+    } catch (error) {
+        console.error('Error happened in retrieveJourneyStatusCounts query');
+        throw error;
     }
 }
 
@@ -147,22 +175,40 @@ export const createJourney = async (data) => {
     } catch (error) {
         console.log("Error happened in createJourney query");
         console.error(error);
+        throw error;
     }
 }
 
-// PUT update journey (admin)
+/**
+ * The SET clause of a journey update from the fields that were given.
+ * `set` holds fixed column fragments only; the values go into `params`.
+ */
+export const buildJourneyChanges = (data) => {
+    const set = [];
+    const params = [];
+    for (const column of ['departure_date_time', 'arrival_date_time', 'status']) {
+        if (data[column] !== undefined) {
+            set.push(`${column} = ?`);
+            params.push(data[column]);
+        }
+    }
+    return { set, params };
+};
+
+// PUT update journey (super_admin). Only the fields that are given are changed,
+// so updating the status alone does not blank the times.
 export const updateJourney = async (id, data) => {
+    const { set, params } = buildJourneyChanges(data);
+    if (set.length === 0) return 0;
     try {
-        const [result,_] = await pool.query(
-            `UPDATE journey_instance 
-             SET departure_date_time = ?, arrival_date_time = ?, status = ?
-             WHERE journey_id = ?`,
-            [data.departure_date_time, data.arrival_date_time, data.status, id]
+        const [result] = await pool.query(
+            `UPDATE journey_instance SET ${set.join(', ')} WHERE journey_id = ?`,
+            [...params, id]
         );
         return result.affectedRows;
     } catch (error) {
-        console.log("Error happened in updateJourney query");
-        console.error(error);
+        console.error('Error happened in updateJourney query');
+        throw error;
     }
 }
 
@@ -177,6 +223,7 @@ export const deleteJourney = async (journeyId) => {
     } catch (error) {
         console.log("Error happened in deleteJourney query");
         console.error(error);
+        throw error;
     }
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import { getStations } from '../../api/stations.api';
 import { apiErrorMessage, getDelayHeatmap, getModelInfo, getRecommendations } from '../../api/routePlanner.api';
@@ -22,6 +23,7 @@ import background from '../../assets/station_network_background.png';
 
 // Starting slider positions: the backend's "fastest" preset
 const INITIAL_WEIGHTS = { time: 1, price: 0, delay: 0.2, transfers: 15 };
+const PRESET_PRIORITIES = ['fastest', 'cheapest', 'safest'];
 
 const tomorrow = () => {
   const d = new Date();
@@ -65,6 +67,29 @@ export function RoutePlannerPage() {
   const [replan, setReplan] = useState(null);
   const [showAlternative, setShowAlternative] = useState(true);
   const [hour, setHour] = useState(8);
+
+  // A search can arrive as /route-planner?from=1&to=11&date=2026-12-12&priority=safest
+  // (the assistant sends these). Stations are given as ids or city names.
+  const [searchParams] = useSearchParams();
+  const request = searchParams.toString();
+  useEffect(() => {
+    if (stations.length === 0) return undefined;
+    const stationOf = (value) =>
+      value === null
+        ? undefined
+        : stations.find((s) => String(s.station_id) === value || s.city.toLowerCase() === value.toLowerCase());
+    const from = stationOf(searchParams.get('from'));
+    const to = stationOf(searchParams.get('to'));
+    if (!from || !to) return undefined;
+    const priority = searchParams.get('priority');
+    const next = { from: String(from.station_id), to: String(to.station_id), date: searchParams.get('date') ?? '' };
+    setForm(next);
+    setPriority(PRESET_PRIORITIES.includes(priority) ? priority : 'fastest');
+    setSearch({ ...next, id: Date.now() });
+    return undefined;
+    // `request` summarises the parameters this effect reads
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, stations.length]);
 
   useEffect(() => {
     getStations()

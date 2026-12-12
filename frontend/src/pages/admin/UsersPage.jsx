@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Trash2, User, RefreshCw, MapPin, Phone, CreditCard, Calendar, Mail, Globe } from 'lucide-react';
 import { deleteUserById, getUsers } from '../../api/users.api';
 import { Modal } from '../../components/ui/Modal';
+import { apiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 
 const ROLE_C = {
@@ -115,13 +116,11 @@ export function UsersPage() {
   const fetchUsers = () => {
     setLoading(true);
     getUsers()
-      .then(r => {
-        const list = r?.data?.users ?? [];
-        setUsers(list);
-      })
+      .then(r => setUsers(r?.data?.data ?? []))
       .catch(err => {
-        console.error('Failed to load users:', err);
-        toast.error('Failed to load users');
+        // The API answers 404 when there are no users yet
+        if (err.response?.status === 404) setUsers([]);
+        else toast.error(apiError(err, 'Failed to load users'));
       })
       .finally(() => setLoading(false));
   };
@@ -138,7 +137,15 @@ export function UsersPage() {
   });
 
   const handleDelete = async (userId) => {
-    await deleteUserById(userId);
+    if (!confirm('Delete this user?')) return;
+    try {
+      await deleteUserById(userId);
+      setSelected(null);
+      toast.success('User deleted');
+      fetchUsers();
+    } catch (error) {
+      toast.error(apiError(error, 'Failed to delete user'));
+    }
   };
 
   const STATS = [
@@ -251,9 +258,7 @@ export function UsersPage() {
                     <td><span className="text-slate-500 text-sm">{joinedDate}</span></td>
                     <td onClick={e => e.stopPropagation()}>
                       <button
-                        onClick={async () => {
-                            await handleDelete(u.user_id);
-                        }}
+                        onClick={() => handleDelete(u.user_id)}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
                         style={{
                           background: 'rgba(239,68,68,0.08)',

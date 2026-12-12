@@ -24,16 +24,27 @@ export function HomePage() {
   useEffect(() => {
     getJourneys()
       .then(res => {
-        console.log(res.data);
-    const journeys = (res.data.data || []).slice(0, 3).map(j => ({
-  from: j.origin_city,
-  to: j.destination_city,
-  fromSub: j.origin_station_name,
-  toSub: j.destination_station_name,
-  duration: '',
-  price: '350',
-  img: 'https://images.unsplash.com/photo-1568454537842-d933259bb258?w=400&q=70',
-}));
+    // Three different routes that still have a train to come, with its next departure time
+    const now = new Date();
+    const upcoming = (res.data.data || [])
+      .filter(j => j.status === 'scheduled' && new Date(j.departure_date_time) > now)
+      .sort((a, b) => new Date(a.departure_date_time) - new Date(b.departure_date_time));
+    const seen = new Set();
+    const journeys = [];
+    for (const j of upcoming) {
+      const key = `${j.origin_city}|${j.destination_city}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      journeys.push({
+        from: j.origin_city,
+        to: j.destination_city,
+        fromSub: j.origin_station_name,
+        toSub: j.destination_station_name,
+        time: new Date(j.departure_date_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        img: 'https://images.unsplash.com/photo-1568454537842-d933259bb258?w=400&q=70',
+      });
+      if (journeys.length === 3) break;
+    }
         setPopularRoutes(journeys);
       })
       .catch(err => console.error(err));
@@ -195,9 +206,8 @@ export function HomePage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs text-slate-500 mb-0.5">From</div>
-                    <span className="text-[#f59e0b] font-bold text-xl">{r.price}</span>
-                    <span className="text-[#f59e0b] text-sm ml-1">EGP</span>
+                    <div className="text-xs text-slate-500 mb-0.5">Next departure</div>
+                    <span className="text-[#f59e0b] font-bold text-xl">{r.time}</span>
                   </div>
                   <button className="btn-gold px-4 py-2 text-xs rounded-lg font-bold">
                     Book Now

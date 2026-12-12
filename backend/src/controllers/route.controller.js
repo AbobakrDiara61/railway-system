@@ -6,6 +6,7 @@ import {
   createRoute,
   deleteRoute,
 } from "../queries/route.repository.js";
+import { respondError } from '../utils/errors.js';
 
 // GET /api/routes
 export const getAllRoutes = async (req, res) => {
@@ -13,7 +14,7 @@ export const getAllRoutes = async (req, res) => {
     const routes = await retrieveAllRoutes();
     res.status(200).json({ success: true, data: routes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -23,7 +24,7 @@ export const getRoutesWithStations = async (req, res) => {
     const routes = await retrieveRoutesWithStations();
     res.status(200).json({ success: true, data: routes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -39,7 +40,7 @@ export const getRouteById = async (req, res) => {
 
     res.status(200).json({ success: true, data: route });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -61,7 +62,7 @@ export const createRouteHandler = async (req, res) => {
 
     res.status(201).json({ success: true, route_id: newId });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -77,6 +78,6 @@ export const deleteRouteHandler = async (req, res) => {
 
     res.status(200).json({ success: true, message: "Route deleted successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };

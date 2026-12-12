@@ -1,29 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { User, Lock, Eye, EyeOff, ChevronRight, Train } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { updateProfile, changePassword } from '../../api/auth.api';
-import { getUserBookings } from '../../api/bookings.api';
+import { getMyBookingHistory } from '../../api/bookings.api';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { PageBackground } from '../../components/ui/PageBackground';
 import profileBg from '../../assets/profile_history_background.png';
-
-const RECENT_BOOKINGS = [
-  { from:'Cairo', to:'Luxor',      date:'26 OCT 2024', status:'View Ticket' },
-  { from:'Alexandria', to:'Aswan', date:'18 NOV 2024', status:'Past Trip'   },
-  { from:'Cairo', to:'Hurghada',   date:'5 DEC 2024',  status:'View Ticket' },
-];
 
 export function ProfilePage() {
   const { user, updateUser } = useAuthStore();
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState({
-    name:  user?.full_name  || 'Karim Hassan',
-    email: user?.email || 'karim.hassan@email.com',
-    phone: user?.phone || '+20 123 456 7890',
+    name:  user?.full_name  ?? '',
+    email: user?.email ?? '',
+    phone: user?.phone ?? '',
   });
+
+  const [recent, setRecent] = useState([]);
+  useEffect(() => {
+    getMyBookingHistory()
+      .then(r => setRecent((r?.data?.bookingHistory ?? []).slice(0, 3)))
+      .catch(() => setRecent([]));
+  }, []);
 
   const [passwords, setPasswords] = useState({ old:'', newP:'', confirm:'' });
   const [showOld,  setShowOld]  = useState(false);
@@ -206,20 +207,26 @@ export function ProfilePage() {
             className="glass glass-hover rounded-2xl p-5" style={{ border:'1px solid rgba(0,229,255,0.10)' }}>
             <h2 className="text-[#00e5ff] font-bold text-xs uppercase tracking-widest mb-5">Recent Bookings</h2>
 
+            {recent.length === 0 && <p className="text-slate-500 text-xs">No bookings yet.</p>}
             <div className="space-y-3">
-              {RECENT_BOOKINGS.map((b, i) => (
+              {recent.map((b, i) => {
+                const trip = b.booking_status === 'cancelled' ? 'Cancelled'
+                  : new Date(b.departure_date_time) < new Date() ? 'Past Trip' : 'View Ticket';
+                return (
                 <div key={i}
                   className="p-3 rounded-xl border border-[rgba(0,229,255,0.08)] bg-[rgba(0,229,255,0.02)] flex items-center justify-between">
                   <div>
                     <div className="text-white text-sm font-semibold">
                       {b.from} to {b.to}
                     </div>
-                    <div className="text-slate-500 text-xs mt-0.5">{b.date}</div>
+                    <div className="text-slate-500 text-xs mt-0.5">
+                      {new Date(b.departure_date_time).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()}
+                    </div>
                   </div>
                   <button
-                    onClick={() => navigate('/bookings')}
+                    onClick={() => navigate(`/my-bookings/${b.booking_id}`)}
                     className="text-xs font-bold px-3 py-1.5 rounded-lg transition-all"
-                    style={b.status === 'View Ticket' ? {
+                    style={trip === 'View Ticket' ? {
                       background:'rgba(0,229,255,0.10)',
                       border:'1px solid rgba(0,229,255,0.25)',
                       color:'#00e5ff',
@@ -228,10 +235,10 @@ export function ProfilePage() {
                       border:'1px solid rgba(255,255,255,0.10)',
                       color:'#4a6080',
                     }}>
-                    {b.status}
+                    {trip}
                   </button>
                 </div>
-              ))}
+              ); })}
             </div>
           </motion.div>
         </div>

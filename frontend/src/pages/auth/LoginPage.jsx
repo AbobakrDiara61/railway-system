@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Train, Eye, EyeOff, AlertCircle, Zap } from 'lucide-react';
+import { Train, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { login } from '../../api/auth.api';
 import toast from 'react-hot-toast';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { setAuth } = useAuthStore();
+  const { setAuth, isAdmin } = useAuthStore();
 
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
@@ -24,8 +24,8 @@ export function LoginPage() {
       const res = await login({ email, password });
       const { token, user } = res.data;
       setAuth(user, token);
-      toast.success(`Welcome back, ${user.name || 'traveller'}!`);
-      navigate(user.role === 'admin' ? '/admin/dashboard' : '/');
+      toast.success(`Welcome back, ${user.full_name || 'traveller'}!`);
+      navigate(isAdmin() ? '/admin/dashboard' : '/');
       
     } catch (err) {
       const msg = err.response?.data?.message || 'Invalid email or password';
@@ -125,58 +125,6 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* ── DEMO QUICK ACCESS ── */}
-        <div className="mt-5">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="flex-1 h-px bg-white/8" />
-            <span className="text-slate-600 text-xs uppercase tracking-widest">Quick Demo</span>
-            <div className="flex-1 h-px bg-white/8" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {/* Passenger demo */}
-            <button
-              onClick={() => {
-                setAuth(
-                  { id: 1, name: 'Ahmed Hassan', email: 'passenger@rail.eg', role: 'passenger' },
-                  'demo-passenger-token'
-                );
-                toast.success('Demo: Passenger session started');
-                navigate('/');
-              }}
-              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all"
-              style={{
-                background: 'rgba(0,229,255,0.06)',
-                border: '1px solid rgba(0,229,255,0.25)',
-                color: '#00e5ff',
-              }}
-            >
-              <Zap className="w-4 h-4" />
-              <span>Passenger View</span>
-            </button>
-
-            {/* Admin demo */}
-            <button
-              onClick={() => {
-                setAuth(
-                  { id: 99, name: 'Admin User', email: 'admin@rail.eg', role: 'admin' },
-                  'demo-admin-token'
-                );
-                toast.success('Demo: Admin session started');
-                navigate('/admin/dashboard');
-              }}
-              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all"
-              style={{
-                background: 'rgba(245,158,11,0.08)',
-                border: '1px solid rgba(245,158,11,0.30)',
-                color: '#f59e0b',
-              }}
-            >
-              <Zap className="w-4 h-4" />
-              <span>Admin Dashboard</span>
-            </button>
-          </div>
-          <p className="text-center text-xs text-slate-700 mt-3">No backend required for demo mode</p>
-        </div>
       </motion.div>
     </div>
   );

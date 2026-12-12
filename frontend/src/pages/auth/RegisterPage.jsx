@@ -118,7 +118,12 @@ export function RegisterPage() {
       toast.success('Account created! Welcome aboard.');
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. Try again.');
+      // The server sends a message for its own errors; no answer at all means it is
+      // not reachable, which reads differently from a failed registration.
+      setError(
+        err.response?.data?.message ||
+        (err.request ? 'Could not reach the server — is the backend running on port 4000?' : 'Registration failed. Try again.')
+      );
     } finally {
       setLoading(false);
     }

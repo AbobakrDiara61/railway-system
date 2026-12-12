@@ -4,6 +4,7 @@ import {
   getTrainJourneys,
   getJourneysReports,
   getJourneysCountPerTrain,
+  getJourneyStatusCounts,
   getJourneyById,
   getJourneySeats,
   createJourneyHandler,
@@ -16,9 +17,10 @@ import { adminOnly, superAdminOnly } from "../middlewares/roleMiddleware.js";
 const router = express.Router();
 
 // ── Static routes first (before /:id) ────────────────────────
-router.get("/",           getAllJourneys);
-router.get("/trains",     getTrainJourneys);
+router.get("/",           protect, getAllJourneys);
+router.get("/trains",     protect, getTrainJourneys);
 router.get("/count",      protect, getJourneysCountPerTrain);
+router.get("/status-counts", protect, adminOnly, getJourneyStatusCounts);
 router.get("/reports",    protect, adminOnly, getJourneysReports);
 
 // ── Create (admin) ────────────────────────────────────────────

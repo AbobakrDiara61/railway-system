@@ -6,6 +6,7 @@ import {
     retrieveAllStations,
     retrieveNumberOfStationsPerCity
 } from '../queries/station.repository.js';
+import { respondError } from '../utils/errors.js';
 
 const createStationHandler = async (req, res) => {
     try {
@@ -21,8 +22,7 @@ const createStationHandler = async (req, res) => {
         const newStation = await retrieveStationById(stationId);
         return res.status(201).json({ success: true, message: "Station created successfully", station: newStation });
     } catch (error) {
-        console.error({ message: "Error in createStationHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to create station" });
+        return respondError(res, error);
     }
 }
 
@@ -43,8 +43,7 @@ const updateStationHandler = async (req, res) => {
         const updatedStation = await retrieveStationById(station_id);
         return res.status(200).json({ success: true, message: "Station updated successfully", station: updatedStation });
     } catch (error) {
-        console.error({ message: "Error in updateStationHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to update station" });
+        return respondError(res, error);
     }
 }
 
@@ -61,8 +60,7 @@ const deleteStationnHandler = async (req, res) => {
 
         return res.status(200).json({ success: true, message: "Station deleted successfully" });
     } catch (error) {
-        console.error({ message: "Error in deleteStationnHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to delete station" });
+        return respondError(res, error);
     }
 }
 

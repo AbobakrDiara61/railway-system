@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, Edit, Trash2, Train, X } from 'lucide-react';
-import { getJourneysWithTrains, createJourney, updateJourney } from '../../api/journeys.api';
+import { getJourneysWithTrains, createJourney, updateJourney, deleteJourney } from '../../api/journeys.api';
+import { useAuthStore } from '../../store/authStore';
+import { apiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 
 // ---------------------------------------------------------------------------
@@ -16,6 +18,12 @@ const STATUS_CLASSES = {
 };
 
 const STATUSES = ['scheduled', 'active', 'completed', 'cancelled'];
+
+// A scheduled journey keeps that status after it leaves, so the time decides
+const displayStatus = (journey) =>
+  journey.status === 'scheduled' && journey.departure_date_time && new Date(journey.departure_date_time) <= new Date()
+    ? 'departed'
+    : journey.status;
 
 /** Fields the API accepts on create / update */
 const BLANK_FORM = {
@@ -91,14 +99,16 @@ function JourneyModal({ journey, onSave, onClose }) {
     setSaving(true);
     try {
       if (isEdit) {
-        await updateJourney(journey.journey_id, payload);
+        // Once scheduled, a journey keeps its train and route: only times and status change
+        const { departure_date_time, arrival_date_time, status } = payload;
+        await updateJourney(journey.journey_id, { departure_date_time, arrival_date_time, status });
       } else {
         await createJourney(payload);
       }
-      onSave({ ...journey, ...payload });
+      onSave();
       toast.success(`Journey ${isEdit ? 'updated' : 'created'}!`);
-    } catch {
-      toast.error('Save failed');
+    } catch (error) {
+      toast.error(apiError(error, 'Save failed'));
     } finally {
       setSaving(false);
     }
@@ -147,6 +157,8 @@ function JourneyModal({ journey, onSave, onClose }) {
               <label className="block text-slate-500 text-xs mb-1.5">Train ID</label>
               <input
                 type="number" min="1"
+                disabled={isEdit}
+                title={isEdit ? 'The train cannot be changed after scheduling' : undefined}
                 value={form.train_id}
                 onChange={e => set('train_id', e.target.value)}
                 placeholder="e.g. 1"
@@ -157,6 +169,8 @@ function JourneyModal({ journey, onSave, onClose }) {
               <label className="block text-slate-500 text-xs mb-1.5">Route ID</label>
               <input
                 type="number" min="1"
+                disabled={isEdit}
+                title={isEdit ? 'The route cannot be changed after scheduling' : undefined}
                 value={form.route_id}
                 onChange={e => set('route_id', e.target.value)}
                 placeholder="e.g. 2"
@@ -228,38 +242,41 @@ export function JourneysPage() {
   const [search, setSearch]     = useState('');
   const [modal, setModal]       = useState(null); // null | BLANK_FORM | journey object
 
-  // Fetch on mount
-  useEffect(() => {
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin);
+
+  const load = useCallback(() => {
     setLoading(true);
     getJourneysWithTrains()
-      .then(r => {
-        const data = r?.data?.data;
-        if (Array.isArray(data) && data.length) setJourneys(data);
-      })
+      .then(r => setJourneys(r?.data?.data ?? []))
       .catch(() => toast.error('Failed to load journeys'))
       .finally(() => setLoading(false));
   }, []);
 
-  // Merge saved journey back into state
-  const handleSave = useCallback((saved) => {
-    setJourneys(prev =>
-      saved.journey_id
-        ? prev.map(j => j.journey_id === saved.journey_id ? { ...j, ...saved } : j)
-        : [...prev, { ...saved, journey_id: Date.now() }]
-    );
-    setModal(null);
-  }, []);
+  useEffect(() => { load(); }, [load]);
 
-  const handleDelete = useCallback((journey_id) => {
-    setJourneys(prev => prev.filter(j => j.journey_id !== journey_id));
-  }, []);
+  // The list is re-read after every change, so ids and values come from the server
+  const handleSave = useCallback(() => {
+    load();
+    setModal(null);
+  }, [load]);
+
+  const handleDelete = useCallback(async (journey_id) => {
+    if (!confirm('Delete this journey?')) return;
+    try {
+      await deleteJourney(journey_id);
+      toast.success('Journey deleted');
+      load();
+    } catch (error) {
+      toast.error(apiError(error, 'Failed to delete journey'));
+    }
+  }, [load]);
 
   // Filter by train number or status
   const filtered = journeys.filter(j => {
     const q = search.toLowerCase();
     return (
       (j.train_number ?? '').toLowerCase().includes(q) ||
-      (j.status       ?? '').toLowerCase().includes(q) ||
+      (displayStatus(j) ?? '').toLowerCase().includes(q) ||
       (j.driver_name  ?? '').toLowerCase().includes(q) ||
       String(j.route_id ?? '').includes(q)
     );
@@ -323,6 +340,7 @@ export function JourneysPage() {
                 {filtered.map((j, i) => {
                   const statusKey   = (j.status ?? '').toLowerCase();
                   const badgeClass  = STATUS_CLASSES[statusKey] ?? 'badge-default';
+                  const shownStatus  = displayStatus(j);
 
                   return (
                     <motion.tr
@@ -368,11 +386,13 @@ export function JourneysPage() {
 
                       {/* Status */}
                       <td>
-                        <span className={`badge ${badgeClass} capitalize`}>{j.status ?? '—'}</span>
+                        <span className={`badge ${shownStatus === 'departed' ? 'badge-warning' : badgeClass} capitalize`}>{shownStatus ?? '—'}</span>
                       </td>
 
                       {/* Actions */}
                       <td>
+                        {/* SRS FR-20: only a super admin changes or deletes a journey */}
+                        {isSuperAdmin() && (
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => setModal(j)}
@@ -389,6 +409,7 @@ export function JourneysPage() {
                             <Trash2 className="w-3 h-3" /> Delete
                           </button>
                         </div>
+                        )}
                       </td>
                     </motion.tr>
                   );

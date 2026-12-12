@@ -6,7 +6,8 @@ import {
     retrieveBookingCounts,
     retrieveBookingCountsPerMethod,
     retrieveBookingCountsPerUser,
-    deleteUser
+    deleteUser,
+    sanitizeUser
 } from '../queries/users.repository.js';
 
 const getAllUsers = async (req, res) => {
@@ -14,7 +15,7 @@ const getAllUsers = async (req, res) => {
         const users = await retrieveAllUsers();
         if(users.length === 0)
             return res.status(404).json({ success: false, message: "No users are found" });
-       return res.status(200).json({ success: true, message: "All users are fetched successfully", data: users });
+       return res.status(200).json({ success: true, message: "All users are fetched successfully", data: users.map(sanitizeUser) });
     } catch (error) {
         console.error("Error in getAllUsers controller", error);
         return res.status(500).json({ success: false, message: "Users retrieval has failed" });
@@ -29,7 +30,7 @@ const getUserById = async (req, res) => {
         const user = await retrieveUser(id);
         if(!user)
             return res.status(404).json({ success: false, message: "User is not found" });
-        return res.status(200).json({ success: true, message: "User found successfully", user });
+        return res.status(200).json({ success: true, message: "User found successfully", user: sanitizeUser(user) });
     } catch (error) {
         console.error("Error in getUserById controller", error);
         return res.status(500).json({ success: false, message: "User retrieval has failed" });
@@ -41,12 +42,19 @@ const deleteUserById = async (req, res) => {
         const { id } = req.params;
         if(!id)
             return res.status(400).json({ success: false, message: "User ID is required" });
-        // Fixed B-04: deleteUser() returns the affectedRows number directly
+        // deleteUser() returns the number of rows removed
         const affectedRows = await deleteUser(id);
         if(affectedRows === 0)
             return res.status(404).json({ success: false, message: "User is not found" });
         return res.status(200).json({ success: true, message: "User deleted successfully" });
     } catch (error) {
+        // errno 1451: a booking still references this user (ON DELETE RESTRICT)
+        if (error.errno === 1451)
+            return res.status(409).json({
+                success: false,
+                code: 'USER_HAS_BOOKINGS',
+                message: "This user has bookings and cannot be deleted",
+            });
         console.error("Error in deleteUserById controller", error);
         return res.status(500).json({ success: false, message: "User deletion has failed" });
     }
@@ -58,7 +66,7 @@ const getUsersBookings = async (req, res) => {
         const users = await retrieveUsersBookings();
         if(users.length === 0)
             return res.status(404).json({ success: false, message: "No bookings are found" });
-    return res.status(200).json({ success: true, message: "Users bookings fetched successfully", data: users });
+    return res.status(200).json({ success: true, message: "Users bookings fetched successfully", data: users.map(sanitizeUser) });
     } catch (error) {
         console.error("Error in getUsersBookings controller", error);
         return res.status(500).json({ success: false, message: "Users bookings retrieval has failed" });

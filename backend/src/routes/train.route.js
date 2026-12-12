@@ -13,9 +13,13 @@ import {
   deleteTrainHandler,
 } from "../controllers/train.controller.js";
 import { protect } from "../middlewares/authMiddleware.js";
-import { adminOnly } from "../middlewares/roleMiddleware.js";
+import { adminOnly, superAdminOnly } from "../middlewares/roleMiddleware.js";
 
 const router = express.Router();
+
+// GET /api/trains
+// Returns all trains (the admin Trains and Carriages pages list them)
+router.get("/", protect, getAllTrains);
 
 // GET /api/trains/search?from=&to=&date=
 router.get("/search", protect, searchTrains);
@@ -40,6 +44,7 @@ router.get("/status/:status", protect, adminOnly, getTrainByStatus);
 router.post("/", protect, adminOnly, createTrainHandler);
 router.put("/:id", protect, adminOnly, updateTrainHandler);
 router.put("/", protect, adminOnly, updateTrainHandler);
-router.delete("/:id", protect, adminOnly, deleteTrainHandler);
+// SRS FR-20: only a super admin deletes a train
+router.delete("/:id", protect, superAdminOnly, deleteTrainHandler);
 
 export default router;

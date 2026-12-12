@@ -11,6 +11,7 @@ import {
   updateTrain,
   deleteTrain,
 } from "../queries/train.repository.js";
+import { respondError } from '../utils/errors.js';
 
 // GET /api/trains
 export const getAllTrains = async (req, res) => {
@@ -18,7 +19,7 @@ export const getAllTrains = async (req, res) => {
     const trains = await retrieveAllTrains();
     res.status(200).json({ success: true, data: trains });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -29,7 +30,8 @@ export const getTrainByStatus = async (req, res) => {
     const trains = await retrieveTrainByStatus(status);
     return res.status(200).json({ success: true, data: trains || [] });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    console.error('Unhandled error in train.controller.js:', error);
+    return respondError(res, error);
   }
 };
 
@@ -40,7 +42,8 @@ export const getTrainByType = async (req, res) => {
     const trains = await retrieveTrainByType(type);
     return res.status(200).json({ success: true, data: trains || [] });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    console.error('Unhandled error in train.controller.js:', error);
+    return respondError(res, error);
   }
 };
 
@@ -50,7 +53,7 @@ export const getTrainCounts = async (req, res) => {
     const counts = await retrieveTrainTypeAndStatusCounts();
     res.status(200).json({ success: true, data: counts });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -60,7 +63,7 @@ export const getTrainJourneys = async (req, res) => {
     const journeys = await retrieveTrainJourneys();
     res.status(200).json({ success: true, data: journeys });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -70,7 +73,7 @@ export const getScheduledTrainJourneys = async (req, res) => {
     const journeys = await retrieveScheduledTrainJourneys();
     res.status(200).json({ success: true, data: journeys });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -95,7 +98,8 @@ export const searchTrains = async (req, res) => {
 
     return res.status(200).json({ success: true, data: trains || [] });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    console.error('Unhandled error in train.controller.js:', error);
+    return respondError(res, error);
   }
 };
 
@@ -105,7 +109,7 @@ export const getTrainCapacity = async (req, res) => {
     const capacity = await retrieveTrainCapacity();
     res.status(200).json({ success: true, data: capacity });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -129,7 +133,7 @@ export const createTrainHandler = async (req, res) => {
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({ success: false, message: "Train number already exists" });
     }
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -147,7 +151,7 @@ export const updateTrainHandler = async (req, res) => {
     }
     return res.status(200).json({ success: true, message: "Train updated successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -170,6 +174,6 @@ export const deleteTrainHandler = async (req, res) => {
         message: "Cannot delete train because it is referenced in journeys or carriages",
       });
     }
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };

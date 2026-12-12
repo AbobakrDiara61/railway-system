@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, X, Clock } from 'lucide-react';
 import { cancelBooking, getMyBookingHistory } from '../../api/bookings.api';
+import { apiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 import { PageBackground } from '../../components/ui/PageBackground';
 import myBookingsBg from '../../assets/profile_history_background.png';
@@ -15,13 +16,11 @@ const STATUS_COLORS = {
 
 const TABS = ['All', 'Upcoming', 'Completed', 'Cancelled'];
 
-/** Maps payment_status from API → display status */
-function deriveStatus(paymentStatus) {
-  if (!paymentStatus) return 'Upcoming';
-  const s = paymentStatus.toLowerCase();
-  if (s === 'paid')      return 'Completed';
-  if (s === 'cancelled' || s === 'canceled' || s === 'refunded') return 'Cancelled';
-  return 'Upcoming'; // pending, unpaid, etc.
+/** Display status: a cancelled booking, then a trip already taken, then a trip to come */
+function deriveStatus(booking) {
+  if (booking.booking_status === 'cancelled' || booking.payment_status === 'cancelled') return 'Cancelled';
+  if (booking.departure_date_time && new Date(booking.departure_date_time) < new Date()) return 'Completed';
+  return 'Upcoming';
 }
 
 /** Formats an ISO datetime string → "Mon, Nov 18, 2024" */
@@ -45,13 +44,12 @@ export function MyBookingsPage() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading]   = useState(false);
 
-  useEffect(() => {
+  const load = () => {
     setLoading(true);
     getMyBookingHistory()
       .then(r => {
-        const data = r?.data?.bookingHistory ?? [];
-        console.log({data})
-        setBookings(data);
+        setBookings(r?.data?.bookingHistory ?? []);
+        setDelaySource(r?.data?.delaySource ?? null);
       })
       .catch(e => {
         if (e?.response?.status !== 404) {
@@ -60,26 +58,25 @@ export function MyBookingsPage() {
         console.error({ message: 'error fetching bookings', error: e });
       })
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  // Where the expected delays come from: the AI model, or historical averages when it is offline
+  const [delaySource, setDelaySource] = useState(null);
+
+  useEffect(() => { load(); }, []);
 
   const filtered = bookings
-    .map(b => ({ ...b, _status: deriveStatus(b.payment_status) }))
+    .map(b => ({ ...b, _status: deriveStatus(b) }))
     .filter(b => tab === 'All' || b._status === tab);
 
   const handleCancel = async (bookingId) => {
-    // if (!confirm('Cancel this booking?')) return;
+    if (!confirm('Cancel this booking?')) return;
     try {
       await cancelBooking(bookingId);
-      setBookings(prev =>
-        prev.map(b =>
-          b.booking_id === bookingId ? { ...b, payment_status: 'cancelled' } : b
-        )
-      );
       toast.success('Booking cancelled');
+      load(); // the list is re-read, so the status comes from the server
     } catch(error) {
-      toast.error('Could not cancel booking. Please try again.');
-      console.error({ error });
-      
+      toast.error(apiError(error, 'Could not cancel booking. Please try again.'));
     }
   };
 
@@ -162,10 +159,26 @@ export function MyBookingsPage() {
                       <p className="text-slate-400 text-sm mb-1">
                         {b.origin ?? '—'} → {b.destination ?? '—'}
                       </p>
-                      <p className="text-slate-500 text-xs flex items-center gap-1.5 mb-4">
+                      <p className="text-slate-500 text-xs flex items-center gap-1.5 mb-1">
                         <Clock className="w-3 h-3" />
                         {dateLabel} • {timeLabel}
                       </p>
+                      <p className="text-slate-500 text-xs mb-1">
+                        Train {b.train_number ?? '—'}
+                        {b.seats ? ` · Seat${Number(b.valid_tickets) > 1 ? 's' : ''} ${b.seats}` : ''}
+                        {b.total_amount != null ? ` · EGP ${Number(b.total_amount).toFixed(2)}` : ''}
+                      </p>
+                      {/* Notice for trips to come: a cancelled journey, or the delay to expect */}
+                      {b._status === 'Upcoming' && b.journey_status === 'cancelled' && (
+                        <p className="text-xs font-semibold text-[#f87171] mb-3">This journey was cancelled by the operator.</p>
+                      )}
+                      {b._status === 'Upcoming' && b.journey_status !== 'cancelled' && b.expected_delay_minutes != null && (
+                        <p className={`text-xs mb-3 ${b.expected_delay_minutes >= 18 ? 'text-[#fbbf24]' : 'text-[#4ade80]'}`}>
+                          Expected delay about {b.expected_delay_minutes} min
+                          {b.expected_delay_minutes >= 18 ? ' — allow extra time' : ''}
+                        </p>
+                      )}
+                      {b._status === 'Upcoming' && b.journey_status !== 'cancelled' && b.expected_delay_minutes == null && <div className="mb-3" />}
 
                       <div className="flex gap-2">
                         <button
@@ -191,6 +204,12 @@ export function MyBookingsPage() {
                 );
               })}
             </AnimatePresence>
+
+            {delaySource && filtered.some(b => b._status === 'Upcoming') && (
+              <p className="text-center text-xs text-slate-600">
+                Expected delays: {delaySource === 'model' ? 'AI model estimates' : 'historical averages (the AI model is offline)'}. All delay data is simulated.
+              </p>
+            )}
 
             {filtered.length === 0 && (
               <div className="text-center py-16 text-slate-600">

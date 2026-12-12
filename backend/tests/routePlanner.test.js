@@ -455,8 +455,57 @@ test('Validation errors & trace cap are enforced cleanly', async () => {
         delayProvider: fixedDelayProvider({ 70: 5 }),
         referenceTime: REF_TIME,
     });
-    assert.equal(capped.trace.steps.length, 2);
+    assert.ok(capped.trace.steps.length <= 2);
     assert.equal(capped.trace.truncated, true);
+    // The room that is left is spent on the final route, not on the exploration
+    assert.equal(capped.trace.steps[capped.trace.steps.length - 1].type, "path");
+});
+
+test("A trace that ran out of room still ends with the final route", async () => {
+    // Three Cairo -> Luxor trains and a connection make the exploration long
+    const journeys = [
+        mkDirect(90, "2026-12-10T08:00:00", "2026-12-10T14:30:00"),
+        mkDirect(91, "2026-12-10T09:00:00", "2026-12-10T15:30:00"),
+        mkJourney({ id: 92, origId: 1, origCity: "Cairo", destId: 4, destCity: "Minya", distKm: 245, dep: "2026-12-10T07:00:00", arr: "2026-12-10T09:30:00" }),
+        mkJourney({ id: 93, origId: 4, origCity: "Minya", destId: 6, destCity: "Luxor", distKm: 425, dep: "2026-12-10T10:00:00", arr: "2026-12-10T14:45:00" }),
+        mkDirect(94, "2026-12-10T10:00:00", "2026-12-10T17:00:00"),
+    ];
+    const limited = await planRoutes({
+        stations: STATIONS,
+        journeys,
+        originInput: "Cairo",
+        destinationInput: "Luxor",
+        maxTraceSteps: 9,
+        delayProvider: fixedDelayProvider({}),
+        referenceTime: REF_TIME,
+    });
+
+    assert.equal(limited.trace.truncated, true);
+    assert.ok(limited.trace.steps.length <= 9);
+    const types = limited.trace.steps.map((s) => s.type);
+    const firstPath = types.indexOf("path");
+    assert.ok(firstPath > 0, "the exploration comes first");
+    assert.ok(types.slice(firstPath).every((t) => t === "path"), "nothing but final-route steps follow");
+    const route = limited.recommendations.fastest;
+    assert.deepEqual(
+        limited.trace.steps.slice(firstPath).map((s) => s.journeyId),
+        route.segments.map((s) => s.journey_id)
+    );
+});
+
+test("An impossible calendar date is refused like a badly formatted one", async () => {
+    await assert.rejects(
+        () =>
+            planRoutes({
+                stations: STATIONS,
+                journeys: [],
+                originInput: "Cairo",
+                destinationInput: "Alexandria",
+                date: "2026-13-45",
+                referenceTime: REF_TIME,
+            }),
+        (err) => err.statusCode === 400 && err.code === "INVALID_DATE"
+    );
 });
 
 // Cairo -> Luxor direct trains of equal distance (so equal fare), used by the explanation tests

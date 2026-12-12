@@ -3,15 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, Trash2, MapPin, ArrowRight, X } from 'lucide-react';
 import { getRoutesWithDetails, createRoute, deleteRoute } from '../../api/routes.api';
 import { getStations } from '../../api/stations.api';
+import { useAuthStore } from '../../store/authStore';
+import { apiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
-
-const MOCK = [
-  { route_id:1, route_name:'Cairo–Alexandria Main',  origin_station:'Cairo (Ramses)',    origin_city:'Cairo',  destination_station:'Sidi Gaber Station', destination_city:'Alexandria', distance_km:'218', trains:6 },
-  { route_id:2, route_name:'Nile Valley Express',    origin_station:'Ramses Station',    origin_city:'Cairo',  destination_station:'Luxor Station',      destination_city:'Luxor',      distance_km:'676', trains:3 },
-  { route_id:3, route_name:'Upper Egypt Link',       origin_station:'Luxor Station',     origin_city:'Luxor',  destination_station:'Aswan Station',      destination_city:'Aswan',      distance_km:'215', trains:4 },
-  { route_id:4, route_name:'Red Sea Corridor',       origin_station:'Ain Shams Station', origin_city:'Cairo',  destination_station:'Hurghada Terminal',  destination_city:'Hurghada',   distance_km:'490', trains:2 },
-  { route_id:5, route_name:'Delta Northern Line',    origin_station:'Ramses Station',    origin_city:'Cairo',  destination_station:'Damietta Central',   destination_city:'Damietta',   distance_km:'205', trains:5 },
-];
 
 // Normalize raw API route to the shape the UI expects
 const normalizeRoute = (r) => ({
@@ -26,19 +20,37 @@ const normalizeRoute = (r) => ({
 });
 
 function RouteModal({ onSave, onClose }) {
-  const [form, setForm]     = useState({ route_name:'', origin_station:'', destination_station:'', distance_km:'' });
+  const [form, setForm]     = useState({
+    route_name: '', origin_station_id: '', destination_station_id: '', distance_km: '',
+  });
+  const [stations, setStations] = useState([]);
   const [saving, setSaving] = useState(false);
 
+  // The API needs station ids, so the stations are picked from a list
+  useEffect(() => {
+    getStations()
+      .then(r => setStations(r?.data?.stations ?? []))
+      .catch(() => toast.error('Failed to load stations'));
+  }, []);
+
   const handleSave = async () => {
-    if (!form.origin_station || !form.destination_station) {
+    if (!form.route_name.trim()) { toast.error('Route name is required'); return; }
+    if (!form.origin_station_id || !form.destination_station_id) {
       toast.error('Select origin and destination'); return;
     }
-    setSaving(true);
+    if (form.origin_station_id === form.destination_station_id) {
+      toast.error('Origin and destination must be different'); return;
+    }
     try {
-      await createRoute(form);
-      onSave(form);
+      await createRoute({
+        route_name: form.route_name.trim(),
+        origin_station_id: Number(form.origin_station_id),
+        destination_station_id: Number(form.destination_station_id),
+        distance_km: form.distance_km,
+      });
+      onSave();
       toast.success('Route created!');
-    } catch { toast.error('Failed to create route'); }
+    } catch (error) { toast.error(apiError(error, 'Failed to create route')); }
     finally { setSaving(false); }
   };
 
@@ -63,13 +75,19 @@ function RouteModal({ onSave, onClose }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-slate-500 text-xs mb-1.5">Origin Station</label>
-              <input value={form.origin_station} onChange={e => setForm({...form, origin_station: e.target.value})}
-                placeholder="From station" className="input-glass" />
+              <select value={form.origin_station_id} onChange={e => setForm({...form, origin_station_id: e.target.value})}
+                className="input-glass">
+                <option value="">Select a station</option>
+                {stations.map(s => <option key={s.station_id} value={s.station_id}>{s.city} ({s.station_name})</option>)}
+              </select>
             </div>
             <div>
               <label className="block text-slate-500 text-xs mb-1.5">Destination Station</label>
-              <input value={form.destination_station} onChange={e => setForm({...form, destination_station: e.target.value})}
-                placeholder="To station" className="input-glass" />
+              <select value={form.destination_station_id} onChange={e => setForm({...form, destination_station_id: e.target.value})}
+                className="input-glass">
+                <option value="">Select a station</option>
+                {stations.map(s => <option key={s.station_id} value={s.station_id}>{s.city} ({s.station_name})</option>)}
+              </select>
             </div>
           </div>
           <div>
@@ -90,18 +108,18 @@ function RouteModal({ onSave, onClose }) {
 }
 
 export function RoutesPage() {
-  const [routes, setRoutes] = useState(MOCK);
+  const [routes, setRoutes] = useState([]);
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin);
   const [search, setSearch] = useState('');
   const [modal,  setModal]  = useState(false);
 
-  useEffect(() => {
+  const load = () => {
     getRoutesWithDetails()
-      .then(r => {
-        const raw = r.data?.routes;
-        if (Array.isArray(raw) && raw.length) setRoutes(raw.map(normalizeRoute));
-      })
-      .catch(() => {});
-  }, []);
+      .then(r => setRoutes((r.data?.data ?? []).map(normalizeRoute)))
+      .catch(() => toast.error('Failed to load routes'));
+  };
+
+  useEffect(() => { load(); }, []);
 
   const filtered = routes.filter(r =>
     r.route_name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -111,16 +129,21 @@ export function RoutesPage() {
     r.destination_city?.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleSave = (saved) => {
-    setRoutes(prev => [...prev, normalizeRoute({ ...saved, route_id: Date.now() })]);
+  // The list is re-read after every change, so ids and values come from the server
+  const handleSave = () => {
+    load();
     setModal(false);
   };
 
   const handleDelete = async (route_id) => {
     if (!confirm('Delete this route?')) return;
-    await deleteRoute(route_id).catch(() => {});
-    setRoutes(prev => prev.filter(r => r.route_id !== route_id));
-    toast.success('Route deleted');
+    try {
+      await deleteRoute(route_id);
+      toast.success('Route deleted');
+      load();
+    } catch (error) {
+      toast.error(apiError(error, 'Failed to delete route'));
+    }
   };
 
   return (
@@ -185,15 +208,18 @@ export function RoutesPage() {
                 )}
                 <div className="px-2.5 py-1 rounded-lg text-xs font-semibold ml-auto"
                   style={{background:'rgba(168,85,247,0.08)',border:'1px solid rgba(168,85,247,0.15)',color:'#c084fc'}}>
-                  {r.trains} trains
+                  {r.trains} {r.trains === 1 ? 'train' : 'trains'}
                 </div>
               </div>
 
+              {/* SRS: only a super admin deletes a route */}
+              {isSuperAdmin() && (
               <button onClick={() => handleDelete(r.route_id)}
                 className="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 w-full justify-center"
                 style={{background:'rgba(239,68,68,0.08)',border:'1px solid rgba(239,68,68,0.2)',color:'#f87171'}}>
                 <Trash2 className="w-3 h-3" /> Delete Route
               </button>
+              )}
             </motion.div>
           ))}
         </AnimatePresence>

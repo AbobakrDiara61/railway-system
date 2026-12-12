@@ -1,5 +1,16 @@
 import pool from "../config/db.js";
 
+/**
+ * Copy of a user row without credentials. Every response that returns users
+ * (admin lists, profile, session) must go through this: the rows carry the
+ * password hash and the one-time code.
+ */
+export const sanitizeUser = (user) => {
+    if (!user) return user;
+    const { password_hash, OTPCode, OTPCodeExpiryDate, ...safe } = user;
+    return safe;
+};
+
 export const retrieveAllUsers = async () => {
     try {
         const [users, _] = await pool.query(`
@@ -295,7 +306,9 @@ export const updateRefreshToken = async (user) => {
 }
 
 
-// Deleting user (admin only) 
+// Deleting user (admin only)
+// Rethrows: booking.user_id is ON DELETE RESTRICT, and the controllers must
+// be able to tell "no such user" (0) from "the database refused" (error).
 export const deleteUser = async (userId) => {
     try {
         const [deletedUser, _] = await pool.query(`
@@ -304,8 +317,8 @@ export const deleteUser = async (userId) => {
         `, [userId])
         return deletedUser.affectedRows;
     } catch (error) {
-        console.log("Error happened in deleteUser query");
-        console.error(error);
+        console.error("Error happened in deleteUser query", error.code);
+        throw error;
     }
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CreditCard, CheckCircle, ChevronRight, ArrowLeft } from 'lucide-react';
@@ -35,6 +35,13 @@ export function BookingPage() {
   const [loading,   setLoading]   = useState(false);
   const [card,      setCard]      = useState({ number:'', expiry:'', cvv:'', name:'' });
  
+  const [confirmed, setConfirmed] = useState(null); // the booking as the server stored it
+
+  // A refresh loses the selected seats: start again from the journey page
+  useEffect(() => {
+    if (!location.state?.selectedSeats?.length) navigate(`/journeys/${id}`, { replace: true });
+  }, [id, location.state, navigate]);
+
   const [passengers, setPassengers] = useState(() => {
     const initial = {};
     selectedSeats.forEach((s, idx) => {
@@ -86,21 +93,24 @@ export function BookingPage() {
         passenger_national_id: passengers[s.seat_id]?.national_id?.trim() || `ID-${Date.now()}-${s.seat_id}`,
       }));
 
-      await createBooking({
-        journey_id:            Number(id),
-        seats:                 seatsPayload,
-        payment_method:        payMethod,
-        total_amount:          total,
-        payment_status:        'paid',
-        payment_transaction_id:`TXN-${Date.now()}`,
-        status:                'confirmed',
-        booking_date:          new Date(),
+      // The server calculates the fare and records the payment as simulated (pending)
+      const { data } = await createBooking({
+        journey_id:             Number(id),
+        seats:                  seatsPayload,
+        payment_method:         payMethod,
+        payment_transaction_id: `TXN-${Date.now()}`,
       });
+      setConfirmed(data.booking);
       setStep(4);
       toast.success('Booking confirmed!');
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || 'Booking failed. Please try again.';
       toast.error(msg);
+      // The journey cannot be booked at all any more: back to the trips that can be
+      const code = err?.response?.data?.code;
+      if (err?.response?.status === 409 && ['JOURNEY_DEPARTED', 'JOURNEY_NOT_BOOKABLE'].includes(code)) {
+        navigate('/trains/search', { replace: true });
+      }
     } finally {
       setLoading(false);
     }
@@ -153,12 +163,12 @@ export function BookingPage() {
               <CheckCircle className="w-10 h-10 text-[#4ade80]" />
             </div>
             <h2 className="text-2xl font-black text-white mb-2">Booking Confirmed!</h2>
-            <p className="text-slate-400 mb-8">Your ticket has been booked successfully.</p>
+            <p className="text-slate-400 mb-8">Your booking is saved. Payment is simulated, so it is recorded as pending.</p>
             <div className="glass-sm p-4 rounded-xl mb-8 text-left space-y-2">
               <div className="flex justify-between text-sm"><span className="text-slate-500">From</span><span className="text-white font-medium">{journeyDisplay.from}</span></div>
               <div className="flex justify-between text-sm"><span className="text-slate-500">To</span><span className="text-white font-medium">{journeyDisplay.to}</span></div>
               <div className="flex justify-between text-sm"><span className="text-slate-500">Seats</span><span className="text-white font-medium">{journeyDisplay.seats}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Total Paid</span><span className="text-[#f59e0b] font-bold">EGP {total.toLocaleString()}</span></div>
+              <div className="flex justify-between text-sm"><span className="text-slate-500">Total</span><span className="text-[#f59e0b] font-bold">EGP {Number((Array.isArray(confirmed) ? confirmed[0] : confirmed)?.total_amount ?? total).toLocaleString()}</span></div>
             </div>
             <div className="flex gap-3">
               <button onClick={() => navigate('/my-bookings')} className="btn-navy flex-1 py-3 text-sm rounded-xl font-semibold">View My Trips</button>

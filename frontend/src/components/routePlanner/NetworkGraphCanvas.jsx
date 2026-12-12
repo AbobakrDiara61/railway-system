@@ -41,11 +41,11 @@ export function NetworkGraphCanvas({ edges, segments = [], broken = [], replanni
 
   const replay = deriveReplay(steps, stepIndex);
   const idle = stepIndex === 0 && !isPlaying;
-  const done = steps.length > 0 && stepIndex >= steps.length;
 
-  // A truncated trace has no reliable 'path' steps, so the route comes from the segments.
+  // The server keeps room for the final-route steps, so even a truncated trace
+  // ends with them; before Play and after a failed load the route comes from the segments.
   let finalPath = idle ? routeKeys(segments) : [...replay.path];
-  if (truncated) finalPath = idle || done ? routeKeys(segments) : [];
+  if (truncated && steps.length === 0) finalPath = routeKeys(segments);
   if (!showRoute) finalPath = [];
 
   const pathColor = replanning ? colors.green : colors.gold;

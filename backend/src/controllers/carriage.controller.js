@@ -8,6 +8,7 @@ import {
   createCarriage,
   deleteCarriage,
 } from "../queries/carriage.repository.js";
+import { respondError } from '../utils/errors.js';
 
 // GET /api/carriages
 export const getAllCarriages = async (req, res) => {
@@ -15,7 +16,7 @@ export const getAllCarriages = async (req, res) => {
     const carriages = await retrieveAllCarriages();
     res.status(200).json({ success: true, data: carriages });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -31,7 +32,7 @@ export const getCarriagesByTrain = async (req, res) => {
 
     res.status(200).json({ success: true, data: carriages });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -47,7 +48,7 @@ export const getCarriageById = async (req, res) => {
 
     res.status(200).json({ success: true, data: carriage });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -57,7 +58,7 @@ export const getCarriageClassCounts = async (req, res) => {
     const counts = await retrieveCarriageClassCounts();
     res.status(200).json({ success: true, data: counts });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -73,7 +74,7 @@ export const getTrainCapacity = async (req, res) => {
 
     res.status(200).json({ success: true, data: capacity });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -95,7 +96,7 @@ export const createCarriageHandler = async (req, res) => {
 
     res.status(201).json({ success: true, carriage_id: newId });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -111,6 +112,6 @@ export const deleteCarriageHandler = async (req, res) => {
 
     res.status(200).json({ success: true, message: "Carriage deleted successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };

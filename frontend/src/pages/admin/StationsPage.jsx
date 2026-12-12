@@ -2,30 +2,20 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, Edit, Trash2, MapPin, X } from 'lucide-react';
 import { getStations, createStation, updateStation, deleteStation } from '../../api/stations.api';
+import { apiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 
-const MOCK = [
-  { station_id:1, station_name:'Cairo Ramses',         city:'Cairo',       state:'Cairo Governorate',        code:'CAI', platform:12, status:'Active'      },
-  { station_id:2, station_name:'Alexandria Sidi Gaber', city:'Alexandria',  state:'Alexandria Governorate',   code:'ALX', platform:8,  status:'Active'      },
-  { station_id:3, station_name:'Luxor Station',         city:'Luxor',       state:'Luxor Governorate',        code:'LXR', platform:4,  status:'Active'      },
-  { station_id:4, station_name:'Aswan Station',         city:'Aswan',       state:'Aswan Governorate',        code:'ASW', platform:3,  status:'Active'      },
-  { station_id:5, station_name:'Hurghada Terminal',     city:'Hurghada',    state:'Red Sea Governorate',      code:'HRG', platform:2,  status:'Maintenance' },
-  { station_id:6, station_name:'Damietta Central',      city:'Damietta',    state:'Damietta Governorate',     code:'DMT', platform:4,  status:'Active'      },
-];
 
-const STATUS_C = { Active:'badge-success', Maintenance:'badge-warning', Inactive:'badge-error' };
 
-const BLANK = { station_name:'', city:'', state:'', code:'', platform:1, status:'Active' };
+const BLANK = { station_name:'', city:'', state:'' };
 
 // Normalize API station to ensure required UI fields exist
+// The station record has a name, a city and a state
 const normalizeStation = (s) => ({
   station_id:   s.station_id,
   station_name: s.station_name  ?? '',
   city:         s.city          ?? '',
   state:        s.state         ?? '',
-  code:         s.code          ?? '',
-  platform:     s.platform      ?? '—',
-  status:       s.status        ?? 'Active',
 });
 
 function StationModal({ station, onSave, onClose }) {
@@ -38,9 +28,9 @@ function StationModal({ station, onSave, onClose }) {
     setSaving(true);
     try {
       if (isEdit) await updateStation(form); else await createStation(form);
-      onSave(form);
+      onSave();
       toast.success(`Station ${isEdit ? 'updated' : 'created'}!`);
-    } catch { toast.error('Save failed'); }
+    } catch (error) { toast.error(apiError(error, 'Save failed')); }
     finally { setSaving(false); }
   };
 
@@ -62,35 +52,15 @@ function StationModal({ station, onSave, onClose }) {
             <input value={form.station_name} onChange={e => setForm({...form, station_name: e.target.value})}
               placeholder="e.g. Cairo Ramses" className="input-glass" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-500 text-xs mb-1.5">City</label>
-              <input value={form.city} onChange={e => setForm({...form, city: e.target.value})}
-                placeholder="Cairo" className="input-glass" />
-            </div>
-            <div>
-              <label className="block text-slate-500 text-xs mb-1.5">Code</label>
-              <input value={form.code} onChange={e => setForm({...form, code: e.target.value.toUpperCase().slice(0,3)})}
-                placeholder="CAI" className="input-glass font-mono" maxLength={3} />
-            </div>
+          <div>
+            <label className="block text-slate-500 text-xs mb-1.5">City</label>
+            <input value={form.city} onChange={e => setForm({...form, city: e.target.value})}
+              placeholder="Cairo" className="input-glass" />
           </div>
           <div>
             <label className="block text-slate-500 text-xs mb-1.5">State / Governorate</label>
             <input value={form.state} onChange={e => setForm({...form, state: e.target.value})}
               placeholder="Cairo Governorate" className="input-glass" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-500 text-xs mb-1.5">Platforms</label>
-              <input type="number" min={1} value={form.platform}
-                onChange={e => setForm({...form, platform: e.target.value})} className="input-glass" />
-            </div>
-            <div>
-              <label className="block text-slate-500 text-xs mb-1.5">Status</label>
-              <select value={form.status} onChange={e => setForm({...form, status: e.target.value})} className="input-glass">
-                {['Active','Maintenance','Inactive'].map(s => <option key={s}>{s}</option>)}
-              </select>
-            </div>
           </div>
         </div>
         <div className="flex gap-3 mt-6">
@@ -105,31 +75,27 @@ function StationModal({ station, onSave, onClose }) {
 }
 
 export function StationsPage() {
-  const [stations, setStations] = useState(MOCK);
+  const [stations, setStations] = useState([]);
   const [search,   setSearch]   = useState('');
   const [modal,    setModal]    = useState(null);
 
-  useEffect(() => {
+  const load = () => {
     getStations()
-      .then(r => {
-        const raw = r.data?.stations;
-        if (Array.isArray(raw) && raw.length) setStations(raw.map(normalizeStation));
-      })
-      .catch(console.error);
-  }, []);
+      .then(r => setStations((r.data?.stations ?? []).map(normalizeStation)))
+      .catch(() => toast.error('Failed to load stations'));
+  };
+
+  useEffect(() => { load(); }, []);
 
   const filtered = stations.filter(s =>
     s.station_name?.toLowerCase().includes(search.toLowerCase()) ||
     s.city?.toLowerCase().includes(search.toLowerCase()) ||
-    s.code?.toLowerCase().includes(search.toLowerCase())
+    s.state?.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleSave = (saved) => {
-    setStations(prev =>
-      saved.station_id
-        ? prev.map(s => s.station_id === saved.station_id ? {...s, ...saved} : s)
-        : [...prev, normalizeStation({...saved, station_id: Date.now()})]
-    );
+  // The list is re-read after every change, so ids and values come from the server
+  const handleSave = () => {
+    load();
     setModal(null);
   };
 
@@ -137,11 +103,10 @@ export function StationsPage() {
     if (!confirm('Delete this station?')) return;
     try {
       await deleteStation(station_id);
-      setStations(prev => prev.filter(s => s.station_id !== station_id));
       toast.success('Station deleted');
+      load();
     } catch (error) {
-      console.error(error);
-      toast.error('Failed to delete station');
+      toast.error(apiError(error, 'Failed to delete station'));
     }
   };
 
@@ -170,11 +135,8 @@ export function StationsPage() {
           <thead>
             <tr>
               <th className="text-left">STATION</th>
-              <th className="text-left">CODE</th>
               <th className="text-left">CITY</th>
               <th className="text-left">STATE</th>
-              <th className="text-left">PLATFORMS</th>
-              <th className="text-left">STATUS</th>
               <th className="text-left">ACTIONS</th>
             </tr>
           </thead>
@@ -190,20 +152,8 @@ export function StationsPage() {
                       <span className="text-white font-semibold">{s.station_name}</span>
                     </div>
                   </td>
-                  <td>
-                    {s.code ? (
-                      <span className="font-mono text-sm px-2 py-0.5 rounded-md"
-                        style={{background:'rgba(0,229,255,0.08)', color:'#00e5ff'}}>
-                        {s.code}
-                      </span>
-                    ) : (
-                      <span className="text-slate-600 text-sm">—</span>
-                    )}
-                  </td>
                   <td><span className="text-slate-400 text-sm">{s.city}</span></td>
                   <td><span className="text-slate-500 text-sm">{s.state || '—'}</span></td>
-                  <td><span className="text-slate-300">{s.platform}</span></td>
-                  <td><span className={`badge ${STATUS_C[s.status] ?? 'badge-default'}`}>{s.status}</span></td>
                   <td>
                     <div className="flex items-center gap-2">
                       <button onClick={() => setModal(s)}

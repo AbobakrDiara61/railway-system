@@ -4,11 +4,15 @@ import {
   retrieveJourneysReports,
   retrieveJourneyById,
   retrieveJourneysCountPerTrain,
+  retrieveJourneyStatusCounts,
   retrieveJourneySeats,
   createJourney,
   updateJourney,
   deleteJourney,
 } from "../queries/journey.repository.js";
+import { respondError } from '../utils/errors.js';
+import { toPositiveInt } from '../utils/validation.js';
+import { pricePerSeat } from "../config/pricing.js";
 
 // GET /api/journeys
 export const getAllJourneys = async (req, res) => {
@@ -16,7 +20,7 @@ export const getAllJourneys = async (req, res) => {
     const journeys = await retrieveAllJourneys();
     res.status(200).json({ success: true, data: journeys });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -26,7 +30,17 @@ export const getTrainJourneys = async (req, res) => {
     const journeys = await retrieveTrainJourneys();
     res.status(200).json({ success: true, data: journeys });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
+  }
+};
+
+// GET /api/journeys/status-counts  (admin): how many journeys are scheduled, completed or cancelled
+export const getJourneyStatusCounts = async (req, res) => {
+  try {
+    const rows = await retrieveJourneyStatusCounts();
+    res.status(200).json({ success: true, data: rows.map((r) => ({ status: r.status, count: Number(r.count) })) });
+  } catch (error) {
+    respondError(res, error);
   }
 };
 
@@ -36,7 +50,7 @@ export const getJourneysReports = async (req, res) => {
     const reports = await retrieveJourneysReports();
     res.status(200).json({ success: true, data: reports });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -46,7 +60,7 @@ export const getJourneysCountPerTrain = async (req, res) => {
     const counts = await retrieveJourneysCountPerTrain();
     res.status(200).json({ success: true, data: counts });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -60,9 +74,13 @@ export const getJourneyById = async (req, res) => {
       return res.status(404).json({ success: false, message: "Journey not found" });
     }
 
-    res.status(200).json({ success: true, data: journey });
+    // Every seat is sold at the economy rate (SRS, Appendix B)
+    res.status(200).json({
+      success: true,
+      data: { ...journey, price_per_seat: pricePerSeat(Number(journey.distance_km) || 0, "economy") },
+    });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
 
@@ -74,20 +92,23 @@ export const getJourneySeats = async (req, res) => {
     // Return empty array (not 404) when no seats — a 404 would break Promise.all on the client
     res.status(200).json({ success: true, data: seats ?? [] });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+        respondError(res, error);
   }
 };
+
+// Statuses a journey can have
+const JOURNEY_STATUSES = ['scheduled', 'completed', 'cancelled'];
 
 // POST /api/journeys  (admin)
 export const createJourneyHandler = async (req, res) => {
   try {
-    const { train_id, route_id, departure_date_time, arrival_date_time, status } = req.body;
+    const { train_id, route_id, departure_date_time, arrival_date_time, status = "scheduled" } = req.body;
+    const trainId = toPositiveInt(train_id);
+    const routeId = toPositiveInt(route_id);
+    if (!trainId || !routeId)
+      return res.status(400).json({ success: false, message: "train_id and route_id must be positive integers" });
 
-    if (!train_id || !route_id || !departure_date_time || !arrival_date_time) {
-      return res.status(400).json({ success: false, message: "All fields are required" });
-    }
-
-    // Validate datetimes (mirrors the DB CHECK constraint with a clearer error)
+    // Date objects are written in the server's time zone, like every other journey time
     const dep = new Date(departure_date_time);
     const arr = new Date(arrival_date_time);
     if (isNaN(dep.getTime()) || isNaN(arr.getTime()))
@@ -96,18 +117,13 @@ export const createJourneyHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: "Departure time must be in the future" });
     if (arr <= dep)
       return res.status(400).json({ success: false, message: "Arrival time must be after departure time" });
+    if (!JOURNEY_STATUSES.includes(status))
+      return res.status(400).json({ success: false, message: `status must be one of: ${JOURNEY_STATUSES.join(', ')}` });
 
-    const newId = await createJourney({
-      train_id,
-      route_id,
-      departure_date_time,
-      arrival_date_time,
-      status: status || "scheduled",
-    });
-
+    const newId = await createJourney({ train_id: trainId, route_id: routeId, departure_date_time: dep, arrival_date_time: arr, status });
     res.status(201).json({ success: true, journey_id: newId });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    respondError(res, error);
   }
 };
 
@@ -117,27 +133,35 @@ export const updateJourneyHandler = async (req, res) => {
     const { id } = req.params;
     const { departure_date_time, arrival_date_time, status } = req.body;
 
-    // Validate datetimes if provided
-    if (departure_date_time || arrival_date_time) {
-      const dep = departure_date_time ? new Date(departure_date_time) : null;
-      const arr = arrival_date_time   ? new Date(arrival_date_time)   : null;
-      if (dep && isNaN(dep.getTime()))
-        return res.status(400).json({ success: false, message: "Invalid departure datetime" });
-      if (arr && isNaN(arr.getTime()))
-        return res.status(400).json({ success: false, message: "Invalid arrival datetime" });
-      if (dep && arr && arr <= dep)
-        return res.status(400).json({ success: false, message: "Arrival must be after departure" });
-    }
+    const existing = await retrieveJourneyById(id);
+    if (!existing) return res.status(404).json({ success: false, message: "Journey not found" });
 
-    const affected = await updateJourney(id, { departure_date_time, arrival_date_time, status });
+    // Only what was sent is changed; an empty string counts as "not sent"
+    const parse = (value) => (value === undefined || value === '' ? null : new Date(value));
+    const dep = parse(departure_date_time);
+    const arr = parse(arrival_date_time);
+    if ((dep && isNaN(dep.getTime())) || (arr && isNaN(arr.getTime())))
+      return res.status(400).json({ success: false, message: "Invalid datetime format" });
+    if (status !== undefined && status !== '' && !JOURNEY_STATUSES.includes(status))
+      return res.status(400).json({ success: false, message: `status must be one of: ${JOURNEY_STATUSES.join(', ')}` });
 
-    if (!affected) {
-      return res.status(404).json({ success: false, message: "Journey not found" });
-    }
+    const changes = {};
+    if (dep) changes.departure_date_time = dep;
+    if (arr) changes.arrival_date_time = arr;
+    if (status) changes.status = status;
+    if (Object.keys(changes).length === 0)
+      return res.status(400).json({ success: false, message: "Nothing to update" });
 
+    // Compare against the times the journey will have after the change
+    const finalDep = dep ?? new Date(existing.departure_date_time);
+    const finalArr = arr ?? new Date(existing.arrival_date_time);
+    if (finalArr <= finalDep)
+      return res.status(400).json({ success: false, message: "Arrival must be after departure" });
+
+    await updateJourney(id, changes);
     res.status(200).json({ success: true, message: "Journey updated successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    respondError(res, error);
   }
 };
 
@@ -150,6 +174,7 @@ export const deleteJourneyHandler = async (req, res) => {
       return res.status(404).json({ success: false, message: "Journey not found" });
     res.status(200).json({ success: true, message: "Journey deleted successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    // A journey that has tickets cannot be deleted: answered as 409 with the reason
+    respondError(res, error);
   }
 };

@@ -11,6 +11,7 @@ export const retrieveAllTrains = async () => {
     } catch (error) {
         console.log("Error happened in retrieveAllTrains query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -24,6 +25,7 @@ export const retrieveTrainById = async (trainId) => {
     } catch (error) {
         console.log("Error happened in retrieveTrainById query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -36,6 +38,7 @@ export const retrieveTrainByStatus = async (status) => {
     } catch (error) {
         console.log("Error happened in retrieveTrainByStatus query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -48,6 +51,7 @@ export const retrieveTrainByType = async (type) => {
     } catch (error) {
         console.log("Error happened in retrieveTrainByType query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -55,77 +59,86 @@ export const retrieveTrainTypeAndStatusCounts = async () => {
     try {
         const [trainsTypeCounts, _] = await pool.query(`
             SELECT type, COUNT(*) as Number
-            FROM TRAIN
+            FROM train
             GROUP BY type;
         `)
 
         const [trainsStatusCounts, __] = await pool.query(`
             SELECT status, COUNT(*) as Number
-            FROM TRAIN
+            FROM train
             GROUP BY status;
         `)
         return { trainsTypeCounts, trainsStatusCounts };
     } catch (error) {
         console.log("Error happened in retrieveTrainTypeAndStatusCounts query");
         console.error(error);
+        throw error;
     }
 }
 
 export const retrieveTrainJourneys = async () => {
     try {
+        // Table aliases are lower case everywhere: on Linux MySQL and MariaDB treat alias names as case-sensitive
         const [trains, _] = await pool.query(`
-            SELECT DISTINCT t.train_id, t.train_number, t.type, 
-                j.journey_id, j.departure_date_time, j.arrival_date_time, route_name,
+            SELECT DISTINCT t.train_id, t.train_number, t.type,
+                j.journey_id, j.departure_date_time, j.arrival_date_time, r.route_name,
                 r.distance_km, s1.station_name as origin, s2.station_name as destination
-            FROM train AS T
-            JOIN journey_instance AS J ON T.train_id = J.train_id
-            JOIN route R ON J.route_id = R.route_id
-            JOIN station S1 ON R.origin_station_id = S1.station_id
-            JOIN station S2 ON R.destination_station_id = S2.station_id
+            FROM train AS t
+            JOIN journey_instance AS j ON t.train_id = j.train_id
+            JOIN route AS r ON j.route_id = r.route_id
+            JOIN station AS s1 ON r.origin_station_id = s1.station_id
+            JOIN station AS s2 ON r.destination_station_id = s2.station_id
             ORDER BY j.departure_date_time;
         `)
         return trains;
     } catch (error) {
         console.log("Error happened in retrieveTrainJourneys query");
         console.error(error);
+        throw error;
     }
 }
 
-export const retrieveScheduledTrainJourneys = async () => {
+// Trips that can still be booked: scheduled, and not gone yet. A journey keeps the
+// status 'scheduled' after it leaves, so the time decides, not the status alone.
+export const retrieveScheduledTrainJourneys = async (conn = pool) => {
     try {
-        const [trains, _] = await pool.query(`
-            SELECT DISTINCT t.train_id, t.train_number, t.type, 
+        // Table aliases are lower case everywhere: on Linux MySQL and MariaDB treat alias names as case-sensitive
+        const [trains, _] = await conn.query(`
+            SELECT DISTINCT t.train_id, t.train_number, t.type,
                 j.journey_id, j.departure_date_time, j.arrival_date_time, r.route_name,
                 r.distance_km, s1.station_name as origin, s2.station_name as destination
-            FROM train AS T
-            JOIN journey_instance AS J ON T.train_id = J.train_id
-            JOIN route R ON J.route_id = R.route_id
-            JOIN station S1 ON R.origin_station_id = S1.station_id
-            JOIN station S2 ON R.destination_station_id = S2.station_id
-            WHERE J.status = 'scheduled'
+            FROM train AS t
+            JOIN journey_instance AS j ON t.train_id = j.train_id
+            JOIN route AS r ON j.route_id = r.route_id
+            JOIN station AS s1 ON r.origin_station_id = s1.station_id
+            JOIN station AS s2 ON r.destination_station_id = s2.station_id
+            WHERE j.status = 'scheduled'
+              AND j.departure_date_time > NOW()
             ORDER BY j.departure_date_time;
         `)
         return trains;
     } catch (error) {
         console.log("Error happened in retrieveScheduledTrainJourneys query");
         console.error(error);
+        throw error;
     }
 }
 
 export const retrieveSpecificTrainJourney = async (params) => {
     const { originCity, destinationCity, date, status = "scheduled" } = params;
     try {
+        // Table aliases are lower case everywhere: on Linux MySQL and MariaDB treat alias names as case-sensitive
         let query = `
-            SELECT DISTINCT t.train_id, t.train_number, t.type, 
+            SELECT DISTINCT t.train_id, t.train_number, t.type,
                 j.journey_id, j.departure_date_time, j.arrival_date_time, route_name,
                 r.distance_km, s1.station_name as origin, s2.station_name as destination
-            FROM train AS T
-            JOIN journey_instance AS J ON T.train_id = J.train_id
-            JOIN route R ON J.route_id = R.route_id
-            JOIN station S1 ON R.origin_station_id = S1.station_id
-            JOIN station S2 ON R.destination_station_id = S2.station_id
-            WHERE S1.city = ? 
-                AND S2.city = ?
+            FROM train AS t
+            JOIN journey_instance AS j ON t.train_id = j.train_id
+            JOIN route AS r ON j.route_id = r.route_id
+            JOIN station AS s1 ON r.origin_station_id = s1.station_id
+            JOIN station AS s2 ON r.destination_station_id = s2.station_id
+            WHERE s1.city = ?
+                AND s2.city = ?
                 AND j.status = ?
                 AND j.departure_date_time > NOW()
         `;
@@ -162,6 +175,7 @@ export const retrieveTrainCapacity = async () => {
     } catch (error) {
         console.log("Error happened in retrieveTrainCapacity query");
         console.error(error);
+        throw error;
     }
 }
 

@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import api from '../api/axios';
 
+let pendingCheck = null; // the session check in flight, shared by its callers
+
 export const useAuthStore = create(
   persist(
     (set, get) => ({
@@ -35,16 +37,23 @@ export const useAuthStore = create(
 
       validateAuth: async () => {
         const { logout } = get();
-        try {
-          const res = await api.get('/auth/is-authenticated');
-          const { user } = res.data;
-          if (!user) return logout();
-          set({ user, isAuthenticated: true });
-        } catch (error) {
-          // Fixed: original code referenced undefined `token` variable here
-          logout();
-          console.log({ message: 'Error in validateAuth', error });
-        }
+        // The app and every route guard ask on a page load: one request answers all
+        pendingCheck ??= api
+          .get('/auth/is-authenticated')
+          .then((res) => {
+            const { user } = res.data;
+            if (!user) logout();
+            else set({ user, isAuthenticated: true });
+          })
+          .catch((error) => {
+            // Only a refused session (401) means signed out. A 429, a timeout or a
+            // server error says nothing about the session, so the user is kept.
+            if (error.response?.status === 401) logout();
+          })
+          .finally(() => {
+            pendingCheck = null;
+          });
+        return pendingCheck;
       },
     }),
     {

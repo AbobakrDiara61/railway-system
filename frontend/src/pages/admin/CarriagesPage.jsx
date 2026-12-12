@@ -3,22 +3,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Search, Trash2, Train, X, Armchair } from 'lucide-react';
 import { getCarriages, createCarriage, deleteCarriage } from '../../api/carriages.api';
 import { getTrains } from '../../api/trains.api';
+import { useAuthStore } from '../../store/authStore';
+import { apiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
-const MOCK = [
-  { carriage_id: 1, carriage_number: 'A1', train_id: 1, class: 'gold class',   capacity: 48 },
-  { carriage_id: 2, carriage_number: 'B1', train_id: 1, class: 'silver class', capacity: 64 },
-  { carriage_id: 3, carriage_number: 'A1', train_id: 2, class: 'sleeper',      capacity: 24 },
-  { carriage_id: 4, carriage_number: 'B1', train_id: 2, class: 'gold class',   capacity: 48 },
-  { carriage_id: 5, carriage_number: 'A1', train_id: 3, class: 'economy',      capacity: 80 },
-  { carriage_id: 6, carriage_number: 'B1', train_id: 3, class: 'economy',      capacity: 80 },
-];
-
-const CLASSES = ['Gold Class', 'Silver Class', 'Sleeper', 'Economy', 'Business'];
+// Carriage classes the database uses
+const CLASSES = ['Economy', 'Business', 'First'];
 
 // Normalise API class strings (lowercase) → display labels
 const formatClass = (raw = '') =>
@@ -57,11 +51,11 @@ function CarriageModal({ trains = [], onSave, onClose }) {
     setSaving(true);
     try {
       const payload = { ...form, capacity: Number(form.capacity) };
-      const created = await createCarriage(payload);
-      onSave(created ?? payload);
+      await createCarriage(payload);
+      onSave();
       toast.success('Carriage created!');
-    } catch {
-      toast.error('Save failed');
+    } catch (error) {
+      toast.error(apiError(error, 'Save failed'));
     } finally {
       setSaving(false);
     }
@@ -124,7 +118,7 @@ function CarriageModal({ trains = [], onSave, onClose }) {
                 <option value="">Select a train…</option>
                 {trains.map((t) => (
                   <option key={t.train_id} value={t.train_id}>
-                    {t.name ?? `Train #${t.train_id}`}
+                    {t.train_number ?? `Train #${t.train_id}`}
                   </option>
                 ))}
               </select>
@@ -178,7 +172,7 @@ function CarriageModal({ trains = [], onSave, onClose }) {
 // ---------------------------------------------------------------------------
 
 export function CarriagesPage() {
-  const [carriages, setCarriages] = useState(MOCK);
+  const [carriages, setCarriages] = useState([]);
   // trainMap: { [train_id]: trainName }
   const [trainMap,  setTrainMap]  = useState({});
   const [trains,    setTrains]    = useState([]);
@@ -188,8 +182,7 @@ export function CarriagesPage() {
   const [loading,   setLoading]   = useState(true);
 
   // ── Fetch trains first, then carriages ──────────────────────────────────
-  useEffect(() => {
-    const load = async () => {
+  const load = useCallback(async () => {
       setLoading(true);
       try {
         // 1. Trains — build an id→name lookup
@@ -197,24 +190,22 @@ export function CarriagesPage() {
         const trainList = trainRes?.data?.data ?? trainRes?.data ?? [];
         setTrains(trainList);
         const map = Object.fromEntries(
-          trainList.map((t) => [t.train_id, t.name ?? `Train #${t.train_id}`])
+          trainList.map((t) => [t.train_id, t.train_number ?? `Train #${t.train_id}`])
         );
         setTrainMap(map);
 
         // 2. Carriages
         const carriageRes = await getCarriages();
-        const carriageList = carriageRes?.data?.data ?? carriageRes?.data ?? [];
-        if (carriageList.length) setCarriages(carriageList);
+        setCarriages(carriageRes?.data?.data ?? carriageRes?.data ?? []);
       } catch (err) {
         console.error('Failed to load data:', err);
-        // Falls back to MOCK data already in state
+        toast.error(apiError(err, 'Failed to load carriages'));
       } finally {
         setLoading(false);
       }
-    };
+    }, []);
 
-    load();
-  }, []);
+  useEffect(() => { load(); }, [load]);
 
   // ── Helper: resolve train name from id ──────────────────────────────────
   const resolveTrainName = useCallback(
@@ -235,11 +226,9 @@ export function CarriagesPage() {
   });
 
   // ── CRUD handlers ────────────────────────────────────────────────────────
-  const handleSave = (saved) => {
-    setCarriages((prev) => [
-      ...prev,
-      { ...saved, carriage_id: saved.carriage_id ?? Date.now() },
-    ]);
+  // The list is re-read after every change, so ids and values come from the server
+  const handleSave = () => {
+    load();
     setModal(false);
   };
 
@@ -247,11 +236,12 @@ export function CarriagesPage() {
     if (!confirm('Delete this carriage?')) return;
     try {
       await deleteCarriage(carriage_id);
-    } catch {
-      // Optimistic — continue even if API fails
+      toast.success('Carriage deleted');
+      load();
+    } catch (error) {
+      // The server refused (for example a duplicate carriage number): keep the row
+      toast.error(apiError(error, 'Failed to delete carriage'));
     }
-    setCarriages((prev) => prev.filter((c) => c.carriage_id !== carriage_id));
-    toast.success('Carriage deleted');
   };
 
   // ── Summary stats ────────────────────────────────────────────────────────

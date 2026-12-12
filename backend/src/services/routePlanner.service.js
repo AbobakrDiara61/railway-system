@@ -401,12 +401,23 @@ export function runTimeExpandedDijkstra({
     const traceSteps = [];
     let traceTruncated = false;
 
-    const pushTrace = (entry) => {
+    // The final route needs one 'path' step per ride and per transfer. That many
+    // slots are kept free at the end, so a trace that ran out of room for the
+    // exploration still shows the route it ended with.
+    const reservedForPath = 2 * maxTransfers + 1;
+    const explorationLimit = Math.max(0, maxTraceSteps - reservedForPath);
+
+    const pushExploration = (entry) => {
         if (!recordTrace) return;
-        if (traceSteps.length >= maxTraceSteps) {
+        if (traceSteps.length >= explorationLimit) {
             traceTruncated = true;
             return;
         }
+        traceSteps.push({ step: traceSteps.length + 1, ...entry });
+    };
+
+    const pushPath = (entry) => {
+        if (!recordTrace || traceSteps.length >= maxTraceSteps) return;
         traceSteps.push({ step: traceSteps.length + 1, ...entry });
     };
 
@@ -433,7 +444,7 @@ export function runTimeExpandedDijkstra({
 
         const nodeMeta = nodes.get(curr.nodeId);
         if (curr.nodeId !== 'START' && nodeMeta) {
-            pushTrace({
+            pushExploration({
                 type: 'visit',
                 nodeId: curr.nodeId,
                 stationId: nodeMeta.stationId,
@@ -470,7 +481,7 @@ export function runTimeExpandedDijkstra({
                 bestCost.set(nextKey, newCost);
 
                 if (edge.kind === 'ride' || edge.kind === 'transfer') {
-                    pushTrace({
+                    pushExploration({
                         type: 'relax',
                         fromStationId: edge.fromStationId,
                         fromCity: edge.fromCity,
@@ -545,7 +556,7 @@ export function runTimeExpandedDijkstra({
             });
             pendingWait = 0;
 
-            pushTrace({
+            pushPath({
                 type: 'path',
                 fromStationId: edge.fromStationId,
                 fromCity: edge.fromCity,
@@ -564,7 +575,7 @@ export function runTimeExpandedDijkstra({
                 wait_minutes: edge.waitMinutes,
             });
 
-            pushTrace({
+            pushPath({
                 type: 'path',
                 fromStationId: edge.fromStationId,
                 fromCity: edge.fromCity,
@@ -694,6 +705,12 @@ function buildDataDrivenExplanation(priorityKey, routeResult, allResults, bounds
     ].join(' ');
 }
 
+function isValidCalendarDate(date) {
+    const [y, m, d] = date.split('-').map(Number);
+    const check = new Date(y, m - 1, d);
+    return check.getFullYear() === y && check.getMonth() === m - 1 && check.getDate() === d;
+}
+
 function validateAndBuildWeights(customWeights) {
     if (!customWeights) return null;
     const keys = ['time', 'price', 'delay', 'transfer'];
@@ -753,7 +770,7 @@ export async function planRoutes({
     }
 
     if (date) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidCalendarDate(date)) {
             throw createHttpError(400, 'Date must be formatted as YYYY-MM-DD', 'INVALID_DATE');
         }
         const todayKey = toDateKey(referenceTime);

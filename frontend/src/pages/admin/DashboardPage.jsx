@@ -1,17 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Train, Navigation, Ticket, Users, Plus, Bell, Mail,
-         TrendingUp, TrendingDown } from 'lucide-react';
+import { Train, Navigation, Ticket, Users, Plus, Bell, TrendingUp } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from 'recharts';
 import { getTrainCounts } from '../../api/trains.api';
-import { getJourneyCount } from '../../api/journeys.api';
+import { getJourneyStatusCounts } from '../../api/journeys.api';
 import { getAllBookings } from '../../api/bookings.api';
 import { getUsers } from '../../api/users.api';
 import { formatDate } from '../../utils/formatDate';
+import { TripNotifications } from '../../components/layout/TripNotifications';
+
+// What the "+" in the header offers: the pages where each kind of record is added
+const QUICK_ADD = [
+  { label: 'Train',    path: '/admin/trains' },
+  { label: 'Carriage', path: '/admin/carriages' },
+  { label: 'Route',    path: '/admin/routes' },
+  { label: 'Station',  path: '/admin/stations' },
+  { label: 'Journey',  path: '/admin/journeys' },
+];
 
 const STATUS_COLORS = {
   confirmed: 'text-[#00e5ff] bg-[rgba(0,229,255,0.1)] border-[rgba(0,229,255,0.25)]',
@@ -22,41 +31,69 @@ const STATUS_COLORS = {
 
 export function DashboardPage() {
   const navigate = useNavigate();
+
+  // The "+" opens a small menu; it closes on a choice, a click elsewhere or Escape
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useRef(null);
+  useEffect(() => {
+    if (!addMenuOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (!addMenuRef.current?.contains(event.target)) setAddMenuOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setAddMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [addMenuOpen]);
   const [bookings,     setBookings]     = useState([]);
   const [bookingTrend, setBookingTrend] = useState([]);
   const [trainStatus,  setTrainStatus]  = useState([]);
-  const [kpi,          setKpi]          = useState({
-    trains: '—', journeys: '—', bookings: '—', users: '—'
-  });
+  const [kpi, setKpi] = useState({ trains: '—', trainNote: '', journeys: '—', journeyNote: '', bookings: '—', bookingNote: '', users: '—', userNote: '' });
+
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     const fetchAll = async () => {
-      try {
-        const [trainsRes, journeysRes, bookingsRes, usersRes] = await Promise.all([
-          getTrainCounts(),
-          getJourneyCount(),
-          getAllBookings(),
-          getUsers(),
-        ]);
+      // Each figure stands on its own: one failed request must not blank the others
+      const [trainsRes, journeysRes, bookingsRes, usersRes] = await Promise.allSettled([
+        getTrainCounts(),
+        getJourneyStatusCounts(),
+        getAllBookings(),
+        getUsers(),
+      ]);
+      const value = (result) => (result.status === 'fulfilled' ? result.value : null);
+      const failed = [trainsRes, journeysRes, bookingsRes, usersRes].filter((r) => r.status === 'rejected').length;
+      setLoadError(failed ? `${failed} of 4 figure groups could not be loaded.` : null);
+      const count = (rows, key, wanted) => rows.filter((row) => row[key] === wanted).length;
 
-        // ── KPI ────────────────────────────────────────────────
-        const trainsStatusCounts = trainsRes?.data?.data?.trainsStatusCounts ?? [];
-        const totalTrains = trainsStatusCounts.reduce((sum, t) => sum + Number(t.Number), 0);
+      // ── KPI: counts from the database ──────────────────────
+      const trainsStatusCounts = value(trainsRes)?.data?.data?.trainsStatusCounts ?? [];
+      const trainTotal = (status) => trainsStatusCounts.filter((t) => t.status === status).reduce((sum, t) => sum + Number(t.Number), 0);
+      const totalTrains = trainsStatusCounts.reduce((sum, t) => sum + Number(t.Number), 0);
 
-        const journeyCounts = journeysRes?.data?.data ?? [];
-const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_journeys ?? 0), 0);
+      const journeyCounts = value(journeysRes)?.data?.data ?? [];
+      const journeyTotal = (status) => journeyCounts.filter((j) => j.status === status).reduce((sum, j) => sum + Number(j.count), 0);
+      const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.count), 0);
 
-        const allBookings = bookingsRes?.data?.bookings ?? [];
-        const allUsers    = usersRes?.data?.data ?? [];
+      const allBookings = value(bookingsRes)?.data?.bookings ?? [];
+      const allUsers = value(usersRes)?.data?.data ?? [];
 
-        setKpi({
-          trains:   totalTrains   || '—',
-          journeys: totalJourneys || '—',
-          bookings: allBookings.length || '—',
-          users:    allUsers.length    || '—',
-        });
+      setKpi({
+        trains: totalTrains,
+        trainNote: `${trainTotal('active')} active, ${trainTotal('maintenance')} in maintenance`,
+        journeys: totalJourneys,
+        journeyNote: `${journeyTotal('scheduled')} scheduled, ${journeyTotal('cancelled')} cancelled, ${journeyTotal('completed')} completed`,
+        bookings: allBookings.length,
+        bookingNote: `${count(allBookings, 'payment_status', 'pending')} pending, ${count(allBookings, 'payment_status', 'paid')} paid, ${count(allBookings, 'payment_status', 'cancelled')} cancelled`,
+        users: allUsers.length,
+        userNote: `${count(allUsers, 'role', 'passenger')} passengers, ${count(allUsers, 'role', 'admin')} admins, ${count(allUsers, 'role', 'super_admin')} super admins`,
+      });
 
-        // ── Train status donut ─────────────────────────────────
         const COLORS = { active:'#00e5ff', inactive:'#a855f7', maintenance:'#22d3ee' };
         const statusData = trainsStatusCounts.map(t => ({
           name:  t.status,
@@ -88,18 +125,16 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
         });
         setBookingTrend(Object.entries(counts).map(([month, bookings]) => ({ month, bookings })));
 
-      } catch (err) {
-        console.error("Dashboard fetch error", err);
-      }
     };
     fetchAll();
   }, []);
 
+  // Every figure and its breakdown come from the database
   const KPI = [
-    { label:'Total Trains',   icon:Train,      color:'#00e5ff', bg:'rgba(0,229,255,0.1)',  border:'rgba(0,229,255,0.2)',  val:kpi.trains,   trend:'+2.5%', up:true  },
-    { label:'Journeys Today', icon:Navigation, color:'#4ade80', bg:'rgba(74,222,128,0.1)', border:'rgba(74,222,128,0.2)', val:kpi.journeys, trend:'+1.2%', up:true  },
-    { label:'Bookings',       icon:Ticket,     color:'#a855f7', bg:'rgba(168,85,247,0.1)', border:'rgba(168,85,247,0.2)', val:kpi.bookings, trend:'-0.5%', up:false },
-    { label:'Users',          icon:Users,      color:'#f59e0b', bg:'rgba(245,158,11,0.1)', border:'rgba(245,158,11,0.2)', val:kpi.users,    trend:'+5.8%', up:true  },
+    { label:'Trains',   icon:Train,      color:'#00e5ff', bg:'rgba(0,229,255,0.1)',  border:'rgba(0,229,255,0.2)',  val:kpi.trains,   note:kpi.trainNote   },
+    { label:'Journeys', icon:Navigation, color:'#4ade80', bg:'rgba(74,222,128,0.1)', border:'rgba(74,222,128,0.2)', val:kpi.journeys, note:kpi.journeyNote },
+    { label:'Bookings', icon:Ticket,     color:'#a855f7', bg:'rgba(168,85,247,0.1)', border:'rgba(168,85,247,0.2)', val:kpi.bookings, note:kpi.bookingNote },
+    { label:'Users',    icon:Users,      color:'#f59e0b', bg:'rgba(245,158,11,0.1)', border:'rgba(245,158,11,0.2)', val:kpi.users,    note:kpi.userNote    },
   ];
 
   return (
@@ -111,22 +146,50 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
           <p className="text-slate-500 text-sm mt-0.5">Welcome back — here's what's happening today</p>
         </div>
         <div className="flex items-center gap-2">
-          <button className="w-10 h-10 rounded-xl glass border border-[rgba(0,229,255,0.12)] flex items-center justify-center text-slate-400 hover:text-[#00e5ff] transition-colors relative">
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500" />
-          </button>
-          <button className="w-10 h-10 rounded-xl glass border border-[rgba(0,229,255,0.12)] flex items-center justify-center text-slate-400 hover:text-[#00e5ff] transition-colors">
-            <Mail className="w-4 h-4" />
-          </button>
-          <button className="w-10 h-10 rounded-xl gradient-gold flex items-center justify-center">
-            <Plus className="w-4 h-4 text-black" />
-          </button>
+          <TripNotifications />
+          <div className="relative" ref={addMenuRef}>
+            <button
+              type="button"
+              onClick={() => setAddMenuOpen((open) => !open)}
+              aria-label="Add new"
+              aria-haspopup="true"
+              aria-expanded={addMenuOpen}
+              className="w-10 h-10 rounded-xl gradient-gold flex items-center justify-center"
+            >
+              <Plus className="w-4 h-4 text-black" />
+            </button>
+            {addMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Add new"
+                className="absolute right-0 top-full mt-2 w-44 glass rounded-xl border border-[rgba(0,229,255,0.12)] p-1 z-50"
+              >
+                <p className="px-3 py-1.5 text-[11px] uppercase tracking-widest text-slate-500">Add new</p>
+                {QUICK_ADD.map((item) => (
+                  <button
+                    key={item.path}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      navigate(item.path);
+                    }}
+                    className="block w-full text-left px-3 py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 rounded-lg"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
+      {loadError && <p role="alert" className="text-sm text-[#fbbf24]">{loadError}</p>}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {KPI.map(({ label, icon: Icon, color, bg, border, val, trend, up }, i) => (
+        {KPI.map(({ label, icon: Icon, color, bg, border, val, note }, i) => (
           <motion.div key={i}
             initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
             transition={{ delay: i * 0.08 }}
@@ -136,19 +199,10 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
                 style={{ background: bg, border:`1px solid ${border}` }}>
                 <Icon className="w-5 h-5" style={{ color }} />
               </div>
-              <span className={`text-xs font-bold flex items-center gap-1 ${up ? 'text-[#4ade80]' : 'text-red-400'}`}>
-                {up ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                {trend}
-              </span>
+              <span className="text-xs text-slate-500 text-right max-w-[60%]">{note}</span>
             </div>
             <div className="text-2xl font-black text-white mb-1">{val}</div>
             <div className="text-slate-500 text-sm">{label}</div>
-            <div className="mt-3 flex items-end gap-0.5 h-8">
-              {[30,45,35,60,50,70,80,65,75,90].map((h, j) => (
-                <div key={j} className="flex-1 rounded-sm"
-                  style={{ height:`${h}%`, background: color, opacity: 0.3 + (j/10)*0.5 }} />
-              ))}
-            </div>
           </motion.div>
         ))}
       </div>
@@ -251,7 +305,7 @@ const totalJourneys = journeyCounts.reduce((sum, j) => sum + Number(j.number_of_
   { label:'Add New Train',   icon:Train,      path:'/admin/trains'   },
   { label:'Generate Report', icon:TrendingUp, path:'/admin/users'    },
   { label:'Manage Schedule', icon:Navigation, path:'/admin/journeys' },
-  { label:'View Alerts',     icon:Bell,       path:'/admin/dashboard'},
+  { label:'View Alerts',     icon:Bell,       path:'/my-bookings'},
 ].map(({ label, icon: Icon, path }, i) => (
   <button key={i}
     onClick={() => navigate(path)}

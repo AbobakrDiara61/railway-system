@@ -11,10 +11,16 @@ import searchBg from '../../assets/search_journey_background.png';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+// The two train types the timetable uses
 const TYPE_COLORS = {
-  Express:   'text-[#00e5ff] border-[rgba(0,229,255,0.3)] bg-[rgba(0,229,255,0.08)]',
-  Regional:  'text-[#4ade80] border-[rgba(74,222,128,0.3)] bg-[rgba(74,222,128,0.08)]',
-  Intercity: 'text-[#f59e0b] border-[rgba(245,158,11,0.3)] bg-[rgba(245,158,11,0.08)]',
+  express: 'text-[#00e5ff] border-[rgba(0,229,255,0.3)] bg-[rgba(0,229,255,0.08)]',
+  normal:  'text-[#4ade80] border-[rgba(74,222,128,0.3)] bg-[rgba(74,222,128,0.08)]',
+};
+
+// Up to five page numbers around the current one, so every page stays reachable
+const pageWindow = (page, totalPages) => {
+  const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+  return Array.from({ length: Math.min(totalPages, 5) }, (_, i) => start + i);
 };
 
 const PAGE_SIZE = 5;
@@ -61,7 +67,7 @@ function normaliseJourney(raw = {}) {
     id:           raw.journey_id   ?? raw.train_id ?? Math.random(),
     trainId:      raw.train_id     ?? null,
     trainNumber:  raw.train_number ?? 'N/A',
-    trainType:    raw.type         ?? 'Express',
+    trainType:    raw.type         ?? 'express',
     journeyId:    raw.journey_id   ?? null,
     // route
     from:         raw.origin      ?? 'Unknown',
@@ -77,7 +83,7 @@ function normaliseJourney(raw = {}) {
     arrivalPeriod: arr.period,
     duration:      computeDuration(raw.departure_date_time, raw.arrival_date_time),
     // amenities / class — not in API yet, kept with safe defaults
-    trainClass:   raw.class  ?? 'Economy Class',
+    trainClass:   raw.class  ?? 'Economy',
     seat:         raw.seat   ?? 'Standard Seat',
     price:        raw.price  ?? null,
     hasWifi:      raw.hasWifi  ?? false,
@@ -193,7 +199,7 @@ export function SearchResultsPage() {
 
     fetchData();
     return () => { cancelled = true; };
-  }, [urlFrom, urlTo]);
+  }, [urlFrom, urlTo, urlDate]);
 
   // Reset to page 1 whenever filters change
   useEffect(() => { setPage(1); }, [searchQuery, filterFrom, filterTo, selectedTypes, selectedTimes, selectedClasses, priceRange, sortKey]);
@@ -344,10 +350,8 @@ export function SearchResultsPage() {
             <div className="mb-6">
               <p className="text-white text-sm font-semibold mb-3">Train Type</p>
               {[
-                { key: 'Express',   label: 'Express',   dot: 'bg-[#00e5ff]' },
-                { key: 'Economy',   label: 'Economy',   dot: 'bg-[#4ade80]' },
-                { key: 'Intercity', label: 'Intercity', dot: 'bg-[#f59e0b]' },
-                { key: 'Sleeper',   label: 'Sleeper',   dot: 'bg-blue-700' },
+                { key: 'express', label: 'Express', dot: 'bg-[#00e5ff]' },
+                { key: 'normal',  label: 'Normal',  dot: 'bg-[#4ade80]' },
               ].map(({ key, label, dot }) => (
                 <label key={key} className="flex items-center gap-2.5 mb-2.5 cursor-pointer group">
                   <input
@@ -382,21 +386,8 @@ export function SearchResultsPage() {
               </div>
             </div>
 
-            {/* Class */}
-            <div className="mb-6">
-              <p className="text-white text-sm font-semibold mb-3">Class</p>
-              {['Economy', 'Business', 'VIP'].map(c => (
-                <label key={c} className="flex items-center gap-2.5 mb-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="checkbox-cyan"
-                    checked={selectedClasses.includes(c)}
-                    onChange={() => toggleFilter(selectedClasses, setSelectedClasses, c)}
-                  />
-                  <span className="text-slate-300 text-sm">{c}</span>
-                </label>
-              ))}
-            </div>
+            {/* Every seat is sold at the economy rate (SRS, Appendix B), so there is no class filter */}
+            <p className="text-slate-500 text-xs mb-6">All seats are economy class.</p>
 
             {/* Price Range */}
             <div className="mb-6">
@@ -470,7 +461,7 @@ export function SearchResultsPage() {
               <div className="space-y-4">
                 <AnimatePresence mode="popLayout">
                   {pageJourneys.map((r, i) => {
-                    const typeColor = TYPE_COLORS[r.trainType] ?? TYPE_COLORS.Express;
+                    const typeColor = TYPE_COLORS[r.trainType] ?? TYPE_COLORS.express;
                     return (
                       <motion.div
                         key={r.id}
@@ -572,8 +563,7 @@ export function SearchResultsPage() {
                   </button>
 
                   <div className="flex gap-2">
-                    {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                      const n = i + 1;
+                    {pageWindow(page, totalPages).map((n) => {
                       return (
                         <button
                           key={n}

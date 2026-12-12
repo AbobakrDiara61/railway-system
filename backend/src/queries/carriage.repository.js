@@ -10,6 +10,7 @@ export const retrieveAllCarriages = async () => {
     } catch (error) {
         console.log("Error happened in retrieveAllCarriages query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -25,6 +26,7 @@ export const retrieveCarriagesByTrain = async (trainId) => {
     } catch (error) {
         console.log("Error happened in retrieveCarriagesByTrain query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -37,6 +39,7 @@ export const retrieveCarriageById = async (id) => {
     } catch (error) {
         console.log("Error happened in retrieveCarriageById query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -52,6 +55,7 @@ export const retrieveCarriageClassCounts = async () => {
     } catch (error) {
         console.log("Error happened in retrieveCarriageClassCounts query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -71,6 +75,7 @@ export const retrieveTrainCapacityByCarriage = async (trainId) => {
     } catch (error) {
         console.log("Error happened in retrieveTrainCapacityByCarriage query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -84,6 +89,7 @@ export const createCarriage = async (data) => {
     } catch (error) {
         console.log("Error happened in createCarriage query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -96,5 +102,6 @@ export const deleteCarriage = async (id) => {
     } catch (error) {
         console.log("Error happened in deleteCarriage query");
         console.error(error);
+        throw error;
     }
 }

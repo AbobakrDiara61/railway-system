@@ -1,21 +1,23 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Train, MapPin, Calendar, LayoutDashboard, Users,
-  Layers, ChevronLeft, ChevronRight, Settings, HeadphonesIcon, LogOut
+  Train, MapPin, Route, Calendar, LayoutDashboard, Users,
+  Layers, ChevronLeft, ChevronRight, LogOut
 } from 'lucide-react';
 import { useUIStore } from '../../store/uiStore';
 import { useAuthStore } from '../../store/authStore';
+import { logout as logoutApi } from '../../api/auth.api';
 import { cn } from '../../utils/cn';
 import toast from 'react-hot-toast';
 
 const navItems = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/trains',    label: 'Schedule',  icon: Calendar },
+  { to: '/admin/trains',    label: 'Trains',    icon: Train },
+  { to: '/admin/carriages', label: 'Carriages', icon: Layers },
+  { to: '/admin/routes',    label: 'Routes',    icon: Route },
+  { to: '/admin/stations',  label: 'Stations',  icon: MapPin },
+  { to: '/admin/journeys',  label: 'Journeys',  icon: Calendar },
   { to: '/admin/users',     label: 'Users',     icon: Users },
-  { to: '/admin/journeys',  label: 'Reports',   icon: LayoutDashboard },
-  { to: '/admin/routes',    label: 'Settings',  icon: Settings },
-  { to: '/admin/stations',  label: 'Support',   icon: HeadphonesIcon },
 ];
 
 export function AdminSidebar() {
@@ -23,7 +25,9 @@ export function AdminSidebar() {
   const { logout } = useAuthStore();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
+  // The session lives in an httpOnly cookie: only the server can end it.
+  const handleLogout = async () => {
+    try { await logoutApi(); } catch { /* the session may already have expired */ }
     logout();
     toast.success('Signed out');
     navigate('/login');

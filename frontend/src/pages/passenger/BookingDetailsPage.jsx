@@ -1,71 +1,27 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Download, Printer, ArrowLeft } from 'lucide-react';
+import { Printer, ArrowLeft } from 'lucide-react';
 import { getBookingById } from '../../api/bookings.api';
+import { formatDate, formatTime } from '../../utils/formatDate';
+import { apiError } from '../../utils/apiError';
 import { useState, useEffect } from 'react';
 import { PageBackground } from '../../components/ui/PageBackground';
 import ticketBg from '../../assets/profile_history_background.png';
-
-// Simple QR-like grid pattern (SVG) — stable per booking id
-function QRCode({ seed = 42 }) {
-  const cells = Array.from({ length: 64 }, (_, i) => ((seed * (i + 1) * 2654435761) >>> 0) % 2 === 0);
-  return (
-    <svg viewBox="0 0 80 80" className="w-full h-full">
-      <rect width="80" height="80" fill="#fff" />
-      {cells.map((on, i) =>
-        on && (
-          <rect
-            key={i}
-            x={(i % 8) * 10}
-            y={Math.floor(i / 8) * 10}
-            width="10"
-            height="10"
-            fill="#0a0e1a"
-          />
-        )
-      )}
-      {[[0, 0], [60, 0], [0, 60]].map(([x, y], i) => (
-        <g key={i}>
-          <rect x={x} y={y} width={20} height={20} fill="#0a0e1a" />
-          <rect x={x + 3} y={y + 3} width={14} height={14} fill="#fff" />
-          <rect x={x + 6} y={y + 6} width={8} height={8} fill="#0a0e1a" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/** Format an ISO datetime string → "01 AUG 2025" */
-function formatDate(isoString) {
-  if (!isoString) return '—';
-  return new Date(isoString).toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).toUpperCase();
-}
-
-/** Format an ISO datetime string → "03:00" */
-function formatTime(isoString) {
-  if (!isoString) return '—';
-  return new Date(isoString).toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-}
 
 /** Map API payload → normalised ticket shape */
 function normaliseBooking(b) {
   return {
     id:        b.booking_id ?? '—',
-    trainName: b.route_name  ?? 'NILELUX RAIL',
+    trainName: b.route_name  ?? '—',
+    train:     b.train_number ?? '—',
     from:      b.origin      ?? '—',
     to:        b.destination ?? '—',
     date:      formatDate(b.departure_date_time),
     time:      formatTime(b.departure_date_time),
     arrival:   formatTime(b.arrival_date_time),
-    passenger: b.full_name   ?? '—',
+    passenger: b.passengers  ?? b.full_name ?? '—',
+    seats:     b.seats ?? null,
+    journeyCancelled: b.journey_status === 'cancelled',
     amount:    b.total_amount != null ? `EGP ${Number(b.total_amount).toFixed(2)}` : null,
     status:    b.payment_status ?? null,
   };
@@ -112,7 +68,8 @@ export function BookingDetailsPage() {
       })
       .catch(err => {
         console.error(err);
-        setError(err.message ?? 'Failed to load booking');
+        // "Booking not found" also covers a booking that belongs to someone else
+        setError(apiError(err, 'Failed to load booking'));
       })
       .finally(() => setLoading(false));
   }, [id]);
@@ -232,6 +189,17 @@ export function BookingDetailsPage() {
                   <div className="text-white text-sm font-semibold">{ticket.passenger}</div>
                 </div>
 
+                {/* Seats and train */}
+                {ticket.seats && (
+                  <div className="mb-4">
+                    <div className="text-slate-600 text-[10px] uppercase tracking-widest mb-0.5">Seats</div>
+                    <div className="text-white text-sm font-semibold">{ticket.seats} · train {ticket.train}</div>
+                  </div>
+                )}
+                {ticket.journeyCancelled && (
+                  <p className="mb-4 text-xs font-semibold text-[#f87171]">This journey was cancelled by the operator.</p>
+                )}
+
                 {/* Booking ID */}
                 <div className="mb-4">
                   <div className="text-slate-600 text-[10px] uppercase tracking-widest mb-0.5">Booking ID</div>
@@ -241,22 +209,17 @@ export function BookingDetailsPage() {
                 {/* Amount */}
                 {ticket.amount && (
                   <div className="mb-4">
-                    <div className="text-slate-600 text-[10px] uppercase tracking-widest mb-0.5">Total Paid</div>
+                    <div className="text-slate-600 text-[10px] uppercase tracking-widest mb-0.5">Total</div>
                     <div className="text-white text-sm font-semibold">{ticket.amount}</div>
                   </div>
                 )}
 
-                {/* QR */}
+                {/* Reference: this system has no scannable ticket code */}
                 <div className="flex gap-4 items-center mt-5 pt-4 border-t border-[rgba(255,255,255,0.06)]">
                   <div className="flex-1 text-slate-500 text-xs italic">
-                    Present this QR code at the gate
+                    Show your booking reference and ID at the gate
                   </div>
-                  <div className="w-20 h-20 rounded-xl overflow-hidden border border-[rgba(255,255,255,0.10)]">
-                    <QRCode seed={ticket.id} />
-                  </div>
-                </div>
-                <div className="text-slate-700 text-[10px] text-right mt-1 tracking-widest">
-                  SCAN FOR ENTRY
+                  <div className="text-[#00e5ff] text-sm font-mono font-bold">#{ticket.id}</div>
                 </div>
               </div>
             </motion.div>
@@ -269,16 +232,7 @@ export function BookingDetailsPage() {
               className="flex gap-3 mt-5"
             >
               <button
-                className="flex-1 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
-                style={{
-                  background: 'rgba(245,158,11,0.10)',
-                  border: '1px solid rgba(245,158,11,0.30)',
-                  color: '#f59e0b',
-                }}
-              >
-                <Download className="w-4 h-4" /> Download PDF
-              </button>
-              <button
+                onClick={() => window.print()}
                 className="flex-1 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2"
                 style={{
                   background: 'rgba(255,255,255,0.05)',

@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs'
+import crypto from 'node:crypto'
 import validator from 'validator'
 
 import { setupResponse/* , generateRefreshToken */ } from "../utils/auth.js";
@@ -19,10 +20,12 @@ import {
     sendAccountDeletedEmail
 } from "../utils/emails.js";
 
+// Six-digit one-time code from a cryptographic generator (Math.random is predictable)
+const generateOtp = () => String(crypto.randomInt(100000, 1000000));
+
 const register = async (req, res) => {
     try {
-        console.log('register body:', req.body);   // مؤقت للتشخيص، امسحيه بعدين
-
+        // Never log req.body here: it carries the plaintext password.
         const { password, name } = req.body;
         const email = req.body.email?.trim().toLowerCase();
        let first_name = req.body.first_name?.trim();
@@ -33,6 +36,9 @@ if (!first_name && name) {
     first_name = f;
     last_name = last_name || rest.join(' ') || f;
 }
+        if (!first_name || !last_name)
+            return res.status(400).json({ success: false, message: "First name and last name are required" });
+
         if (!email || !validator.isEmail(email))
             return res.status(400).json({ success: false, message: "Invalid email address" });
 
@@ -44,7 +50,7 @@ if (!first_name && name) {
             return res.status(400).json({ success: false, message: "User already exists" });
 
         const password_hash = await bcrypt.hash(password, 10);
-        const OTPCode = String(Math.floor(100000 + 900000 * Math.random()));
+        const OTPCode = generateOtp();
         const OTPCodeExpiryDate = Date.now() + 3 * 60 * 1000;
 
         const user_id = await createUser({
@@ -192,11 +198,22 @@ const deleteAccount = async (req, res) => {
             return res.status(404).json({ message: "User not found" });
 
         const email = user.email;
-        await deleteUser(user_id);
+        const deleted = await deleteUser(user_id);
+        if (!deleted)
+            return res.status(404).json({ success: false, message: "User not found" });
 
+        // The user row is gone, so the cookie must go too
+        res.clearCookie('token');
         await sendAccountDeletedEmail(email);
         return res.status(200).json({ success: true, message: "Account deleted successfully"});
     } catch (error) {
+        // A user with bookings cannot be deleted (booking.user_id is ON DELETE RESTRICT)
+        if (error.errno === 1451)
+            return res.status(409).json({
+                success: false,
+                code: 'USER_HAS_BOOKINGS',
+                message: "An account with bookings cannot be deleted. Contact an administrator.",
+            });
         console.error("Error in deleteAccount controller", error);
         return res.status(500).json({ success: false, message: "The account deletion has failed" });
     }
@@ -219,7 +236,7 @@ const generateOTPCode = async (req, res) => {
                 message: 'An OTP was recently sent. Please wait before requesting a new one.',
             });
 
-        const OTPCode = String(Math.floor(100000 + 900000 * Math.random()));
+        const OTPCode = generateOtp();
         const OTPCodeExpiryDate = Date.now() + 3 * 60 * 1000; // 3 minutes
 
         // Phase 3: persist OTP + expiry to DB

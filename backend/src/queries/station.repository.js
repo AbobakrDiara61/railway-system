@@ -9,6 +9,7 @@ export const retrieveAllStations = async () => {
     } catch (error) {
         console.log("Error happened in retrieveAllStations query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -22,6 +23,7 @@ export const retrieveStationById = async (stationId) => {
     } catch (error) {
         console.log("Error happened in retrieveStationById query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -37,6 +39,7 @@ export const retrieveNumberOfStationsPerCity = async () => {
     } catch (error) {
         console.log("Error happened in retrieveNumberOfStationsPerCity query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -56,6 +59,7 @@ export const createStation = async (station) => {
     } catch (error) {
         console.log("Error happened in createStation query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -80,6 +84,7 @@ export const updateStation = async (station) => {
     } catch (error) {
         console.log("Error happened in updateStation query");
         console.error(error);
+        throw error;
     }
 }
 
@@ -94,6 +99,7 @@ export const deleteStation = async (stationId) => {
     } catch (error) {
         console.log("Error happened in deleteStation query");
         console.error(error);
+        throw error;
     }
 }
 

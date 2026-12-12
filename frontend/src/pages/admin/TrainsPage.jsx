@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Search, Filter, Edit, Trash2, Train,
@@ -18,10 +18,13 @@ import {
   deleteTrain,
 } from '../../api/trains.api';
 import { Modal } from '../../components/ui/Modal';
+import { useAuthStore } from '../../store/authStore';
+import { apiError } from '../../utils/apiError';
 import toast from 'react-hot-toast';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const TYPE_OPTS   = ['Express', 'Intercity', 'Local', 'Sleeper'];
+// The two types the timetable, the planner and the delay model know
+const TYPE_OPTS   = ['express', 'normal'];
 const STATUS_OPTS = ['active', 'maintenance', 'delayed', 'inactive'];
 
 const STATUS_LABEL = {
@@ -41,7 +44,7 @@ const STATUS_C = {
 const TYPE_COLORS  = ['#00e5ff', '#f59e0b', '#a78bfa', '#34d399'];
 const STATUS_COLORS = { active: '#34d399', maintenance: '#f59e0b', delayed: '#fb923c', inactive: '#f87171' };
 
-const BLANK = { train_number: '', type: 'Express', status: 'active', driver_name: '' };
+const BLANK = { train_number: '', type: 'express', status: 'active', driver_name: '' };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const safeStr  = (v) => (v == null ? '—' : String(v));
@@ -57,7 +60,7 @@ function TrainFormModal({ train, onSave, onClose }) {
   const [form, setForm]   = useState({
     train_id:     train?.train_id     ?? null,
     train_number: train?.train_number ?? '',
-    type:         train?.type         ?? 'Express',
+    type:         train?.type         ?? 'express',
     status:       train?.status       ?? 'active',
     driver_name:  train?.driver_name  ?? '',
   });
@@ -261,6 +264,7 @@ const PieTooltip = ({ active, payload }) => {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export function TrainsPage() {
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin);
   const [trains,    setTrains]    = useState([]);
   const [journeys,  setJourneys]  = useState([]);   // from getTrainsWithJourneys
   const [capacity,  setCapacity]  = useState([]);   // from getTrainCapacity
@@ -275,7 +279,7 @@ export function TrainsPage() {
   const [detailModal, setDetailModal] = useState(null);   // null | train obj
 
   // ── Fetch all data in parallel ───────────────────────────────────────────
-  useEffect(() => {
+  const load = useCallback(() => {
     setLoading(true);
     Promise.allSettled([
       getTrains(),
@@ -289,6 +293,8 @@ export function TrainsPage() {
       if (cnt.status === 'fulfilled') setCounts(cnt.value?.data?.data   ?? cnt.value?.data ?? null);
     }).finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   // ── Build lookup maps ────────────────────────────────────────────────────
   const journeyMap  = useMemo(() => {
@@ -343,20 +349,21 @@ export function TrainsPage() {
   }), [trains, search, typeF, statusF]);
 
   // ── CRUD helpers ─────────────────────────────────────────────────────────
-  const handleSave = (saved) => {
-    setTrains(prev =>
-      saved.train_id
-        ? prev.map(t => t.train_id === saved.train_id ? { ...t, ...saved } : t)
-        : [...prev, { ...saved, train_id: Date.now() }]
-    );
+  // The list is re-read after every change, so ids and values come from the server
+  const handleSave = () => {
+    load();
     setEditModal(null);
   };
 
   const handleDelete = async (id) => {
     if (!confirm('Delete this train?')) return;
-    try { await deleteTrain(id); } catch { /* silent */ }
-    setTrains(prev => prev.filter(t => t.train_id !== id));
-    toast.success('Train deleted');
+    try {
+      await deleteTrain(id);
+      toast.success('Train deleted');
+      load();
+    } catch (error) {
+      toast.error(apiError(error, 'Failed to delete train'));
+    }
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -567,6 +574,8 @@ export function TrainsPage() {
                           >
                             <Edit className="w-3 h-3" /> Edit
                           </button>
+                          {/* SRS FR-20: only a super admin deletes a train */}
+                          {isSuperAdmin() && (
                           <button
                             onClick={() => handleDelete(t.train_id)}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
@@ -574,6 +583,7 @@ export function TrainsPage() {
                           >
                             <Trash2 className="w-3 h-3" /> Delete
                           </button>
+                          )}
                         </div>
                       </td>
                     </motion.tr>

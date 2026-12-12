@@ -1,37 +1,36 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-
-const DEV_BYPASS = import.meta.env.DEV;
 
 export function ProtectedRoute({ children }) {
   const { isAuthenticated, validateAuth } = useAuthStore();
   const location = useLocation();
-  
+  // Decide only once the session check has answered. The session is an httpOnly
+  // cookie, so on a cold load the browser store can be empty while the user is
+  // still signed in; redirecting immediately would send them to /login.
+  const [checked, setChecked] = useState(false);
+
   useEffect(() => {
-    const checkAuth = async () => {
-      await validateAuth();
+    let active = true;
+    validateAuth().finally(() => {
+      if (active) setChecked(true);
+    });
+    return () => {
+      active = false;
     };
-    checkAuth();
-  }, []);
+  }, [validateAuth]);
 
-  // // In development: if no auth, seed a demo passenger session automatically
-  // if (!isAuthenticated && DEV_BYPASS) {
-  //   // Auto-inject demo session so pages render without a real backend
-  //   const store = useAuthStore.getState();
-  //   if (!store.isAuthenticated) {
-  //     store.setAuth(
-  //       { id: 1, name: 'Demo Passenger', email: 'demo@rail.eg', role: 'passenger' },
-  //       'dev-token'
-  //     );
-  //   }
-  // }
+  if (!checked) {
+    return (
+      <p className="p-8 text-center text-sm text-slate-400" role="status">
+        Checking your session…
+      </p>
+    );
+  }
 
- if (!isAuthenticated) {
-  return <Navigate to="/login" state={{ from: location }} replace />;
-}
-
- 
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
 
   return children;
 }

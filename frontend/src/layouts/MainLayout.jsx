@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
+import { ChatWidget } from '../components/chat/ChatWidget';
 import { motion } from 'framer-motion';
 
 export function MainLayout() {
@@ -16,6 +17,7 @@ export function MainLayout() {
         <Outlet />
       </motion.main>
       <Footer />
+      <ChatWidget />
     </div>
   );
 }
