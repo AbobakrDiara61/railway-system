@@ -24,7 +24,6 @@ export function HomePage() {
   useEffect(() => {
     getJourneys()
       .then(res => {
-        console.log(res.data);
     const journeys = (res.data.data || []).slice(0, 3).map(j => ({
   from: j.origin_city,
   to: j.destination_city,

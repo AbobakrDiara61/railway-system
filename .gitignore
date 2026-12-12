@@ -32,3 +32,7 @@ __pycache__/
 *.pyc
 ai-service/.venv/
 ai-service/data/
+# Local agent/tooling artifacts (not app code)
+frontend/skills/
+frontend/.vite/
+frontend/.stitch/
