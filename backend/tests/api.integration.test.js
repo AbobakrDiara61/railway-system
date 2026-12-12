@@ -8,7 +8,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 
 const BASE = process.env.API_BASE_URL;
-const skip = !BASE || 'Set API_BASE_URL=http://localhost:5000/api (needs seeded DB running)';
+const skip = BASE ? false : 'Set API_BASE_URL=http://localhost:5000/api (needs seeded DB running)'; // NOTE: `!BASE || 'msg'` would ALWAYS be truthy — see sweep fix
 
 let passengerToken, adminToken, superToken;
 let testJourneyId, testSeatId, testDistance, testBookingId;
