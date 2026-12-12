@@ -16,7 +16,7 @@ export const getAllJourneys = async (req, res) => {
     const journeys = await retrieveAllJourneys();
     res.status(200).json({ success: true, data: journeys });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -26,7 +26,7 @@ export const getTrainJourneys = async (req, res) => {
     const journeys = await retrieveTrainJourneys();
     res.status(200).json({ success: true, data: journeys });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -36,7 +36,7 @@ export const getJourneysReports = async (req, res) => {
     const reports = await retrieveJourneysReports();
     res.status(200).json({ success: true, data: reports });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -46,7 +46,7 @@ export const getJourneysCountPerTrain = async (req, res) => {
     const counts = await retrieveJourneysCountPerTrain();
     res.status(200).json({ success: true, data: counts });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -62,7 +62,7 @@ export const getJourneyById = async (req, res) => {
 
     res.status(200).json({ success: true, data: journey });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -74,7 +74,7 @@ export const getJourneySeats = async (req, res) => {
     // Return empty array (not 404) when no seats — a 404 would break Promise.all on the client
     res.status(200).json({ success: true, data: seats ?? [] });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -107,7 +107,7 @@ export const createJourneyHandler = async (req, res) => {
 
     res.status(201).json({ success: true, journey_id: newId });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -139,7 +139,7 @@ export const updateJourneyHandler = async (req, res) => {
 
     res.status(200).json({ success: true, message: "Journey updated successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
@@ -152,6 +152,6 @@ export const deleteJourneyHandler = async (req, res) => {
       return res.status(404).json({ success: false, message: "Journey not found" });
     res.status(200).json({ success: true, message: "Journey deleted successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

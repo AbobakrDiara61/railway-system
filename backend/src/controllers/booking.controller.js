@@ -74,6 +74,9 @@ const createBookingHandler = async (req, res) => {
             total_amount = totalBookingPrice(distanceKm, seatClass, normalizedSeats.length);
         }
 
+        // PDF FR-09 step 9: card/wallet are paid (simulated), cash stays pending at station.
+        const paymentStatus = payment_method === 'cash' ? 'pending' : 'paid';
+
         let id;
         if (journey_id && normalizedSeats && normalizedSeats.length > 0) {
             id = await createBookingWithTickets({
@@ -81,7 +84,7 @@ const createBookingHandler = async (req, res) => {
                 journey_id:            Number(journey_id),
                 seats:                 normalizedSeats,
                 total_amount,
-                payment_status:        'pending',  // S-04: always starts as pending
+                payment_status:        paymentStatus,
                 payment_method,
                 payment_transaction_id,
                 status:                'pending',  // S-04: server-set
@@ -90,7 +93,7 @@ const createBookingHandler = async (req, res) => {
             id = await createBooking({
                 user_id:               req.user.user_id,
                 total_amount,
-                payment_status:        'pending',
+                payment_status:        paymentStatus,
                 payment_method,
                 payment_transaction_id,
                 status:                'pending',
