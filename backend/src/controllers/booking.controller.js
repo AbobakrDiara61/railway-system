@@ -60,6 +60,11 @@ const createBookingHandler = async (req, res) => {
             }));
         }
 
+        // Dedupe repeated seat_ids in one request (was: charged twice, one ticket).
+        if (normalizedSeats) {
+            normalizedSeats = [...new Map(normalizedSeats.map(s => [Number(s.seat_id), s])).values()];
+        }
+
         // S-04: Server-calculated price — client MUST NOT supply total_amount
         let total_amount = 0;
         if (journey_id && normalizedSeats && normalizedSeats.length > 0) {
@@ -72,11 +77,6 @@ const createBookingHandler = async (req, res) => {
             const distanceKm = Number(journey.distance_km) || 0;
             const seatClass  = 'economy'; // ASSUMPTION: consistent class per journey (Phase 4 default)
             total_amount = totalBookingPrice(distanceKm, seatClass, normalizedSeats.length);
-        }
-
-        // Dedupe repeated seat_ids in one request (was: charged twice, one ticket).
-        if (normalizedSeats) {
-            normalizedSeats = [...new Map(normalizedSeats.map(s => [s.seat_id, s])).values()];
         }
 
         if (!journey_id || !normalizedSeats || normalizedSeats.length === 0)
