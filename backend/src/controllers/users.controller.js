@@ -50,6 +50,8 @@ const deleteUserById = async (req, res) => {
             return res.status(404).json({ success: false, message: "User is not found" });
         return res.status(200).json({ success: true, message: "User deleted successfully" });
     } catch (error) {
+        if (error.code === "ER_ROW_IS_REFERENCED_2")
+            return res.status(409).json({ success: false, message: "Cannot delete user: bookings exist for this account" });
         console.error("Error in deleteUserById controller", error);
         return res.status(500).json({ success: false, message: "User deletion has failed" });
     }
