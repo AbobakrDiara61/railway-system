@@ -68,7 +68,7 @@ export function MyBookingsPage() {
     .filter(b => tab === 'All' || b._status === tab);
 
   const handleCancel = async (bookingId) => {
-    // if (!confirm('Cancel this booking?')) return;
+    if (!confirm('Cancel this booking? The seats will be released.')) return; // restored: accidental click must not destroy a booking
     try {
       await cancelBooking(bookingId);
       setBookings(prev =>
