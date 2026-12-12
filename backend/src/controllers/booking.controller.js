@@ -74,6 +74,11 @@ const createBookingHandler = async (req, res) => {
             total_amount = totalBookingPrice(distanceKm, seatClass, normalizedSeats.length);
         }
 
+        // Dedupe repeated seat_ids in one request (was: charged twice, one ticket).
+        if (normalizedSeats) {
+            normalizedSeats = [...new Map(normalizedSeats.map(s => [s.seat_id, s])).values()];
+        }
+
         if (!journey_id || !normalizedSeats || normalizedSeats.length === 0)
             return res.status(400).json({ success: false, message: "journey_id and at least one seat are required" });
 
@@ -233,6 +238,9 @@ const cancelBookingHandler = async (req, res) => {
                 return res.status(404).json({ success: false, message: "Booking not found" });
             if (mine[0].status === 'cancelled')
                 return res.status(400).json({ success: false, message: "Booking is already cancelled" });
+            // UO-10: passengers cancel upcoming trips only (admins exempt).
+            if (mine[0].departure_date_time && new Date(mine[0].departure_date_time) < new Date())
+                return res.status(400).json({ success: false, message: "Cannot cancel a completed journey" });
         } else {
             const existing = await retrieveBooking(id);
             if (existing.length === 0)

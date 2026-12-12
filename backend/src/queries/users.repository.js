@@ -300,6 +300,26 @@ export const updateRefreshToken = async (user) => {
 }
 
 
+// Delete user together with their bookings (tickets cascade from booking).
+// Plain deleteUser() violates the booking.user_id RESTRICT FK for any user
+// who has ever booked — PDF FR-05 requires permanent account deletion.
+export const deleteUserWithBookings = async (userId) => {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        await conn.query(`DELETE FROM booking WHERE user_id = ?`, [userId]);
+        const [deletedUser] = await conn.query(`DELETE FROM users WHERE user_id = ?`, [userId]);
+        await conn.commit();
+        return deletedUser.affectedRows;
+    } catch (error) {
+        await conn.rollback();
+        console.error("Error happened in deleteUserWithBookings query", error);
+        throw error;
+    } finally {
+        conn.release();
+    }
+}
+
 // Deleting user (admin only) 
 export const deleteUser = async (userId) => {
     try {
