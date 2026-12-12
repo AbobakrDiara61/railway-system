@@ -90,7 +90,7 @@ export function RoutesPage() {
   useEffect(() => {
     getRoutesWithDetails()
       .then(r => {
-        const raw = r.data?.routes;
+        const raw = r.data?.data ?? r.data?.routes; // backend sends { data: [...] } (sweep fix)
         if (Array.isArray(raw) && raw.length) setRoutes(raw.map(normalizeRoute));
       })
       .catch(() => toast.error('Failed to load routes'));
