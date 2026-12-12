@@ -13,10 +13,11 @@ import {
     markVerified,
 } from '../queries/users.repository.js';
 
-import { 
+import {
     sendVerificationEmail,
     sendWelcomeEmail,
-    sendAccountDeletedEmail
+    sendAccountDeletedEmail,
+    sendPasswordResetEmail
 } from "../utils/emails.js";
 
 const register = async (req, res) => {
@@ -225,6 +226,53 @@ const generateOTPCode = async (req, res) => {
     }
 }
 
+
+// ── Forgot / reset password (beyond PDF v1.3 — UI had a dead button) ──
+// Always answers the same way so emails cannot be enumerated.
+const forgotPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (email && validator.isEmail(email)) {
+            const user = await retrieveUserByEmail(email);
+            if (user) {
+                const code = String(Math.floor(100000 + 900000 * Math.random()));
+                await setOTP({ user_id: user.user_id, OTPCode: code, OTPCodeExpiryDate: Date.now() + 10 * 60 * 1000 });
+                const base = process.env.FRONTEND_URL || 'http://localhost:5173';
+                const link = `${base}/reset-password?email=${encodeURIComponent(email)}&code=${code}`;
+                await sendPasswordResetEmail(email, link, user.full_name);
+            }
+        }
+        return res.status(200).json({ success: true, message: "If an account exists for that email, a password reset link has been sent" });
+    } catch (error) {
+        console.error("Error in forgotPassword controller", error);
+        return res.status(500).json({ success: false, message: "Failed to send reset email" });
+    }
+};
+
+const resetPassword = async (req, res) => {
+    try {
+        const { email, code, newPassword, new_password } = req.body;
+        const desiredPassword = newPassword || new_password;
+        if (!email || !code || !desiredPassword)
+            return res.status(400).json({ success: false, message: "Email, code and new password are required" });
+        if (!validator.isStrongPassword(desiredPassword))
+            return res.status(400).json({ success: false, message: "New password must be at least 8 characters and include uppercase, lowercase, a number and a symbol" });
+
+        const user = await retrieveUserByEmail(email);
+        const valid = user && String(code) === String(user.OTPCode) && Number(user.OTPCodeExpiryDate) > Date.now();
+        if (!valid)
+            return res.status(400).json({ success: false, message: "Invalid or expired reset code" });
+
+        const password_hash = await bcrypt.hash(desiredPassword, 10);
+        await updateUsersPassword({ password_hash, user_id: user.user_id });
+        await setOTP({ user_id: user.user_id, OTPCode: null, OTPCodeExpiryDate: null });
+        return res.status(200).json({ success: true, message: "Password reset successfully. Please log in with your new password" });
+    } catch (error) {
+        console.error("Error in resetPassword controller", error);
+        return res.status(500).json({ success: false, message: "Failed to reset password" });
+    }
+};
+
 const isAuthenticated = async (req, res) => {
     try {
         const { user_id } = req.user;
@@ -367,5 +415,7 @@ export {
     changePassword,
     getProfile,
     updateProfile,
+    forgotPassword,
+    resetPassword,
 };
 

@@ -9,3 +9,5 @@ export const changePassword = (data)        => api.put('/auth/change-password', 
 export const generateOtp    = ()            => api.post('/auth/generate-otp');
 export const verifyOtp      = (data)        => api.post('/auth/verify-otp', data);
 export const deleteAccount  = ()            => api.delete('/auth/delete-account');
+export const forgotPassword = (data)        => api.post('/auth/forgot-password', data);
+export const resetPassword  = (data)        => api.post('/auth/reset-password', data);

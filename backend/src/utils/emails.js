@@ -3,6 +3,7 @@ import {
     WELCOME_EMAIL_TEMPLATE,
     OTP_VERIFICATION_EMAIL_TEMPLATE,
     ACCOUNT_DELETED_TEMPLATE,
+    PASSWORD_RESET_REQUEST_TEMPLATE,
 } from './templates.js';
 
 export const sendVerificationEmail = async (email, OTPCode) => {
@@ -14,6 +15,18 @@ export const sendVerificationEmail = async (email, OTPCode) => {
         });
     } catch (error) {
         console.error('Verification email failed:', error.message);
+    }
+};
+
+export const sendPasswordResetEmail = async (email, resetLink, userName) => {
+    try {
+        await sendEmail({
+            to:      email,
+            subject: 'Reset Your Password',
+            html:    PASSWORD_RESET_REQUEST_TEMPLATE(resetLink, userName),
+        });
+    } catch (error) {
+        console.error('Password reset email failed:', error.message);
     }
 };
 
