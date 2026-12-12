@@ -60,11 +60,13 @@ Docker files: `docker-compose.yml` · `backend/Dockerfile` · `frontend/Dockerfi
 | FR-19 | Dashboard | ✅ | Real numbers only; fleet capacity card + journeys-by-route report table |
 | FR-20 | Roles & permissions | ✅ | super_admin consistent everywhere; guests see Home only, search/booking require login |
 
-Overall: **about 95% done on `dev`** (all FR-01→FR-20 implemented and verified). Honest remaining items:
-1. P2-8 (partial): error leaks fixed, but response envelope shapes are not yet unified everywhere (`data` vs `stations` vs `bookings` keys).
-2. P3-2 (partial): 15 unit + 7 integration tests pass on `dev`; automated browser E2E (Playwright) not added — manual E2E cases in `docs/TEST_PLAN.md`.
-4. Decide canonical SRS: PDF v1.3 vs `docs/SRS_Rail_Egypt.md` (both in repo).
-5. Remove/guard the one-click demo-login buttons before final submission (they use seeded passwords).
+Overall: **about 97% done on `dev`** (all FR-01→FR-20 + admin booking oversight implemented and verified). Honest remaining items:
+1. P3-2 (partial): 15 unit + 9 integration tests pass; automated browser E2E (Playwright) not committed — manual E2E cases in `docs/TEST_PLAN.md`.
+2. Decide canonical SRS: PDF v1.3 vs `docs/SRS_Rail_Egypt.md` (both in repo; Appendix A of the .md now matches the real API).
+3. Remove/guard the one-click demo-login buttons before final submission (they use seeded passwords).
+4. Journey status never changes by itself: a past journey stays `scheduled` until an admin edits it (booking is still blocked by departure time). Optional: auto-mark as `completed`.
+
+After pulling this: run `docker compose down -v && docker compose up -d --build` (fresh DB gets migration 005), or apply `backend/migrations/005_ticket_active_seat_unique.sql` to an existing DB.
 
 ---
 
@@ -104,19 +106,27 @@ Overall: **about 95% done on `dev`** (all FR-01→FR-20 implemented and verified
 - [x] **P2-5 Names in navbar.** Use `full_name` (backend) not `name` (undefined).
 - [x] **P2-6 Logout everywhere.** Navbar/sidebar logout must also call `POST /auth/logout`.
 - [x] **P2-7 Email sender decision.** *(Brevo on smart-route branch; templates rebranded to Rail Egypt/Cairo, OTP text 3 min)* PDF says Brevo API, code uses SMTP (Nodemailer). Choose one, fix the other side. Fix email templates (say Rail Egypt, correct OTP time = 3 minutes).
-- [ ] **P2-8 Errors must not leak.** *(leaks fixed on dev; still TODO: unify response envelope shapes everywhere)* API must not send SQL/stack messages to browser (NFR-S07). One response shape everywhere: `{ success, message, data }`.
+- [x] **P2-8 Errors must not leak + one response shape.** Every endpoint answers `{ success, message, data }`; one global error handler (DB errors → 400/409, unknown → generic 500).
+- [x] **P2-9 Admin booking oversight (UO-24 / SF-19)** — was missing from this tracker. New `/admin/bookings`: list/filter all bookings, view tickets, cancel any booking.
+- [x] **P2-10 Cookie name per PDF §8.3** — `accessToken` (was `token`); JWT no longer returned in the response body.
+- [x] **P2-11 Bugs found in full code review** (fixed on `refactor/api-envelope-cleanup`):
+  - Security: register logged the plain password; `POST /tickets` let passengers add free seats; seats from another train could be booked; admins could delete super admins/themselves; national IDs now exactly 14 digits (server + client).
+  - Booking: rebooking a cancelled seat erased the cancelled booking from history (migration 005); cash confirmation said "paid".
+  - Data: times 2 h off / birth dates 1 day off (TZ + DATE strings); journey list showed train status; partial journey update failed; empty lists returned 404; profile fields could not be cleared; wrong OTP returned 401; delete-account kept the cookie.
+  - Infra: one shared rate-limit bucket behind nginx; AI service URL was `localhost` inside Docker.
+  - Frontend: logout crash (missing import); route creation sent names instead of ids; journey edit fields did nothing; train delete reported success on failure; no confirm on user delete; modals never closed on outside click (and sat under the sidebar); dashboard blanked if one call failed; admins landed on Home after login; fake QR, fake columns/counts/histogram/filters/footer removed.
 
 ## P3 — Before submission
 
 - [x] **P3-1 Clean the repo.** Remove `frontend/skills/` (4,452 junk files, 65 MB) and `frontend/.vite/` from git. Add them to `.gitignore`. Remove stray root `package-lock.json`.
-- [ ] **P3-2 Tests.** *(Partial: 15 unit tests pass + API integration suite added on dev (`npm run test:integration`, needs live seeded API). Still TODO: automated browser E2E (Playwright) — manual E2E cases in `docs/TEST_PLAN.md`.)*
+- [ ] **P3-2 Tests.** *(Partial: 15 unit + 9 API integration tests pass (`npm run test:integration`, needs live seeded API). Still TODO: automated browser E2E (Playwright) — manual E2E cases in `docs/TEST_PLAN.md`.)*
 - [x] **P3-3 README.** Short setup guide (Docker commands are already in this file).
 - [x] **P3-4 Delete old audit.** Remove or update `docs/audit/code_vs_srs.md` (it describes an old PDF).
 - [x] **P3-5 Remove unused packages.** `react-hook-form`, `zod` installed but never used. Remove console.log spam (82 places).
 
 ## Done already ✅ (do not redo)
 
-- [x] Database schema: 9 tables, `UNIQUE(seat_id, journey_id)` prevents double booking
+- [x] Database schema: 9 tables, `UNIQUE(seat_id, journey_id, active_flag)` prevents double booking while keeping cancelled tickets
 - [x] Backend structure: routes → controllers → repositories, JWT cookie login, bcrypt, role middleware
 - [x] Search backend filters by city + date + future journeys
 - [x] Seat map backend excludes cancelled tickets (seats free again after cancel)
