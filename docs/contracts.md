@@ -1,6 +1,6 @@
 # Smart Route Recommendation — API Contracts
 
-All endpoints below require authentication (`protect` middleware via HTTP-only JWT cookie `token` or `Authorization: Bearer <token>`) and use a dedicated higher rate limiter (`600 requests / 15 min per IP`).
+All endpoints below require authentication (`protect` middleware via HTTP-only JWT cookie `accessToken` or `Authorization: Bearer <token>`) and use a dedicated higher rate limiter (`600 requests / 15 min per IP`).
 
 ---
 
