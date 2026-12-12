@@ -4,6 +4,9 @@ import { motion } from 'framer-motion';
 import { Train, Mail, Lock, KeyRound, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { forgotPassword, resetPassword } from '../../api/auth.api';
+import { errorMessage } from '../../api/axios';
+import { isStrongPassword } from '../../utils/password';
+import { PasswordRules } from '../../components/ui/PasswordRules';
 
 /**
  * Forgot / reset password flow:
@@ -27,25 +30,26 @@ export function ForgotPasswordPage() {
     setError('');
     setLoading(true);
     try {
-      await forgotPassword({ email });
+      await forgotPassword(email);
       toast.success('If an account exists for that email, a reset link has been sent');
       setStep(2);
-    } catch {
-      setError('Could not send reset email. Try again.');
+    } catch (err) {
+      setError(errorMessage(err, 'Could not send reset email. Try again.'));
     } finally { setLoading(false); }
   };
 
   const handleReset = async (e) => {
     e.preventDefault();
     setError('');
+    if (!isStrongPassword(newPassword)) { setError('Password does not meet all the requirements.'); return; }
     if (newPassword !== confirm) { setError("Passwords don't match"); return; }
     setLoading(true);
     try {
-      await resetPassword({ email, code: code.trim(), newPassword });
+      await resetPassword({ email, code: code.trim(), new_password: newPassword });
       toast.success('Password reset — log in with your new password');
       navigate('/login');
     } catch (err) {
-      setError(err?.response?.data?.message || 'Reset failed — check the code and try again');
+      setError(errorMessage(err, 'Reset failed — check the code and try again'));
     } finally { setLoading(false); }
   };
 
@@ -100,9 +104,10 @@ export function ForgotPasswordPage() {
                 <label className="block text-slate-400 text-xs font-semibold uppercase tracking-widest mb-2">New Password</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
-                  <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Min. 8 chars, upper+lower+number+symbol" className={`${inputCls} pl-10`} required autoComplete="new-password" />
+                  <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="New password" className={`${inputCls} pl-10`} required autoComplete="new-password" />
                 </div>
               </div>
+              <PasswordRules password={newPassword} />
               <div>
                 <label className="block text-slate-400 text-xs font-semibold uppercase tracking-widest mb-2">Confirm New Password</label>
                 <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Re-enter new password" className={inputCls} required autoComplete="new-password" />

@@ -1,15 +1,22 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Trash2, User, RefreshCw, MapPin, Phone, CreditCard, Calendar, Mail, Globe } from 'lucide-react';
 import { deleteUserById, getUsers } from '../../api/users.api';
+import { errorMessage } from '../../api/axios';
 import { Modal } from '../../components/ui/Modal';
+import { StatusBadge } from '../../components/ui/Badge';
+import { useAuthStore } from '../../store/authStore';
+import { formatDate } from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 
-const ROLE_C = {
-  admin: 'badge-gold',
-  passenger: 'badge-info',
-  super_admin: 'badge-purple',
-};
+const ROLE_FILTERS = [
+  { value: 'all',         label: 'All Roles' },
+  { value: 'passenger',   label: 'Passenger' },
+  { value: 'admin',       label: 'Admin' },
+  { value: 'super_admin', label: 'Super Admin' },
+];
+
+const displayName = (u) => u.full_name || `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || 'Unknown';
 
 function UserAvatar({ name, size = 'md' }) {
   const dim = size === 'md' ? 'w-8 h-8 text-sm' : 'w-14 h-14 text-xl';
@@ -44,120 +51,109 @@ function InfoRow({ icon: Icon, label, value }) {
   );
 }
 
-function UserDetailModal({ user, isOpen, onClose, onDelete }) {
-  if (!user) return null;
+function DeleteButton({ onClick, className = '', children }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-lg font-semibold flex items-center gap-1 transition-all hover:brightness-125 ${className}`}
+      style={{
+        background: 'rgba(239,68,68,0.08)',
+        border: '1px solid rgba(239,68,68,0.2)',
+        color: '#f87171',
+      }}
+    >
+      <Trash2 className="w-3 h-3" /> {children}
+    </button>
+  );
+}
 
-  const fullAddress = [user.street, user.building, user.city]
-    .filter(Boolean)
-    .join(', ');
-
-  const handleDelete = () => {
-    onDelete(user.user_id);
-    onClose();
-  };
+function UserDetailModal({ user, canDelete, onClose, onDelete }) {
+  const fullAddress = [user.street, user.building, user.city].filter(Boolean).join(', ');
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="User Details" size="md">
-      {/* Profile header */}
+    <Modal isOpen onClose={onClose} title="User Details" size="md">
       <div className="flex items-center gap-4 mb-6 pb-5 border-b border-white/8">
-        <UserAvatar name={user.full_name} size="lg" />
+        <UserAvatar name={displayName(user)} size="lg" />
         <div className="min-w-0">
-          <h3 className="text-white font-bold text-lg leading-tight">
-            {user.full_name ?? (`${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || '—')}
-          </h3>
+          <h3 className="text-white font-bold text-lg leading-tight">{displayName(user)}</h3>
           <div className="flex items-center gap-2 mt-1">
-            <span className={`badge ${ROLE_C[user.role] ?? 'badge-default'}`}>{user.role ?? 'unknown'}</span>
+            <StatusBadge status={user.role} />
           </div>
         </div>
       </div>
 
-      {/* Info rows */}
       <div className="space-y-0 mb-6">
-        <InfoRow icon={Mail}     label="Email"           value={user.email} />
-        <InfoRow icon={Phone}    label="Phone"           value={user.phone} />
-        <InfoRow icon={Calendar} label="Date of Birth"   value={user.birth_date} />
+        <InfoRow icon={Mail}       label="Email"         value={user.email} />
+        <InfoRow icon={Phone}      label="Phone"         value={user.phone} />
+        <InfoRow icon={Calendar}   label="Date of Birth" value={user.birth_date && formatDate(user.birth_date)} />
         <InfoRow icon={CreditCard} label="National ID"   value={user.national_id} />
-        <InfoRow icon={Globe}    label="Passport"        value={user.passport_number} />
-        <InfoRow icon={MapPin}   label="Address"         value={fullAddress || undefined} />
-        <InfoRow
-          icon={Calendar}
-          label="Member Since"
-          value={user.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : undefined}
-        />
+        <InfoRow icon={Globe}      label="Passport"      value={user.passport_number} />
+        <InfoRow icon={MapPin}     label="Address"       value={fullAddress} />
+        <InfoRow icon={Calendar}   label="Member Since"  value={user.created_at && formatDate(user.created_at)} />
       </div>
 
-      {/* Delete action */}
-      <button
-        onClick={handleDelete}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all"
-        style={{
-          background: 'rgba(239,68,68,0.08)',
-          border: '1px solid rgba(239,68,68,0.25)',
-          color: '#f87171',
-        }}
-        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(239,68,68,0.15)')}
-        onMouseLeave={e => (e.currentTarget.style.background = 'rgba(239,68,68,0.08)')}
-      >
-        <Trash2 className="w-4 h-4" />
-        Delete Account
-      </button>
+      {canDelete && (
+        <DeleteButton onClick={() => onDelete(user)} className="w-full justify-center gap-2 py-2.5 text-sm rounded-xl">
+          Delete Account
+        </DeleteButton>
+      )}
     </Modal>
   );
 }
 
 export function UsersPage() {
-  const [users,   setUsers]   = useState([]);
-  const [search,  setSearch]  = useState('');
-  const [roleF,   setRoleF]   = useState('All');
-  const [loading, setLoading] = useState(false);
+  const currentUser  = useAuthStore((s) => s.user);
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
+  const [users,    setUsers]    = useState([]);
+  const [search,   setSearch]   = useState('');
+  const [roleF,    setRoleF]    = useState('all');
+  const [loading,  setLoading]  = useState(true);
   const [selected, setSelected] = useState(null);
 
-  const fetchUsers = () => {
+  const fetchUsers = useCallback(() => {
     setLoading(true);
     getUsers()
-      .then(r => {
-        const list = r?.data?.data ?? r?.data?.users ?? []; // backend sends { data: [...] }
-        setUsers(list);
-      })
-      .catch(err => {
-        console.error('Failed to load users:', err);
-        toast.error('Failed to load users');
-      })
+      .then(setUsers)
+      .catch((err) => toast.error(errorMessage(err, 'Could not load users')))
       .finally(() => setLoading(false));
-  };
+  }, []);
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
-  const filtered = users.filter(u => {
-    const full = u.full_name ?? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim();
-    const matchSearch =
-      full.toLowerCase().includes(search.toLowerCase()) ||
-      (u.email ?? '').toLowerCase().includes(search.toLowerCase());
-    const matchRole = roleF === 'All' || u.role === roleF;
+  // Mirrors the server rules: nobody deletes themselves here, and only a
+  // Super Admin may delete another admin account.
+  const canDelete = (u) =>
+    u.user_id !== currentUser?.user_id && (u.role === 'passenger' || isSuperAdmin);
+
+  const q = search.toLowerCase();
+  const filtered = users.filter((u) => {
+    const matchSearch = displayName(u).toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q);
+    const matchRole = roleF === 'all' || u.role === roleF;
     return matchSearch && matchRole;
   });
 
-  const handleDelete = async (userId) => {
+  const handleDelete = async (user) => {
+    if (!window.confirm(`Delete ${displayName(user)} (${user.email})? Their bookings are deleted too. This cannot be undone.`)) return;
     try {
-      await deleteUserById(userId);
-      setUsers(prev => prev.filter(u => u.user_id !== userId));
-      setSelected(null);
+      await deleteUserById(user.user_id);
       toast.success('User deleted');
-    } catch {
-      toast.error('Failed to delete user');
+      setSelected(null);
+      fetchUsers();
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not delete the user'));
     }
   };
 
+  const countRole = (role) => users.filter((u) => u.role === role).length;
   const STATS = [
-    { label: 'Total Users', value: users.length,                                      color: '#00e5ff' },
-    { label: 'Admins',      value: users.filter(u => u.role === 'admin').length,       color: '#f59e0b' },
-    { label: 'Passengers',  value: users.filter(u => u.role === 'passenger').length,   color: '#4ade80' },
-    { label: 'Super Admins',value: users.filter(u => u.role === 'super_admin').length,  color: '#a78bfa' },
+    { label: 'Total Users',  value: users.length,              color: '#00e5ff' },
+    { label: 'Admins',       value: countRole('admin'),        color: '#f59e0b' },
+    { label: 'Passengers',   value: countRole('passenger'),    color: '#4ade80' },
+    { label: 'Super Admins', value: countRole('super_admin'),  color: '#a78bfa' },
   ];
 
   return (
     <div className="p-6">
-      {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <div className="text-[#00e5ff] text-xs font-bold uppercase tracking-widest mb-1">Admin Panel</div>
@@ -172,7 +168,6 @@ export function UsersPage() {
         </button>
       </div>
 
-      {/* Stat cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {STATS.map((s, i) => (
           <motion.div
@@ -188,7 +183,6 @@ export function UsersPage() {
         ))}
       </div>
 
-      {/* Filters */}
       <div className="glass rounded-2xl p-4 mb-5 border border-[rgba(0,229,255,0.08)] flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
@@ -203,15 +197,12 @@ export function UsersPage() {
         <select
           value={roleF}
           onChange={e => setRoleF(e.target.value)}
-          className="input-glass h-9 text-sm w-36"
+          className="input-glass h-9 text-sm w-40"
         >
-          {['All', 'passenger', 'admin', 'super_admin'].map(r => (
-            <option key={r}>{r}</option>
-          ))}
+          {ROLE_FILTERS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
       </div>
 
-      {/* Table */}
       <div className="glass rounded-2xl border border-[rgba(0,229,255,0.08)] overflow-hidden">
         <table className="w-full table-glass">
           <thead>
@@ -226,19 +217,19 @@ export function UsersPage() {
             </tr>
           </thead>
           <tbody>
-            <AnimatePresence>
-              {filtered.map((u, i) => {
-                const fullName =
-                  u.full_name ?? (`${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || 'Unknown');
-
-                const joinedDate = u.created_at
-                  ? new Date(u.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-                  : '—';
-                const roleBadge = ROLE_C[u.role] ?? 'badge-default';
-
-                return (
+            {loading && users.length === 0 ? (
+              <tr><td colSpan={7} className="text-center py-12 text-slate-600">Loading…</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="text-center py-12 text-slate-600">
+                  {users.length === 0 ? 'No users yet' : 'No users match your filters'}
+                </td>
+              </tr>
+            ) : (
+              <AnimatePresence>
+                {filtered.map((u, i) => (
                   <motion.tr
-                    key={u.user_id ?? i}
+                    key={u.user_id}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.04 }}
@@ -247,63 +238,42 @@ export function UsersPage() {
                   >
                     <td>
                       <div className="flex items-center gap-2.5">
-                        <UserAvatar name={fullName} />
-                        <span className="text-white font-semibold">{fullName}</span>
+                        <UserAvatar name={displayName(u)} />
+                        <span className="text-white font-semibold">{displayName(u)}</span>
                       </div>
                     </td>
-                    <td><span className="text-slate-400 text-sm">{u.email ?? '—'}</span></td>
-                    <td><span className="text-slate-400 text-sm">{u.phone ?? '—'}</span></td>
-                    <td><span className={`badge ${roleBadge}`}>{u.role ?? '—'}</span></td>
-                    <td><span className="text-slate-300 text-sm">{u.city ?? '—'}</span></td>
-                    <td><span className="text-slate-500 text-sm">{joinedDate}</span></td>
+                    <td><span className="text-slate-400 text-sm">{u.email}</span></td>
+                    <td><span className="text-slate-400 text-sm">{u.phone || '—'}</span></td>
+                    <td><StatusBadge status={u.role} /></td>
+                    <td><span className="text-slate-300 text-sm">{u.city || '—'}</span></td>
+                    <td><span className="text-slate-500 text-sm">{formatDate(u.created_at)}</span></td>
                     <td onClick={e => e.stopPropagation()}>
-                      <button
-                        onClick={async () => {
-                            await handleDelete(u.user_id);
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-                        style={{
-                          background: 'rgba(239,68,68,0.08)',
-                          border: '1px solid rgba(239,68,68,0.2)',
-                          color: '#f87171',
-                        }}
-                        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(239,68,68,0.15)')}
-                        onMouseLeave={e => (e.currentTarget.style.background = 'rgba(239,68,68,0.08)')}
-                      >
-                        <Trash2 className="w-3 h-3" /> Delete
-                      </button>
+                      {canDelete(u) ? (
+                        <DeleteButton onClick={() => handleDelete(u)} className="px-3 py-1.5 text-xs">
+                          Delete
+                        </DeleteButton>
+                      ) : (
+                        <span className="text-slate-600 text-xs">
+                          {u.user_id === currentUser?.user_id ? 'You' : 'Super Admin only'}
+                        </span>
+                      )}
                     </td>
                   </motion.tr>
-                );
-              })}
-            </AnimatePresence>
-
-            {!loading && filtered.length === 0 && (
-              <tr>
-                <td colSpan={7} className="text-center py-12 text-slate-600">
-                  No users found
-                </td>
-              </tr>
-            )}
-
-            {loading && (
-              <tr>
-                <td colSpan={7} className="text-center py-12 text-slate-600">
-                  Loading…
-                </td>
-              </tr>
+                ))}
+              </AnimatePresence>
             )}
           </tbody>
         </table>
       </div>
 
-      {/* Detail modal */}
-      <UserDetailModal
-        user={selected}
-        isOpen={!!selected}
-        onClose={() => setSelected(null)}
-        onDelete={handleDelete}
-      />
+      {selected && (
+        <UserDetailModal
+          user={selected}
+          canDelete={canDelete(selected)}
+          onClose={() => setSelected(null)}
+          onDelete={handleDelete}
+        />
+      )}
     </div>
   );
 }
