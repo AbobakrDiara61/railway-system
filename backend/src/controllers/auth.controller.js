@@ -7,6 +7,7 @@ import {
     retrieveUserByEmail,
     retrieveUser,
     deleteUser,
+    deleteUserWithBookings,
     updateUsersPassword,
     updateUserProfile,
     setOTP,
@@ -83,6 +84,8 @@ if (!first_name && name) {
         });
 
     } catch (error) {
+        if (error.code === "ER_DUP_ENTRY")
+            return res.status(400).json({ success: false, message: "An account with this email or National ID already exists" });
         console.error("Error in register controller", error);
         return res.status(500).json({ success: false, message: "The registration has failed" });
     }
@@ -182,7 +185,7 @@ const deleteAccount = async (req, res) => {
             return res.status(404).json({ message: "User not found" });
 
         const email = user.email;
-        await deleteUser(user_id);
+        await deleteUserWithBookings(user_id); // users with bookings must still be deletable (FR-05)
 
         await sendAccountDeletedEmail(email);
         return res.status(200).json({ success: true, message: "Account deleted successfully"});

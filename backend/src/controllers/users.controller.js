@@ -6,7 +6,8 @@ import {
     retrieveBookingCounts,
     retrieveBookingCountsPerMethod,
     retrieveBookingCountsPerUser,
-    deleteUser
+    deleteUser,
+    deleteUserWithBookings
 } from '../queries/users.repository.js';
 
 // Never send password hashes or OTP secrets to the client (even admins).
@@ -45,7 +46,7 @@ const deleteUserById = async (req, res) => {
         if(!id)
             return res.status(400).json({ success: false, message: "User ID is required" });
         // Fixed B-04: deleteUser() returns the affectedRows number directly
-        const affectedRows = await deleteUser(id);
+        const affectedRows = await deleteUserWithBookings(id); // cascade bookings so users with history can be removed
         if(affectedRows === 0)
             return res.status(404).json({ success: false, message: "User is not found" });
         return res.status(200).json({ success: true, message: "User deleted successfully" });
