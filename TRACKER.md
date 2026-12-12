@@ -24,7 +24,10 @@ Test accounts (from `docker/seed.sql`):
 | Admin | `manager@rail.eg` | `Admin123!` |
 | Passenger | `passenger@rail.eg` | `Passenger123!` |
 
-Without Docker: start MySQL 8 → import `backend/src/queries/schema.sql` + `docker/seed.sql` →
+Optional AI delay service: `docker compose --profile ai up -d` (app falls back to historical delays when off).
+Tests: `docker compose exec backend npm test` (unit) · `API_BASE_URL=http://localhost:5000/api docker compose exec -e API_BASE_URL backend npm run test:integration` (API).
+
+Without Docker: start MySQL 8 → import `backend/src/queries/schema.sql` + `docker/seed.sql` + `backend/migrations/004_add_delay_and_coords.sql` →
 backend: `cd backend && cp ../.env.example .env` (fill values) `&& npm install && npm run dev` →
 frontend: `cd frontend && npm install && npm run dev` (http://localhost:5173).
 
@@ -36,28 +39,33 @@ Docker files: `docker-compose.yml` · `backend/Dockerfile` · `frontend/Dockerfi
 
 | FR | What it is | Status | Simple note |
 |---|---|---|---|
-| FR-01 | Register | 🔴 | Names saved empty (see P0-2) |
-| FR-02 | Login | 🟡 | Works. Error tells user if email exists. Sends welcome email every login |
-| FR-03 | Logout | 🟡 | Works, but navbar logout does not call server |
-| FR-04 | Email OTP verify | 🔴 | No DB columns, code never saved, no OTP page |
-| FR-05 | Profile + delete account | 🟡 | Edit works (name/email/phone only). No delete button in UI |
-| FR-06 | Change password | 🟡 | Works. Strength check too weak |
-| FR-07 | Search journeys | 🟡 | Backend filters by city+date ✓. Price missing, type filter broken |
-| FR-08 | Seat map | 🟡 | Map works, but app never creates seats for new carriages |
-| FR-09 | Book seats + pay | 🔴 | Price comes from browser (PDF forbids it). Booking page bug creates no tickets |
-| FR-10 | My bookings list | 🟡 | History API fixed (was 500 on Linux). Status logic fixed. Remaining: refresh guard on booking page |
-| FR-11 | Cancel booking | 🟡 | Works, but Cancel button hidden because of FR-10 bug |
-| FR-12 | View ticket + QR + Print | 🟡 | Ticket shows. Print/PDF buttons do nothing |
-| FR-13 | Admin trains | 🟡 | Add/edit/delete work. Train list endpoint missing |
-| FR-14 | Admin carriages | 🟡 | Works. Wrong role (Super Admin only, PDF says Admin) |
-| FR-15 | Admin stations | 🟡 | Works. Report endpoint hidden behind wrong route |
-| FR-16 | Admin routes | 🟢 | Works |
-| FR-17 | Admin journeys | 🔴 | No Delete endpoint. Delete button in UI is fake |
-| FR-18 | Admin users | 🔴 | Page always empty (frontend reads wrong field) |
-| FR-19 | Dashboard | 🟡 | Numbers show, some are fake. No fleet capacity / route report |
-| FR-20 | Roles & permissions | 🔴 | Super Admin blocked by `superAdmin` vs `super_admin` typo |
+| FR-01 | Register | ✅ | Names saved correctly, validation returns 400, account starts unverified but usable |
+| FR-02 | Login | ✅ | Generic error for wrong email/password, no welcome-email spam on login |
+| FR-03 | Logout | ✅ | Every logout button calls the server API and clears the cookie |
+| FR-04 | Email OTP verify | ✅ | Backend persists code (3 min) + resend rate-limit; verify/resend UI card in Profile |
+| FR-05 | Profile + delete account | ✅ | All fields editable (name/email/phone/city/street/building/birth_date/national_id); delete-account danger zone with confirm |
+| FR-06 | Change password | ✅ | Full strength rule enforced (upper+lower+number+symbol) |
+| FR-07 | Search journeys | ✅ | City+date+future filters; screen price matches server price; type filter uses DB values (express/normal) |
+| FR-08 | Seat map | ✅ | Carriage tabs + A/B aisle C/D grid; creating a carriage auto-generates its seats |
+| FR-09 | Book seats + pay | ✅ | Server calculates price (distance x 0.50, min 10 EGP), client price ignored; card/wallet=paid, cash=pending; double-book -> 409 |
+| FR-10 | My bookings list | ✅ | History API works; Upcoming/Completed derived from travel date, Cancelled from status |
+| FR-11 | Cancel booking | ✅ | Owner/Admin only, transactional; Cancel button visible for upcoming trips |
+| FR-12 | View ticket + QR + Print | ✅ | Print/PDF buttons work (print CSS); all passengers+seats listed; admins can view any ticket |
+| FR-13 | Admin trains | ✅ | Full CRUD incl. list endpoint; delete is Super-Admin only; filter by type/status |
+| FR-14 | Admin carriages | ✅ | Admin create/delete; seats auto-created with carriage |
+| FR-15 | Admin stations | ✅ | CRUD + per-city report works |
+| FR-16 | Admin routes | ✅ | Create/read/delete + Smart Route endpoints (/recommend, /delay-heatmap) |
+| FR-17 | Admin journeys | ✅ | Create validates future departure + arrival>departure; update/delete Super-Admin only, wired in UI |
+| FR-18 | Admin users | ✅ | List loads real users; delete updates list instantly |
+| FR-19 | Dashboard | ✅ | Real numbers only; fleet capacity card + journeys-by-route report table |
+| FR-20 | Roles & permissions | ✅ | super_admin consistent everywhere; guests see Home only, search/booking require login |
 
-Overall: **about 90% done on `dev`.** Remaining: response-envelope unification (P2-8), automated E2E suite (manual plan in docs/TEST_PLAN.md), decide canonical SRS doc (PDF v1.3 vs docs/SRS_Rail_Egypt.md), remove demo-login buttons before final submission.
+Overall: **about 95% done on `dev`** (all FR-01→FR-20 implemented and verified). Honest remaining items:
+1. P2-8 (partial): error leaks fixed, but response envelope shapes are not yet unified everywhere (`data` vs `stations` vs `bookings` keys).
+2. P3-2 (partial): 15 unit + 7 integration tests exist; automated browser E2E (Playwright) not added — manual E2E cases in `docs/TEST_PLAN.md`.
+3. Cancel as **admin** on an already-cancelled booking returns success instead of 400 (passenger path is correct).
+4. Decide canonical SRS: PDF v1.3 vs `docs/SRS_Rail_Egypt.md` (both in repo).
+5. Remove/guard the one-click demo-login buttons before final submission (they use seeded passwords).
 
 ---
 
