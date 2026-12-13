@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Train, Navigation, Ticket, Users, Plus, Route } from 'lucide-react';
@@ -16,6 +16,19 @@ import { StatusBadge } from '../../components/ui/Badge';
 
 const TRAIN_STATUS_COLORS = { active: '#00e5ff', maintenance: '#22d3ee', delayed: '#f59e0b', inactive: '#a855f7' };
 const TREND_MONTHS = 6;
+
+// What the "+" in the header offers: the page where each kind of record is added
+const QUICK_ADD = [
+  { label: 'Train',    path: '/admin/trains' },
+  { label: 'Carriage', path: '/admin/carriages' },
+  { label: 'Station',  path: '/admin/stations' },
+  { label: 'Route',    path: '/admin/routes' },
+  { label: 'Journey',  path: '/admin/journeys' },
+];
+
+/** "3 active, 1 maintenance" from the rows of a list, counted by one field. */
+const breakdown = (rows, key, labels) =>
+  labels.map(([value, label]) => `${rows.filter((row) => row[key] === value).length} ${label}`).join(', ');
 
 // Each section loads independently: `null` = still loading, `false` = failed.
 const SOURCES = {
@@ -47,6 +60,8 @@ const headingClass = 'text-xs font-bold text-[#00e5ff] uppercase tracking-widest
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const [addOpen, setAddOpen] = useState(false);
+  const addRef = useRef(null);
   const [data, setData] = useState(() =>
     Object.fromEntries(Object.keys(SOURCES).map((key) => [key, null])));
 
@@ -57,6 +72,19 @@ export function DashboardPage() {
         [keys[i], r.status === 'fulfilled' ? (r.value ?? []) : false])));
     });
   }, []);
+
+  // The "+" menu closes on a choice, a click elsewhere or Escape
+  useEffect(() => {
+    if (!addOpen) return undefined;
+    const onPointerDown = (event) => { if (!addRef.current?.contains(event.target)) setAddOpen(false); };
+    const onKeyDown = (event) => { if (event.key === 'Escape') setAddOpen(false); };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [addOpen]);
 
   const { trainCounts, journeys, bookings, users, capacity, report } = data;
   const list = (value) => (Array.isArray(value) ? value : []);
@@ -72,11 +100,17 @@ export function DashboardPage() {
   const bookingTrend = bookingsPerMonth(list(bookings));
 
   const kpiValue = (value, count) => (value ? count.toLocaleString() : '—');
+  // Each figure has a one-line breakdown, counted from the same rows
+  const trainOf = (status) => trainStatus.find((t) => t.name === status)?.value ?? 0;
   const KPI = [
-    { label:'Total Trains',   icon:Train,      color:'#00e5ff', bg:'rgba(0,229,255,0.1)',  border:'rgba(0,229,255,0.2)',  val:kpiValue(trainCounts, totalTrains) },
-    { label:'Total Journeys', icon:Navigation, color:'#4ade80', bg:'rgba(74,222,128,0.1)', border:'rgba(74,222,128,0.2)', val:kpiValue(journeys, list(journeys).length) },
-    { label:'Bookings',       icon:Ticket,     color:'#a855f7', bg:'rgba(168,85,247,0.1)', border:'rgba(168,85,247,0.2)', val:kpiValue(bookings, list(bookings).length) },
-    { label:'Users',          icon:Users,      color:'#f59e0b', bg:'rgba(245,158,11,0.1)', border:'rgba(245,158,11,0.2)', val:kpiValue(users, list(users).length) },
+    { label:'Total Trains',   icon:Train,      color:'#00e5ff', bg:'rgba(0,229,255,0.1)',  border:'rgba(0,229,255,0.2)',  val:kpiValue(trainCounts, totalTrains),
+      note: trainCounts && `${trainOf('active')} active, ${trainOf('delayed')} delayed, ${trainOf('maintenance')} in maintenance` },
+    { label:'Total Journeys', icon:Navigation, color:'#4ade80', bg:'rgba(74,222,128,0.1)', border:'rgba(74,222,128,0.2)', val:kpiValue(journeys, list(journeys).length),
+      note: journeys && breakdown(list(journeys), 'status', [['scheduled', 'scheduled'], ['completed', 'completed'], ['cancelled', 'cancelled']]) },
+    { label:'Bookings',       icon:Ticket,     color:'#a855f7', bg:'rgba(168,85,247,0.1)', border:'rgba(168,85,247,0.2)', val:kpiValue(bookings, list(bookings).length),
+      note: bookings && breakdown(list(bookings), 'payment_status', [['pending', 'pending'], ['paid', 'paid'], ['cancelled', 'cancelled']]) },
+    { label:'Users',          icon:Users,      color:'#f59e0b', bg:'rgba(245,158,11,0.1)', border:'rgba(245,158,11,0.2)', val:kpiValue(users, list(users).length),
+      note: users && breakdown(list(users), 'role', [['passenger', 'passengers'], ['admin', 'admins'], ['super_admin', 'super admins']]) },
   ];
 
   return (
@@ -87,16 +121,28 @@ export function DashboardPage() {
           <h1 className="text-2xl font-bold text-white">Dashboard</h1>
           <p className="text-slate-500 text-sm mt-0.5">Welcome back — here's what's happening today</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => navigate('/admin/trains')} title="Add train" className="w-10 h-10 rounded-xl gradient-gold flex items-center justify-center">
+        <div className="relative" ref={addRef}>
+          <button onClick={() => setAddOpen((open) => !open)} aria-haspopup="menu" aria-expanded={addOpen}
+            title="Add new" className="w-10 h-10 rounded-xl gradient-gold flex items-center justify-center">
             <Plus className="w-4 h-4 text-black" />
           </button>
+          {addOpen && (
+            <div role="menu" className="absolute right-0 mt-2 w-44 glass rounded-xl border border-[rgba(0,229,255,0.15)] py-1 z-20">
+              <p className="px-3 py-1.5 text-[11px] uppercase tracking-wide text-slate-500">Add new</p>
+              {QUICK_ADD.map(({ label, path }) => (
+                <button key={label} role="menuitem" onClick={() => { setAddOpen(false); navigate(path); }}
+                  className="w-full text-left px-3 py-2 text-sm text-slate-300 hover:bg-white/5 hover:text-[#00e5ff]">
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {KPI.map(({ label, icon: Icon, color, bg, border, val }, i) => (
+        {KPI.map(({ label, icon: Icon, color, bg, border, val, note }, i) => (
           <motion.div key={label}
             initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }}
             transition={{ delay: i * 0.08 }}
@@ -109,6 +155,7 @@ export function DashboardPage() {
             </div>
             <div className="text-2xl font-black text-white mb-1">{val}</div>
             <div className="text-slate-500 text-sm">{label}</div>
+            {note && <div className="text-slate-600 text-xs mt-1">{note}</div>}
           </motion.div>
         ))}
       </div>
