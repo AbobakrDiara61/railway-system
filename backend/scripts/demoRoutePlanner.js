@@ -18,13 +18,16 @@ import {
     planRoutes,
 } from '../src/services/routePlanner.service.js';
 
+// The API returns ISO (UTC) timestamps; travellers read local time
+const localTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
 function formatRouteLine(label, route) {
     if (!route?.found) return `  [${label}] No valid route found`;
     const legs = route.segments
         .map(
             (s) =>
                 `${s.from_city}->${s.to_city} (#${s.journey_id} ${s.train_number}, ` +
-                `${s.departure.slice(11, 16)}-${s.arrival.slice(11, 16)}, EGP ${s.price}, delay ~${s.expected_delay}m)`
+                `${localTime(s.departure)}-${localTime(s.arrival)}, EGP ${s.price}, delay ~${s.expected_delay}m)`
         )
         .join('  ==>  ');
     const t = route.totals;
@@ -38,7 +41,7 @@ function formatRouteLine(label, route) {
 
 (async () => {
     try {
-        console.log('\n=== DEMO 1: Cairo -> Aswan (Transfer via Asyut vs Direct) ===');
+        console.log('\n=== DEMO 1: Cairo -> Aswan (Fastest vs Cheapest vs Safest) ===');
         const aswanRes = await recommendRoutesFromDb({
             originInput: 'Cairo',
             destinationInput: 'Aswan',

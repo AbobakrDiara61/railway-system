@@ -1,7 +1,8 @@
-import pool from '../config/db.js';
+import { query } from '../config/db.js';
 import { retrieveBookingHistoryForUser } from './booking.repository.js';
 import { recommendRoutesFromDb, getDelayHeatmapFromDb } from '../services/routePlanner.service.js';
 import { getBatchExpectedDelays } from '../services/aiDelay.service.js';
+import { attachExpectedDelays } from '../services/bookingDelay.service.js';
 
 /**
  * Read functions the assistant may call. This is the whole of its access to
@@ -10,10 +11,8 @@ import { getBatchExpectedDelays } from '../services/aiDelay.service.js';
  * signed-in user.
  */
 
-export const retrieveStationList = async () => {
-    const [rows] = await pool.query('SELECT station_id, station_name, city FROM station ORDER BY station_id');
-    return rows;
-};
+export const retrieveStationList = () =>
+    query('SELECT station_id, station_name, city FROM station ORDER BY station_id');
 
 /**
  * Direct journeys, optionally filtered by origin, destination and date.
@@ -22,12 +21,13 @@ export const retrieveStationList = async () => {
 export const retrieveDepartures = async ({ fromId = null, toId = null, date = null, limit = 5, now = new Date() }) => {
     const conditions = [];
     const params = [];
+    // Match by city: a city can have several stations (Alexandria has two).
     if (fromId) {
-        conditions.push('r.origin_station_id = ?');
+        conditions.push('s1.city = (SELECT city FROM station WHERE station_id = ?)');
         params.push(fromId);
     }
     if (toId) {
-        conditions.push('r.destination_station_id = ?');
+        conditions.push('s2.city = (SELECT city FROM station WHERE station_id = ?)');
         params.push(toId);
     }
     if (date) {
@@ -38,7 +38,7 @@ export const retrieveDepartures = async ({ fromId = null, toId = null, date = nu
         params.push(now);
     }
 
-    const [rows] = await pool.query(
+    return query(
         `SELECT (j.departure_date_time <= ?) AS has_departed,
                 j.journey_id, j.status, j.departure_date_time, j.arrival_date_time,
                 j.route_id, r.route_name, r.distance_km,
@@ -61,32 +61,20 @@ export const retrieveDepartures = async ({ fromId = null, toId = null, date = nu
          WHERE ${conditions.join(' AND ')}
          ORDER BY j.departure_date_time ASC
          LIMIT ?`,
-        [now, ...params, Number(limit)]
+        [now, ...params, Number(limit)],
     );
-    return rows;
 };
 
 /** The passenger's own bookings, with the expected delay of the trips to come. */
 export const retrieveMyBookings = async (userId, now = new Date()) => {
-    const rows = await retrieveBookingHistoryForUser(userId);
-    const upcoming = rows.filter(
-        (row) => row.journey_status === 'scheduled' && new Date(row.departure_date_time) > now
-    );
-    let delaySource = null;
-    if (upcoming.length > 0) {
-        const delays = await getBatchExpectedDelays(upcoming);
-        delaySource = delays.delaySource;
-        for (const row of upcoming) {
-            row.expected_delay_minutes = Number(delays.delaysByJourneyId.get(row.journey_id) ?? 0);
-        }
-    }
+    const { rows, delaySource } = await attachExpectedDelays(await retrieveBookingHistoryForUser(userId), now);
     return { rows, delaySource };
 };
 
 /** Counts for the administrators' overview. The queries are fixed; nothing is interpolated. */
 export const retrieveSystemOverview = async () => {
     const count = async (sql) =>
-        (await pool.query(sql))[0].map((row) => ({ ...row, count: Number(row.count) }));
+        (await query(sql)).map((row) => ({ ...row, count: Number(row.count) }));
     const [trains, journeys, bookings, tickets, users] = await Promise.all([
         count('SELECT status, COUNT(*) AS count FROM train GROUP BY status'),
         count('SELECT status, COUNT(*) AS count FROM journey_instance GROUP BY status'),

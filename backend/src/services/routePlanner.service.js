@@ -402,12 +402,23 @@ export function runTimeExpandedDijkstra({
     const traceSteps = [];
     let traceTruncated = false;
 
-    const pushTrace = (entry) => {
+    // The final route needs one 'path' step per ride and per transfer. That many
+    // slots are kept free at the end, so a trace that ran out of room for the
+    // exploration still shows the route it ended with.
+    const reservedForPath = 2 * maxTransfers + 1;
+    const explorationLimit = Math.max(0, maxTraceSteps - reservedForPath);
+
+    const pushExploration = (entry) => {
         if (!recordTrace) return;
-        if (traceSteps.length >= maxTraceSteps) {
+        if (traceSteps.length >= explorationLimit) {
             traceTruncated = true;
             return;
         }
+        traceSteps.push({ step: traceSteps.length + 1, ...entry });
+    };
+
+    const pushPath = (entry) => {
+        if (!recordTrace || traceSteps.length >= maxTraceSteps) return;
         traceSteps.push({ step: traceSteps.length + 1, ...entry });
     };
 
@@ -434,7 +445,7 @@ export function runTimeExpandedDijkstra({
 
         const nodeMeta = nodes.get(curr.nodeId);
         if (curr.nodeId !== 'START' && nodeMeta) {
-            pushTrace({
+            pushExploration({
                 type: 'visit',
                 nodeId: curr.nodeId,
                 stationId: nodeMeta.stationId,
@@ -471,7 +482,7 @@ export function runTimeExpandedDijkstra({
                 bestCost.set(nextKey, newCost);
 
                 if (edge.kind === 'ride' || edge.kind === 'transfer') {
-                    pushTrace({
+                    pushExploration({
                         type: 'relax',
                         fromStationId: edge.fromStationId,
                         fromCity: edge.fromCity,
@@ -546,7 +557,7 @@ export function runTimeExpandedDijkstra({
             });
             pendingWait = 0;
 
-            pushTrace({
+            pushPath({
                 type: 'path',
                 fromStationId: edge.fromStationId,
                 fromCity: edge.fromCity,
@@ -565,7 +576,7 @@ export function runTimeExpandedDijkstra({
                 wait_minutes: edge.waitMinutes,
             });
 
-            pushTrace({
+            pushPath({
                 type: 'path',
                 fromStationId: edge.fromStationId,
                 fromCity: edge.fromCity,
@@ -599,7 +610,40 @@ export function runTimeExpandedDijkstra({
     };
 }
 
-function buildDataDrivenExplanation(priorityKey, routeResult, allResults) {
+const PRESET_LABELS = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** Same trains on the same routes at the same clock times, regardless of the date. */
+function itineraryKey(segments) {
+    return segments
+        .map((s) => {
+            const dep = new Date(s.departure);
+            return `${s.route_id}:${s.train_id}:${dep.getHours()}:${dep.getMinutes()}`;
+        })
+        .join('|');
+}
+
+function describeSharedRoutes(priorityKey, routeResult, allResults) {
+    const journeyKey = (r) => r.segments.map((s) => s.journey_id).join('|');
+    const sameJourneys = [];
+    const sameItinerary = [];
+
+    for (const other of VALID_PRIORITIES) {
+        const res = allResults[other];
+        if (other === priorityKey || !res?.found) continue;
+        if (journeyKey(res) === journeyKey(routeResult)) sameJourneys.push(other);
+        else if (itineraryKey(res.segments) === itineraryKey(routeResult.segments)) sameItinerary.push(other);
+    }
+
+    const notes = [];
+    const options = (list) => `${PRESET_LABELS.format(list)} option${list.length > 1 ? 's' : ''}`;
+    if (sameJourneys.length > 0) notes.push(`Same route as the ${options(sameJourneys)}.`);
+    if (sameItinerary.length > 0) {
+        notes.push(`Same route as the ${options(sameItinerary)}, on a different date.`);
+    }
+    return notes;
+}
+
+function buildDataDrivenExplanation(priorityKey, routeResult, allResults, bounds) {
     if (!routeResult?.found) return 'No valid route found within transfer and timing constraints.';
 
     const { totals, segments, transfersDetail } = routeResult;
@@ -647,7 +691,25 @@ function buildDataDrivenExplanation(priorityKey, routeResult, allResults) {
     const delayNote = `Highest segment delay: ${highestDelaySeg.route_name} (~${highestDelaySeg.expected_delay} min expected).`;
     const compText = comparisonNotes.length > 0 ? ` — ${comparisonNotes.join('; ')}` : '';
 
-    return `Selected for ${priorityKey}: ${formatDurationText(totals.total_time_minutes)}, EGP ${totals.total_price}, ${transferSummary}${compText}. ${delayNote}`;
+    const availabilityNotes = describeSharedRoutes(priorityKey, routeResult, allResults);
+    if (priorityKey === 'fastest' && totals.total_time_minutes <= bounds.minTimeMinutes) {
+        availabilityNotes.push('No faster alternative exists for this search.');
+    }
+    if (priorityKey === 'cheapest' && totals.total_price <= bounds.minPrice) {
+        availabilityNotes.push('No cheaper alternative exists for this search.');
+    }
+
+    return [
+        `Selected for ${priorityKey}: ${formatDurationText(totals.total_time_minutes)}, EGP ${totals.total_price}, ${transferSummary}${compText}.`,
+        ...availabilityNotes,
+        delayNote,
+    ].join(' ');
+}
+
+function isValidCalendarDate(date) {
+    const [y, m, d] = date.split('-').map(Number);
+    const check = new Date(y, m - 1, d);
+    return check.getFullYear() === y && check.getMonth() === m - 1 && check.getDate() === d;
 }
 
 function validateAndBuildWeights(customWeights) {
@@ -709,7 +771,7 @@ export async function planRoutes({
     }
 
     if (date) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidCalendarDate(date)) {
             throw createHttpError(400, 'Date must be formatted as YYYY-MM-DD', 'INVALID_DATE');
         }
         const todayKey = toDateKey(referenceTime);
@@ -774,6 +836,22 @@ export async function planRoutes({
         });
     }
 
+    // True minimum time and fare over the same graph, so "no faster/cheaper alternative"
+    // is a checked fact rather than a comparison between the three presets only.
+    const lowestTotal = (weights, field) => {
+        const res = runTimeExpandedDijkstra({
+            graph,
+            destinationStationId: destination.station_id,
+            weights,
+            maxTransfers,
+        });
+        return res.found ? res.totals[field] : null;
+    };
+    const bounds = {
+        minTimeMinutes: lowestTotal({ time: 1, price: 0, delay: 0, transfer: 0 }, 'total_time_minutes'),
+        minPrice: lowestTotal({ time: 0, price: 1, delay: 0, transfer: 0 }, 'total_price'),
+    };
+
     const recommendations = {};
     for (const [k, res] of Object.entries(results))
          {
@@ -785,7 +863,7 @@ export async function planRoutes({
                   totals: res.totals,
                   segments: res.segments,
                   transfersDetail: res.transfersDetail,
-                  explanation: buildDataDrivenExplanation(k, res, results),
+                  explanation: buildDataDrivenExplanation(k, res, results, bounds),
               }
             : {
                   found: false,

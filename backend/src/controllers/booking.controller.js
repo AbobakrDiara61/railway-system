@@ -11,6 +11,7 @@ import {
 } from '../queries/booking.repository.js';
 import { retrieveJourneyById } from '../queries/journey.repository.js';
 import { pricePerSeat } from '../config/pricing.js';
+import { attachExpectedDelays } from '../services/bookingDelay.service.js';
 import { PAYMENT_METHODS, PAYMENT_STATUSES, RUNNING_TRAIN_STATUSES } from '../config/constants.js';
 import { isAdmin } from '../middlewares/roleMiddleware.js';
 import { ok, created } from '../utils/http.js';
@@ -71,7 +72,7 @@ export const createBookingHandler = async (req, res) => {
 
 // GET /api/bookings/history/user — FR-10 (own bookings)
 export const getBookingHistoryForUser = async (req, res) =>
-    ok(res, await retrieveBookingHistoryForUser(req.user.user_id));
+    ok(res, (await attachExpectedDelays(await retrieveBookingHistoryForUser(req.user.user_id))).rows);
 
 // GET /api/bookings/history — SF-19 (admin: every booking)
 export const getBookingHistory = async (req, res) =>

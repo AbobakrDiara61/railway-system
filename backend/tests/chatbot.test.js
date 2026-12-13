@@ -6,7 +6,7 @@ import { createStationMatcher, parseDate, parseHour, parseMessage } from '../src
 import { createChatbotService } from '../src/services/chatbot/chatbot.service.js';
 import { createChatbotController } from '../src/controllers/chatbot.controller.js';
 import { TOOLS } from '../src/services/chatbot/tools.js';
-import { httpError } from '../src/utils/errors.js';
+import { badRequest } from '../src/utils/httpError.js';
 
 // The assistant is tested with injected data, so nothing here touches the database.
 after(async () => {
@@ -194,7 +194,7 @@ test('a route question answers from the planner and links to it', async () => {
     assert.equal(result.data.options.length, 3);
     assert.match(result.reply, /Fastest — Cairo → Luxor → Aswan: 9h 10m, EGP 457\.5/);
     assert.match(result.reply, /historical averages/);
-    assert.equal(result.links[0].to, '/route-planner?from=1&to=11&date=2026-12-12');
+    assert.equal(result.links[0].to, '/smart-route?from=1&to=11&date=2026-12-12');
 });
 
 test('a follow-up reuses the stations and date of the previous question', async () => {
@@ -206,7 +206,7 @@ test('a follow-up reuses the stations and date of the previous question', async 
     assert.equal(calls[1][1].from, 'Cairo');
     assert.equal(calls[1][1].date, '2026-12-12');
     assert.match(result.reply, /Why it is chosen: Selected for cheapest/);
-    assert.equal(result.links[1].to, '/route-planner?from=1&to=11&date=2026-12-12&priority=cheapest');
+    assert.equal(result.links[1].to, '/smart-route?from=1&to=11&date=2026-12-12&priority=cheapest');
 });
 
 test('"why" explains the recommended option with the planner explanation', async () => {
@@ -299,7 +299,7 @@ test('what the planner refuses is passed on as its own message', async () => {
         data: {
             stations: async () => STATIONS,
             planRoute: async () => {
-                throw httpError(400, 'Travel date cannot be in the past', 'PAST_DATE');
+                throw badRequest('Travel date cannot be in the past');
             },
         },
         now: () => NOW,
@@ -367,23 +367,21 @@ test('the chat handler validates the request before the assistant sees it', asyn
             return { reply: 'ok', intent: 'help', tool: 'help' };
         },
     });
+    // Invalid requests throw an HttpError; the global error handler turns it into the response
+    const statusOf = (req) => chatHandler(req, mockRes()).then(() => 200, (error) => error.statusCode);
 
-    let res = mockRes();
-    await chatHandler({ body: { message: 'hello' } }, res);
-    assert.equal(res.out.statusCode, 401, 'no verified user, no answer');
+    assert.equal(await statusOf({ body: { message: 'hello' } }), 401, 'no verified user, no answer');
 
     const user = { user_id: 5, role: 'passenger' };
-    for (const message of ['', '   ', 42, undefined, 'x'.repeat(501)]) {
-        res = mockRes();
-        await chatHandler({ user, body: { message } }, res);
-        assert.equal(res.out.statusCode, 400, String(message));
-        assert.equal(res.out.body.success, false);
-    }
+    for (const message of ['', '   ', 42, undefined, 'x'.repeat(501)])
+        assert.equal(await statusOf({ user, body: { message } }), 400, String(message));
+    assert.equal(seen.length, 0);
 
-    res = mockRes();
+    const res = mockRes();
     await chatHandler({ user, body: { message: '  show my bookings ', userId: 999 } }, res);
     assert.equal(res.out.statusCode, 200);
     assert.deepEqual(seen, [{ userId: 5, role: 'passenger', message: 'show my bookings' }]);
-    assert.equal(res.out.body.engine, 'rules');
-    assert.equal(res.out.body.reply, 'ok');
+    assert.equal(res.out.body.success, true);
+    assert.equal(res.out.body.data.engine, 'rules');
+    assert.equal(res.out.body.data.reply, 'ok');
 });

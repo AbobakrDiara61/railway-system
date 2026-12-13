@@ -18,6 +18,7 @@ import stationRoutes  from './routes/station.route.js';
 import bookingRoutes  from './routes/booking.route.js';
 import ticketRoutes   from './routes/ticket.route.js';
 import aiRoutes       from './routes/ai.route.js';
+import chatRoutes     from './routes/chat.route.js';
 
 dotenv.config({ quiet: true });
 
@@ -61,9 +62,17 @@ app.use('/api/stations',  stationRoutes);
 app.use('/api/bookings',  bookingRoutes);
 app.use('/api/tickets',   ticketRoutes);
 app.use('/api/ai',        aiRoutes);
+app.use('/api/chat',      chatRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+// A second dev session would otherwise print "Server running" and serve nothing.
+server.on('error', (err) => {
+    console.error(err.code === 'EADDRINUSE'
+        ? `Port ${PORT} is already in use: stop the other backend or set PORT to a free port.`
+        : `Server failed to start: ${err.code ?? err.message}`);
+    process.exit(1);
+});

@@ -1,3 +1,5 @@
+import { ADMIN_ROLES } from '../../config/constants.js';
+
 /**
  * The assistant's tools: an allowlist, and the only way a chat message reaches
  * application data. Every tool is read-only and receives already-typed
@@ -11,7 +13,7 @@
 const ALL = 'all';
 const ADMIN = 'admin';
 
-export const ADMIN_ROLES = ['admin', 'super_admin'];
+export { ADMIN_ROLES };
 
 // ── formatting ─────────────────────────────────────────────────────────────
 
@@ -67,7 +69,7 @@ const sourceNote = (source) =>
     source === 'model' ? 'Delays: AI model estimates.' : 'Delays: historical averages (the AI model is offline).';
 
 const plannerLink = (result, priority) =>
-    `/route-planner?from=${result.origin.station_id}&to=${result.destination.station_id}` +
+    `/smart-route?from=${result.origin.station_id}&to=${result.destination.station_id}` +
     `${result.date ? `&date=${result.date}` : ''}${priority ? `&priority=${priority}` : ''}`;
 
 const plannerLinks = (result, priority = null) => [

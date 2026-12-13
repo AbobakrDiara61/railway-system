@@ -1,7 +1,11 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise'
 import dotenv from 'dotenv'
 
-dotenv.config({ quiet: true });
+// backend/.env is found by its own location, so the server and the scripts in
+// backend/scripts read the same settings whichever directory they start from.
+dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.env'), quiet: true });
 
 const pool = mysql.createPool({
     host:               process.env.DB_HOST     || process.env.MYSQL_HOST,

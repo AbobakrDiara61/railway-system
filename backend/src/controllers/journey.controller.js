@@ -1,3 +1,4 @@
+import { pricePerSeat } from '../config/pricing.js';
 import {
     retrieveAllJourneys,
     retrieveJourneyById,
@@ -43,8 +44,11 @@ const assertTrainFree = async (schedule) => {
         throw conflict('This train already has a journey during that time');
 };
 
-export const getJourneyById = async (req, res) =>
-    ok(res, orNotFound(await retrieveJourneyById(req.params.id), 'Journey not found'));
+// The seat price is included so the booking page shows what the backend will charge (C-09)
+export const getJourneyById = async (req, res) => {
+    const journey = orNotFound(await retrieveJourneyById(req.params.id), 'Journey not found');
+    return ok(res, { ...journey, price_per_seat: pricePerSeat(Number(journey.distance_km), 'economy') });
+};
 
 // POST /api/journeys — Admin
 export const createJourneyHandler = async (req, res) => {
