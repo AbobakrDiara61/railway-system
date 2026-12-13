@@ -1,0 +1,24 @@
+# Testing deliverable
+
+This folder holds the evidence that Rail Egypt was tested and that testing met its exit criteria.
+
+| Document | What it gives |
+|---|---|
+| [TEST_PLAN.md](TEST_PLAN.md) | Scope, levels, techniques, environment, entry and exit criteria |
+| [TEST_CASES.md](TEST_CASES.md) | Every test case with its technique, requirement and recorded result (104 cases, all pass) |
+| [TRACEABILITY_MATRIX.md](TRACEABILITY_MATRIX.md) | Each FR and NFR → the test cases and UAT items that verify it |
+| [DEFECT_LOG.md](DEFECT_LOG.md) | 25 defects found and fixed, with the fix commit and the test that now guards each one |
+| [TEST_SUMMARY_REPORT.md](TEST_SUMMARY_REPORT.md) | Results, coverage, performance, exit-criteria check, residual risks |
+| [UAT_CHECKLIST.md](UAT_CHECKLIST.md) | Acceptance checklist for team members, with sign-off |
+| [evidence/](evidence/) | Run logs, E2E screenshots, performance results |
+| [coverage/](coverage/) | HTML coverage reports: `unit/index.html`, `system/index.html` |
+
+**Where the tests are.**
+
+| Suite | Location |
+|---|---|
+| Unit and integration | `backend/tests/` |
+| End-to-end | `e2e/` |
+| Load test | `backend/benchmarks/nfr-load.js` |
+
+The commands are in the [Test Summary Report §9](TEST_SUMMARY_REPORT.md#9-how-to-reproduce).

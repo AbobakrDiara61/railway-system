@@ -62,7 +62,7 @@ Docker files: `docker-compose.yml` · `backend/Dockerfile` · `frontend/Dockerfi
 
 Overall: **feature-complete vs SRS v1.4 (FR-01→FR-24)**. Final deliverables live in `docs/` (see README "Project documents").
 Remaining before submission:
-1. Testing deliverable (P3-2): automated browser E2E (Playwright), requirement-level tests for NFR-P/S, rewrite `docs/TEST_PLAN.md` with a traceability matrix, write a test report. *(postponed by the team — do next)*
+1. ~~Testing deliverable (P3-2)~~ — done 13 Dec 2026, see `docs/testing/`. Remaining: run and sign the UAT checklist (`docs/testing/UAT_CHECKLIST.md`).
 2. Before the demo: `docker compose down -v && docker compose up -d --build` so the database is freshly seeded (journeys are dated relative to today).
 3. Demo-login buttons stay on purpose (course demo).
 4. Known limitations, documented in `docs/SECURITY.md` §11 and `docs/ARCHITECTURE.md` §9: tokens are not revocable before expiry, OTP and reset codes share one column, seat class does not change the price (EV-09), deleting a user deletes their booking history.
@@ -118,7 +118,7 @@ Remaining before submission:
 ## P3 — Before submission
 
 - [x] **P3-1 Clean the repo.** Remove `frontend/skills/` (4,452 junk files, 65 MB) and `frontend/.vite/` from git. Add them to `.gitignore`. Remove stray root `package-lock.json`.
-- [ ] **P3-2 Tests.** *(Partial: 15 unit + 9 API integration tests pass (`npm run test:integration`, needs live seeded API). Still TODO: automated browser E2E (Playwright) — manual E2E cases in `docs/TEST_PLAN.md`.)*
+- [x] **P3-2 Tests.** *(Done 13 Dec 2026: 83 unit, 9 integration, 9 Playwright E2E and 3 load-test cases pass; coverage 86.7 % lines; NFR-P01 … P04 measured. See `docs/testing/`. UAT sign-off still to do.)*
 - [x] **P3-3 README.** Short setup guide (Docker commands are already in this file).
 - [x] **P3-4 Delete old audit.** Remove or update `docs/audit/code_vs_srs.md` (it describes an old PDF).
 - [x] **P3-5 Remove unused packages.** `react-hook-form`, `zod` installed but never used. Remove console.log spam (82 places).

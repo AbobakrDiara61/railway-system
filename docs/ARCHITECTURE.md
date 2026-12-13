@@ -4,7 +4,7 @@
 |---|---|
 | System | Rail Egypt — online railway ticket booking |
 | Requirements baseline | SRS v1.3 (`docs/SRS_Rail_Egypt.md`, `Rail_Egypt_Requirements_Specification.pdf`) |
-| Companion documents | `docs/SECURITY.md` (threat model, OWASP mapping), `docs/TEST_PLAN.md`, `docs/contracts.md` (API reference) |
+| Companion documents | `docs/SECURITY.md` (threat model, OWASP mapping), `docs/testing/` (test plan, cases, report), `docs/contracts.md` (API reference) |
 | Scope | Describes the code as it is in this repository: `frontend/`, `backend/`, `ai-service/`, `docker/`, `docker-compose.yml` |
 
 This document explains **how the system is built and why**. Every structural claim refers to a file in the repository; where the code
@@ -72,10 +72,11 @@ backend/src/
 ├── middlewares/        protect (JWT), authorizeRoles/adminOnly/superAdminOnly,
 │                       rate limiters, notFoundHandler, errorHandler           (cross-cutting)
 ├── controllers/        validate input, apply business rules, shape response   (use cases)
-├── services/           route planner (McRAPTOR) + AI delay client/fallback   (domain algorithms)
+├── services/           route planner (McRAPTOR), AI delay client/fallback, booking rules,
+│                       journey completion job                                 (domain logic)
 ├── queries/            *.repository.js — all SQL; schema.sql                  (data access)
 ├── config/             db pool + transaction helper, constants, pricing, Brevo, planner weights
-└── utils/              validate, httpError, http envelope, auth (cookie/JWT/OTP), emails, templates
+└── utils/              validate, httpError, http envelope, auth (cookie/JWT), codes (OTP/reset), emails, templates
 ```
 
 | Layer | Responsibility | Must not |

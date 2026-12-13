@@ -9,7 +9,10 @@
     "test": "node --test tests/*.test.js",
     "test:integration": "node --test tests/api.integration.test.js",
     "bench": "node --expose-gc benchmarks/run.js",
-    "bench:charts": "node benchmarks/charts.js"
+    "bench:charts": "node benchmarks/charts.js",
+    "test:coverage": "c8 --temp-directory node_modules/.cache/c8 --all --src src --include 'src/**' --reports-dir ../docs/testing/coverage/unit --reporter=html --reporter=text node --test tests/*.test.js",
+    "test:coverage:system": "sh scripts/coverage-system.sh",
+    "load": "node benchmarks/nfr-load.js"
   },
   "keywords": [],
   "author": "",
@@ -28,6 +31,7 @@
     "validator": "^13.15.35"
   },
   "devDependencies": {
+    "c8": "^10.1.3",
     "nodemon": "^3.1.14"
   }
 }

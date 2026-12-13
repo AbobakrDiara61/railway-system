@@ -6,7 +6,7 @@ import { planRoutes, MinHeap } from '../src/services/routePlanner.service.js';
 import { createDelayProvider } from '../src/services/aiDelay.service.js';
 
 after(async () => {
-    await pool.end();
+    await pool.end().catch(() => {}); // unit tests need no database: ignore a pool that never connected
 });
 
 // Fixed deterministic reference time (never NOW())
@@ -73,7 +73,7 @@ function fixedDelayProvider(mapObj, source = 'model') {
     };
 }
 
-test('MinHeap pops items in ascending cost order', () => {
+test('UT-RP-01 MinHeap pops items in ascending cost order', () => {
     const heap = new MinHeap();
     heap.push({ cost: 40 });
     heap.push({ cost: 10 });
@@ -85,7 +85,7 @@ test('MinHeap pops items in ascending cost order', () => {
     );
 });
 
-test('Direct route: selects valid scheduled direct journey and emits trace', async () => {
+test('UT-RP-02 Direct route: selects valid scheduled direct journey and emits trace', async () => {
     const journeys = [
         mkJourney({
             id: 1,
@@ -120,7 +120,7 @@ test('Direct route: selects valid scheduled direct journey and emits trace', asy
     assert.equal(res.recommendations.safest.trace, undefined);
 });
 
-test('Route with transfer: connects Cairo -> Asyut -> Aswan with valid >=15m wait', async () => {
+test('UT-RP-03 Route with transfer: connects Cairo -> Asyut -> Aswan with valid >=15m wait', async () => {
     const journeys = [
         mkJourney({
             id: 10, trainId: 4, trainNum: 'T004',
@@ -158,7 +158,7 @@ test('Route with transfer: connects Cairo -> Asyut -> Aswan with valid >=15m wai
     assert.equal(fastest.totals.total_price, 450); // 190 + 260
 });
 
-test('Impossible & tight connections (<15m or departing before arrival) are rejected', async () => {
+test('UT-RP-04 Impossible & tight connections (<15m or departing before arrival) are rejected', async () => {
     const journeys = [
         mkJourney({
             id: 20,
@@ -201,7 +201,7 @@ test('Impossible & tight connections (<15m or departing before arrival) are reje
     assert.equal(res.recommendations.fastest.found, false);
 });
 
-test('No route found returns found: false cleanly', async () => {
+test('UT-RP-05 No route found returns found: false cleanly', async () => {
     const journeys = [
         mkJourney({
             id: 30,
@@ -226,7 +226,7 @@ test('No route found returns found: false cleanly', async () => {
     assert.equal(res.recommendations.fastest.found, false);
 });
 
-test('Cancelled, maintenance-train, full-seat, and excluded journeys are ignored', async () => {
+test('UT-RP-06 Cancelled, maintenance-train, full-seat, and excluded journeys are ignored', async () => {
     const journeys = [
         // Excluded via excludeJourneyIds (simulating Live Replan)
         mkJourney({
@@ -289,7 +289,7 @@ test('Cancelled, maintenance-train, full-seat, and excluded journeys are ignored
     assert.equal(res.recommendations.fastest.segments[0].journey_id, 44);
 });
 
-test('Fastest, cheapest, and safest produce genuinely different routes', async () => {
+test('UT-RP-07 Fastest, cheapest, and safest produce genuinely different routes', async () => {
     const journeys = [
         // 08:00 Express Direct: 390 min, 350 EGP, high rush-hour delay (52 min) -> FASTEST
         mkJourney({
@@ -353,7 +353,7 @@ test('Fastest, cheapest, and safest produce genuinely different routes', async (
     );
 });
 
-test('Fallback delay provider activates cleanly when Python AI service is unreachable', async () => {
+test('UT-RP-08 Fallback delay provider activates cleanly when Python AI service is unreachable', async () => {
     const provider = createDelayProvider({
         aiUrl: 'http://127.0.0.1:59999',
         timeoutMs: 200,
@@ -397,7 +397,7 @@ test('Fallback delay provider activates cleanly when Python AI service is unreac
     assert.match(res.fallbackReason, /ECONNREFUSED/);
 });
 
-test('Validation errors & trace cap are enforced cleanly', async () => {
+test('UT-RP-09 Validation errors & trace cap are enforced cleanly', async () => {
     const journeys = [
         mkJourney({
             id: 70,
@@ -461,7 +461,7 @@ test('Validation errors & trace cap are enforced cleanly', async () => {
     assert.equal(capped.trace.steps[capped.trace.steps.length - 1].type, "path");
 });
 
-test("A trace that ran out of room still ends with the final route", async () => {
+test("UT-RP-10 A trace that ran out of room still ends with the final route", async () => {
     // Three Cairo -> Luxor trains and a connection make the exploration long
     const journeys = [
         mkDirect(90, "2026-12-10T08:00:00", "2026-12-10T14:30:00"),
@@ -493,7 +493,7 @@ test("A trace that ran out of room still ends with the final route", async () =>
     );
 });
 
-test("An impossible calendar date is refused like a badly formatted one", async () => {
+test("UT-RP-11 An impossible calendar date is refused like a badly formatted one", async () => {
     await assert.rejects(
         () =>
             planRoutes({
@@ -522,7 +522,7 @@ const planLuxor = (journeys, delays = {}) =>
         referenceTime: REF_TIME,
     });
 
-test('Explanations state when priorities share a route and nothing beats it', async () => {
+test('UT-RP-12 Explanations state when priorities share a route and nothing beats it', async () => {
     const res = await planLuxor([mkDirect(80, '2026-12-10T08:00:00', '2026-12-10T14:30:00')]);
     const { fastest, cheapest, safest } = res.recommendations;
 
@@ -533,7 +533,7 @@ test('Explanations state when priorities share a route and nothing beats it', as
     assert.match(safest.explanation, /Same route as the fastest and cheapest options\./);
 });
 
-test('Explanations recognise the same itinerary on a different date', async () => {
+test('UT-RP-13 Explanations recognise the same itinerary on a different date', async () => {
     // The same 08:00 train on two days: the first day is 10 minutes quicker, the second
     // has far less delay, so cheapest (time breaks the fare tie) and safest pick different days.
     // (Were the second day better on everything, the first would be no option at all.)
@@ -552,7 +552,7 @@ test('Explanations recognise the same itinerary on a different date', async () =
     assert.match(res.recommendations.safest.explanation, /option(s)?, on a different date\./);
 });
 
-test('No "no cheaper alternative" claim when a cheaper route exists but was not selected', async () => {
+test('UT-RP-14 No "no cheaper alternative" claim when a cheaper route exists but was not selected', async () => {
     const journeys = [
         mkDirect(83, '2026-12-10T08:00:00', '2026-12-10T14:00:00'),
         // EGP 1 cheaper but far slower: weighted cheapest still picks #83
@@ -565,7 +565,7 @@ test('No "no cheaper alternative" claim when a cheaper route exists but was not 
     assert.match(res.recommendations.fastest.explanation, /No faster alternative exists/);
 });
 
-test('delayed trains are still routable; trains in maintenance are not', async () => {
+test('UT-RP-15 delayed trains are still routable; trains in maintenance are not', async () => {
     const plan = (trainStatus) => planRoutes({
         stations: STATIONS,
         journeys: [mkJourney({

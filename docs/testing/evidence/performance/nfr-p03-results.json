@@ -1,0 +1,30 @@
+{
+  "requirement": "NFR-P03: search results render within 2 s after receiving API data; filtering, sorting and paging issue no further requests",
+  "renderRuns": [
+    {
+      "renderMs": 40.8,
+      "results": "408 results found"
+    },
+    {
+      "renderMs": 30.3,
+      "results": "408 results found"
+    },
+    {
+      "renderMs": 38.1,
+      "results": "408 results found"
+    },
+    {
+      "renderMs": 43.5,
+      "results": "408 results found"
+    },
+    {
+      "renderMs": 38.7,
+      "results": "408 results found"
+    }
+  ],
+  "worstRenderMs": 43.5,
+  "limitMs": 2000,
+  "requestsDuringFilterSortPage": 0,
+  "pass": true,
+  "date": "2026-12-13T16:23:16.534Z"
+}

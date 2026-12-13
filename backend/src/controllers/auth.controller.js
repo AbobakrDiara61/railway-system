@@ -1,5 +1,4 @@
 import bcrypt from 'bcryptjs';
-import { timingSafeEqual } from 'node:crypto';
 
 import {
     createUser,
@@ -18,7 +17,8 @@ import {
     sendAccountDeletedEmail,
     sendPasswordResetEmail,
 } from '../utils/emails.js';
-import { startSession, endSession, generateCode, toPublicUser } from '../utils/auth.js';
+import { startSession, endSession, toPublicUser } from '../utils/auth.js';
+import { issueCode, isUnexpiredMatch } from '../utils/codes.js';
 import { ok, created } from '../utils/http.js';
 import { badRequest, conflict, unauthorized, HttpError } from '../utils/httpError.js';
 import {
@@ -30,16 +30,10 @@ const BCRYPT_COST = 10; // NFR-S01
 
 const hashPassword = (password) => bcrypt.hash(password, BCRYPT_COST);
 
-const newOtp = (ttlMs) => ({ OTPCode: generateCode(), OTPCodeExpiryDate: Date.now() + ttlMs });
-
-const sameCode = (a, b) => {
-    const x = Buffer.from(String(a));
-    const y = Buffer.from(String(b));
-    return x.length === y.length && timingSafeEqual(x, y);
+const newOtp = (ttlMs) => {
+    const { code, expiresAt } = issueCode(ttlMs);
+    return { OTPCode: code, OTPCodeExpiryDate: expiresAt };
 };
-
-const isUnexpiredMatch = (stored, expiry, code) =>
-    Boolean(stored) && Number(expiry) > Date.now() && sameCode(code, stored);
 
 // The email-verification OTP (FR-04) and the password-reset code (FR-21) live in
 // separate columns, so requesting one never cancels the other.
@@ -151,8 +145,8 @@ export const forgotPassword = async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const user = email && await retrieveUserByEmail(email);
     if (user) {
-        const code = generateCode();
-        await setResetCode({ user_id: user.user_id, ResetCode: code, ResetCodeExpiryDate: Date.now() + PASSWORD_RESET_TTL_MS });
+        const { code, expiresAt } = issueCode(PASSWORD_RESET_TTL_MS);
+        await setResetCode({ user_id: user.user_id, ResetCode: code, ResetCodeExpiryDate: expiresAt });
         const base = process.env.FRONTEND_URL || 'http://localhost:5173';
         const link = `${base}/reset-password?email=${encodeURIComponent(email)}&code=${code}`;
         sendPasswordResetEmail(email, link, user.full_name);

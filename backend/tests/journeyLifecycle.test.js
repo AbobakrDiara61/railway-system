@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { completeArrivedJourneys, startJourneyLifecycle } from '../src/services/journeyLifecycle.service.js';
 import pool from '../src/config/db.js';
 
-test.after(() => pool.end());
+test.after(() => pool.end().catch(() => {})); // unit tests need no database
 
-test('Arrived scheduled or active journeys are marked completed; cancelled ones are not touched', async () => {
+test('UT-JRN-01 [ST] Arrived scheduled or active journeys are marked completed; cancelled ones are not touched', async () => {
     const calls = [];
     const changed = await completeArrivedJourneys(async (sql) => {
         calls.push(sql.replace(/\s+/g, ' ').trim());
@@ -20,7 +20,7 @@ test('Arrived scheduled or active journeys are marked completed; cancelled ones 
     assert.doesNotMatch(calls[0], /cancelled/);
 });
 
-test('The job logs a database failure instead of crashing the server', async () => {
+test('UT-JRN-02 The job logs a database failure instead of crashing the server', async () => {
     const errors = [];
     const stop = startJourneyLifecycle({
         run: async () => {

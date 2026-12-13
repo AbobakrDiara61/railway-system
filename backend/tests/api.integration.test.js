@@ -49,7 +49,7 @@ before(async () => {
   superCookie = await login('admin@rail.eg', 'Admin123!');
 });
 
-test('every response uses the { success, message, data } envelope (NFR-M04)', { skip }, async () => {
+test('IT-01 every response uses the { success, message, data } envelope (NFR-M04)', { skip }, async () => {
   for (const { status, json } of [
     await req('/stations'),
     await req('/journeys/search', { cookie: passengerCookie }),
@@ -61,7 +61,7 @@ test('every response uses the { success, message, data } envelope (NFR-M04)', { 
   }
 });
 
-test('login: wrong email and wrong password give the same generic 401, no token in the body', { skip }, async () => {
+test('IT-02 login: wrong email and wrong password give the same generic 401, no token in the body', { skip }, async () => {
   const wrongPass = await req('/auth/login', { method: 'POST', body: { email: 'passenger@rail.eg', password: 'WrongPass1!' } });
   const wrongUser = await req('/auth/login', { method: 'POST', body: { email: 'nobody@test.eg', password: 'WrongPass1!' } });
   assert.equal(wrongPass.status, 401);
@@ -73,7 +73,7 @@ test('login: wrong email and wrong password give the same generic 401, no token 
   assert.equal(ok.json.data.password_hash, undefined);
 });
 
-test('register: validates input, stores names, account unverified but usable (FR-01/FR-04)', { skip }, async () => {
+test('IT-03 register: validates input, stores names, account unverified but usable (FR-01/FR-04)', { skip }, async () => {
   const email = `it-${Date.now()}@test.eg`;
   const body = {
     first_name: 'Integ', last_name: 'Tester', email, password: 'Test123!',
@@ -100,7 +100,7 @@ test('register: validates input, stores names, account unverified but usable (FR
   assert.equal(deleted.status, 200);
 });
 
-test('search: guests are rejected, filters are optional, only future journeys (FR-07)', { skip }, async () => {
+test('IT-04 search: guests are rejected, filters are optional, only future journeys (FR-07)', { skip }, async () => {
   assert.equal((await req('/journeys/search?from=Cairo&to=Alexandria')).status, 401);
 
   const all = await req('/journeys/search', { cookie: passengerCookie });
@@ -118,7 +118,7 @@ test('search: guests are rejected, filters are optional, only future journeys (F
   assert.ok(seats.length >= 3, 'expected free seats on the test journey');
 });
 
-test('booking: server price, client money fields ignored, double booking 409 (FR-09)', { skip }, async () => {
+test('IT-05 booking: server price, client money fields ignored, double booking 409 (FR-09)', { skip }, async () => {
   const booked = await book(passengerCookie, seats[0], { total_amount: 1, payment_status: 'paid' });
   assert.equal(booked.status, 201, JSON.stringify(booked.json));
   const expected = Math.max(10, Number(journey.distance_km) * 0.5).toFixed(2);
@@ -136,7 +136,7 @@ test('booking: server price, client money fields ignored, double booking 409 (FR
     assert.equal((await req(`/bookings/${b.json.data.booking_id}/cancel`, { method: 'PUT', cookie: passengerCookie })).status, 200);
 });
 
-test('booking: rejects seats from another train and missing passenger details', { skip }, async () => {
+test('IT-06 booking: rejects seats from another train and missing passenger details', { skip }, async () => {
   const otherTrain = await req('/journeys', { cookie: passengerCookie });
   const foreign = otherTrain.json.data.find(j => j.train_id !== journey.train_id);
   const foreignSeat = (await req(`/journeys/${foreign.journey_id}/seats`, { cookie: passengerCookie })).json.data[0];
@@ -149,7 +149,7 @@ test('booking: rejects seats from another train and missing passenger details', 
   assert.equal(noName.status, 400);
 });
 
-test('cancel: cancelled booking stays in history after its seat is re-booked (FR-10/FR-11)', { skip }, async () => {
+test('IT-07 cancel: cancelled booking stays in history after its seat is re-booked (FR-10/FR-11)', { skip }, async () => {
   const first = await book(passengerCookie, seats[2]);
   const firstId = first.json.data.booking_id;
   assert.equal((await req(`/bookings/${firstId}/cancel`, { method: 'PUT', cookie: passengerCookie })).status, 200);
@@ -167,7 +167,7 @@ test('cancel: cancelled booking stays in history after its seat is re-booked (FR
   await req(`/bookings/${rebooked.json.data.booking_id}/cancel`, { method: 'PUT', cookie: adminCookie });
 });
 
-test('ownership: a passenger cannot view or cancel someone else\'s booking', { skip }, async () => {
+test('IT-08 ownership: a passenger cannot view or cancel someone else\'s booking', { skip }, async () => {
   const adminBooking = await book(adminCookie, seats[3] ?? seats[0]);
   const id = adminBooking.json.data.booking_id;
   assert.equal((await req(`/bookings/${id}`, { cookie: passengerCookie })).status, 404);
@@ -176,7 +176,7 @@ test('ownership: a passenger cannot view or cancel someone else\'s booking', { s
   assert.equal((await req(`/bookings/${id}/cancel`, { method: 'PUT', cookie: superCookie })).status, 200, 'admins can cancel any booking (FR-11)');
 });
 
-test('rbac: passengers blocked from admin APIs; journey delete is Super-Admin only (FR-17/FR-20)', { skip }, async () => {
+test('IT-09 rbac: passengers blocked from admin APIs; journey delete is Super-Admin only (FR-17/FR-20)', { skip }, async () => {
   assert.equal((await req('/users', { cookie: passengerCookie })).status, 403);
   assert.equal((await req('/bookings/history', { cookie: passengerCookie })).status, 403);
   assert.equal((await req('/tickets', { method: 'POST', cookie: passengerCookie, body: {} })).status, 404,

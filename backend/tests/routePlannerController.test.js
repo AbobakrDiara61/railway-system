@@ -6,7 +6,7 @@ import { createRoutePlannerController } from '../src/controllers/routePlanner.co
 import { planRoutes, getDelayHeatmap } from '../src/services/routePlanner.service.js';
 
 after(async () => {
-    await pool.end();
+    await pool.end().catch(() => {}); // unit tests need no database: ignore a pool that never connected
 });
 
 const REF_TIME = new Date('2026-12-10T05:00:00');
@@ -148,7 +148,7 @@ function buildTestController(overrides = {}) {
     });
 }
 
-test('recommendRoutesHandler returns 200 with meta, recommendations, and trace', async () => {
+test('UT-RPC-01 recommendRoutesHandler returns 200 with meta, recommendations, and trace', async () => {
     const ctrl = buildTestController();
     const { out, status, json } = mockRes();
 
@@ -167,7 +167,7 @@ test('recommendRoutesHandler returns 200 with meta, recommendations, and trace',
     assert.equal(out.body.meta.candidateJourneyCount, 3);
 });
 
-test('recommendRoutesHandler parses excludeTrainIds and replans cleanly', async () => {
+test('UT-RPC-02 recommendRoutesHandler parses excludeTrainIds and replans cleanly', async () => {
     const ctrl = buildTestController();
     const { out, status, json } = mockRes();
 
@@ -183,7 +183,7 @@ test('recommendRoutesHandler parses excludeTrainIds and replans cleanly', async 
     assert.deepEqual(out.body.meta.excludedTrainIds, [4]);
 });
 
-test('recommendRoutesHandler supports custom weights (time, price, delay, transfers)', async () => {
+test('UT-RPC-03 recommendRoutesHandler supports custom weights (time, price, delay, transfers)', async () => {
     const ctrl = buildTestController();
     const { out, status, json } = mockRes();
 
@@ -198,7 +198,7 @@ test('recommendRoutesHandler supports custom weights (time, price, delay, transf
     assert.equal(out.body.recommendations.custom.segments[0].journey_id, 101);
 });
 
-test('recommendRoutesHandler rejects invalid query params with clear 400 error codes', async () => {
+test('UT-RPC-04 recommendRoutesHandler rejects invalid query params with clear 400 error codes', async () => {
     const ctrl = buildTestController();
 
     const cases = [
@@ -220,7 +220,7 @@ test('recommendRoutesHandler rejects invalid query params with clear 400 error c
     }
 });
 
-test('getDelayHeatmapHandler returns predicted delays for given hour and month', async () => {
+test('UT-RPC-05 getDelayHeatmapHandler returns predicted delays for given hour and month', async () => {
     const ctrl = buildTestController();
     const { out, status, json } = mockRes();
 
@@ -240,7 +240,7 @@ test('getDelayHeatmapHandler returns predicted delays for given hour and month',
     assert.equal(bad.out.body.code, 'INVALID_HOUR');
 });
 
-test('getAiStatusHandler returns 200 fallback payload when Python service is down', async () => {
+test('UT-RPC-06 getAiStatusHandler returns 200 fallback payload when Python service is down', async () => {
     const ctrl = buildTestController({
         aiStatusFn: async () => {
             throw new Error('connect ECONNREFUSED');

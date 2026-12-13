@@ -1,0 +1,20 @@
+# Rail Egypt — API integration test run
+# 2026-12-13T18:26:48+02:00 · docker exec -e API_BASE_URL=http://localhost:5000/api rail-backend node --test --test-reporter=spec tests/api.integration.test.js
+
+✔ IT-01 every response uses the { success, message, data } envelope (NFR-M04) (206.261371ms)
+✔ IT-02 login: wrong email and wrong password give the same generic 401, no token in the body (101.896531ms)
+✔ IT-03 register: validates input, stores names, account unverified but usable (FR-01/FR-04) (76.568814ms)
+✔ IT-04 search: guests are rejected, filters are optional, only future journeys (FR-07) (20.070121ms)
+✔ IT-05 booking: server price, client money fields ignored, double booking 409 (FR-09) (36.670398ms)
+✔ IT-06 booking: rejects seats from another train and missing passenger details (21.947389ms)
+✔ IT-07 cancel: cancelled booking stays in history after its seat is re-booked (FR-10/FR-11) (1544.525038ms)
+✔ IT-08 ownership: a passenger cannot view or cancel someone else's booking (25.023552ms)
+✔ IT-09 rbac: passengers blocked from admin APIs; journey delete is Super-Admin only (FR-17/FR-20) (31.24016ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2141.430101

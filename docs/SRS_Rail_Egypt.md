@@ -2,7 +2,7 @@
 
 # Rail Egypt — Online Railway Ticket Booking System
 
-**Version 1.6 — Final**
+**Version 1.7 — Final**
 
 ---
 
@@ -12,7 +12,7 @@
 | **Project Title** | Rail Egypt — Online Railway Ticket Booking System |
 | **Document Status** | Final (baseline for implementation, testing and assessment) |
 | **Submission Date** | December 2026 |
-| **Companion Documents** | [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [TEST_PLAN.md](TEST_PLAN.md) · [contracts.md](contracts.md) · [diagrams/](diagrams/README.md) |
+| **Companion Documents** | [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [testing/](testing/README.md) · [contracts.md](contracts.md) · [diagrams/](diagrams/README.md) |
 
 ---
 
@@ -37,7 +37,7 @@
 
 This document is the Software Requirements Specification (SRS) for the **Rail Egypt** system. It defines the functional and non-functional requirements of the system completely, consistently and unambiguously. It is the agreed basis between the development team and the project stakeholders and the primary reference for design, implementation and testing.
 
-This document describes **what** the system shall do. Design detail (module structure, deployment, security controls) is kept in the companion documents [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md); test cases are kept in [TEST_PLAN.md](TEST_PLAN.md).
+This document describes **what** the system shall do. Design detail (module structure, deployment, security controls) is kept in the companion documents [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md); test plans, test cases and results are kept in [testing/](testing/README.md) (summary in Section 11).
 
 ### 1.2 Target Users
 
@@ -61,6 +61,7 @@ This document describes **what** the system shall do. Design detail (module stru
 | 1.4 | December 2026 | All members | **Final.** Merged the v1.3 PDF wording; verified every requirement against the delivered code. Added FR-21 (password reset), FR-22 (smart route planner), FR-23 (delay prediction and heatmap), FR-24 (admin booking oversight); every FR now states priority, actor, access and acceptance criteria. Corrected: API base URL, response envelope, search filters and time slots, OTP resend (HTTP 429), double-booking key (`seat_id, journey_id, active_flag`), 14-digit national IDs, 10-seat limit, bookable-journey rule, passenger cancellation of upcoming trips only, journey update scope, account deletion scope. Added security, availability and maintainability NFRs (helmet, rate limiting, health check, Docker, automated tests). Added architecture, deployment, use case, class and sequence diagrams (with scenarios); traceability matrix. |
 | 1.5 | December 2026 | All members | Merged the second development stream. Added FR-25 (journey assistant) with SF-26, UO-32 and the chat rate limit in NFR-S08. Extended FR-10 (expected delay and operator cancellation on upcoming trips, notification bell), FR-22 (search replay, live re-planning, per-leg price and seats, model information panel, hour slider for the heatmap) and FR-24 (correcting one ticket keeps the booking total and status consistent). Added `price_per_seat` to journey details, the dashboard breakdowns and the *Departed* label (FR-17, FR-19). Updated the use case, class, sequence (Scenario 7) and architecture diagrams. |
 | 1.6 | December 2026 | All members | Benchmarked five route-search algorithms on the real timetable and three generated networks (§6.3, [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md)); the planner now uses one McRAPTOR Pareto search (FR-22) and lists all best trade-offs. Added NFR-P06. Separate password-reset code (FR-21), overlap check when a cancelled journey is restored (FR-17), seat details in the ticket QR code (FR-12), editing carriages and routes (FR-14, FR-16), Secure cookie in Docker. Arrived journeys are marked `completed` automatically (FR-17). |
+| 1.7 | December 2026 | All members | Added Section 11, *Verification and Testing*: test levels and techniques, results (104 automated cases), coverage, measured NFR-P01 … P04, defect summary and exit criteria; Appendix E now names the test cases for each requirement. The testing documents are in [testing/](testing/README.md). |
 
 ---
 
@@ -100,7 +101,7 @@ The purpose of the **Rail Egypt** software system is to provide a web-based plat
 - Real-time GPS-based train tracking
 - Integration with third-party payment gateways (payment is simulated)
 - Mobile native applications
-- Per-carriage-class dynamic pricing (planned; see Section 11, EV-09)
+- Per-carriage-class dynamic pricing (planned; see Section 12, EV-09)
 - Booking all legs of a multi-leg smart-route trip in one transaction (each leg is booked separately; see EV-11)
 
 ### 2.3 Overview
@@ -113,10 +114,11 @@ The purpose of the **Rail Egypt** software system is to provide a web-based plat
 - **Section 8** specifies interface requirements (user, software, communication).
 - **Section 9** defines non-functional requirements.
 - **Section 10** contains the UML system models and diagrams.
-- **Section 11** discusses anticipated system evolution.
-- **Section 12** presents the project time plan and milestones.
-- **Section 13** contains the appendices (API reference, pricing, data model, seed data, traceability).
-- **Section 14** lists all references.
+- **Section 11** describes how the system was verified and tested.
+- **Section 12** discusses anticipated system evolution.
+- **Section 13** presents the project time plan and milestones.
+- **Section 14** contains the appendices (API reference, pricing, data model, seed data, traceability).
+- **Section 15** lists all references.
 
 ---
 
@@ -354,7 +356,7 @@ The Smart Route Planner (FR-22) needs, for every request, the best journey under
 
 ## 7. System Functional Requirements
 
-Every requirement below is numbered, has a priority (**Must** = required for acceptance, **Should** = important, delivered; **Could** = desirable extension, delivered), names its actor and access rule, and lists acceptance criteria that can be checked by a test. All endpoints are relative to the API base URL (Section 8.3); all responses use the envelope `{ success, message, data }` unless stated otherwise. Validation failures return **400**, a missing or invalid session **401**, a role violation **403**, a missing resource **404**, a uniqueness or state conflict **409**, and an exceeded rate limit **429**. Requirement-to-test mapping: Appendix E and [TEST_PLAN.md](TEST_PLAN.md).
+Every requirement below is numbered, has a priority (**Must** = required for acceptance, **Should** = important, delivered; **Could** = desirable extension, delivered), names its actor and access rule, and lists acceptance criteria that can be checked by a test. All endpoints are relative to the API base URL (Section 8.3); all responses use the envelope `{ success, message, data }` unless stated otherwise. Validation failures return **400**, a missing or invalid session **401**, a role violation **403**, a missing resource **404**, a uniqueness or state conflict **409**, and an exceeded rate limit **429**. Requirement-to-test mapping: Appendix E and [TRACEABILITY_MATRIX.md](testing/TRACEABILITY_MATRIX.md).
 
 | Group | Requirements |
 |-------|--------------|
@@ -805,7 +807,7 @@ Details of each control and its threat are in [SECURITY.md](SECURITY.md).
 | NFR-M02 | Schema changes shall be applied through versioned, re-runnable migration scripts (no ad-hoc manual changes) |
 | NFR-M03 | Environment-specific configuration (database credentials, JWT secret, API keys, pricing rates, AI URL) shall live in environment variables, never in source code |
 | NFR-M04 | Every API response shall follow a consistent JSON structure with a `success` boolean and a `message` string, data under `data` (Section 8.3) |
-| NFR-M05 | The backend shall have automated tests runnable with `npm test` (unit tests for the route planner and its controller) and an HTTP integration suite for the main API flows *(added v1.4)* |
+| NFR-M05 | The backend shall have automated tests runnable with `npm test` (unit tests for the validators, one-time codes, pricing, booking rules, route planner and journey assistant), an HTTP integration suite for the main API flows, and a browser end-to-end suite for the main user flows (`e2e/`) *(added v1.4, extended v1.7)* |
 
 ### 9.7 Portability Requirements
 
@@ -983,7 +985,80 @@ A **scenario** is one path through a use case. Each scenario below is written as
 
 ---
 
-## 11. System Evolution
+## 11. Verification and Testing *(added v1.7)*
+
+This section summarises how the requirements in Sections 7 and 9 were verified. The full testing documents are in [testing/](testing/README.md):
+
+- the test plan;
+- every test case with its result;
+- the traceability matrix;
+- the defect log;
+- the test summary report;
+- the UAT checklist;
+- run logs, screenshots and coverage reports.
+
+### 11.1 Test Levels and Techniques
+
+| Level | What it checks | Tool | Cases |
+|---|---|---|---|
+| Unit | One module alone, with no database: validators, one-time codes, pricing, booking rules, error handling, route planner, journey assistant | `node:test` (`backend/tests`) | 83 |
+| Integration | HTTP route → middleware → controller → repository → MySQL, on the seeded database | `node:test` + `fetch` | 9 |
+| System (E2E) | The main flows in a real browser: register → sign in → search → book → ticket QR → cancel; admin adds a journey; a passenger is refused the admin panel; search page speed (NFR-P03) | Playwright, Chromium (`e2e/`) | 9 |
+| System (performance) | NFR-P01, P02 and P04 against the running stack | Load script (`backend/benchmarks/nfr-load.js`) | 3 |
+| Acceptance | Scenarios 1–7, the administration screens, e-mail flows, usability times, other browsers | UAT checklist, signed by team members | 17 items |
+
+Test inputs were chosen with named black-box techniques, and the technique is written in each test's name:
+
+- **Equivalence partitioning:** e.g. one invalid class per broken password rule.
+- **Boundary value analysis:**
+  - 0, 1, 10 and 11 seats per booking;
+  - national IDs of 13, 14 and 15 digits;
+  - a one-time code 1 ms before, at and after its expiry;
+  - the 500-seat journey in NFR-P01.
+- **Decision tables:**
+  - booking allowed = journey status × departure time × train status;
+  - cancellation allowed = booking state × requester × departure;
+  - access = role × guard.
+- **State transitions:** a journey becomes completed after arrival; a booking goes from confirmed to cancelled.
+- **Back-to-back testing:** McRAPTOR against the reference Time-Expanded Dijkstra.
+
+White-box coverage was measured with c8. Static testing consisted of code review and two audits of the code against this SRS.
+
+### 11.2 Results
+
+| Measure | Result |
+|---|---|
+| Automated test cases | **104 run, 104 passed, 0 failed** (13 Dec 2026) |
+| Backend line / branch coverage, unit + integration | **86.7 % / 82.3 %**. Business-rule modules: 100 % lines under unit tests alone |
+| Defects recorded | 25 (4 critical, 17 major, 4 minor), **all closed**. Each one names the test case that now guards it |
+| Requirements traced | 25 of 25 FRs have passing automated tests or a UAT item. 14 FRs are fully verified by automated tests, 6 partly, and 5 (administration screens) by UAT only |
+
+**Measured performance** (Docker stack on one machine; 500-seat journey; ten concurrent passenger sessions):
+
+| Requirement | Limit | Worst measured | Result |
+|---|---|---|---|
+| NFR-P01 Seat availability, up to 500 seats | 2 s | 87 ms (10 sessions at once) | Pass |
+| NFR-P02 Booking transaction | 3 s | 10 ms | Pass |
+| NFR-P03 Search results render after the data; no requests for filter, sort or paging | 2 s; 0 requests | 44 ms; 0 requests | Pass |
+| NFR-P04 10 concurrent booking sessions, no degradation or deadlock | No 5xx; every request answered within NFR-P02 | 100 / 100 booked, p95 64 ms; in 10 same-seat races exactly one booking won each time; 0 server errors | Pass |
+
+### 11.3 Exit Criteria
+
+Testing is complete when all of the following hold:
+
+- all automated cases pass;
+- every *Must* requirement is traced;
+- NFR-P01 to P04 are within their limits;
+- no critical or major defect is open;
+- the business-rule modules have 100 % line coverage;
+- backend line coverage is at least 80 %;
+- the UAT checklist is signed by at least two members.
+
+The first six criteria are met (see the [Test Summary Report](testing/TEST_SUMMARY_REPORT.md)). The UAT sign-off is the last step before acceptance.
+
+---
+
+## 12. System Evolution
 
 **Current Assumptions:**
 - Payment processing is simulated
@@ -1020,9 +1095,9 @@ A **scenario** is one path through a use case. Each scenario below is written as
 
 ---
 
-## 12. Time Plan
+## 13. Time Plan
 
-### 12.1 Work Breakdown Structure
+### 13.1 Work Breakdown Structure
 
 | WBS ID | Phase | Tasks | Responsible | Duration |
 |--------|-------|-------|-------------|----------|
@@ -1056,7 +1131,7 @@ A **scenario** is one path through a use case. Each scenario below is written as
 | 5.1 | | Final SRS and report compilation | Member 1 | Week 13 |
 | 5.2 | | Review and submission | All | Week 13 |
 
-### 12.2 Gantt Chart
+### 13.2 Gantt Chart
 
 ```
 Week:        1   2   3   4   5   6   7   8   9  10  11  12  13
@@ -1078,7 +1153,7 @@ Documentation                                            ████
 Milestones:  M1          M2                      M3      M4  M5
 ```
 
-### 12.3 Milestones
+### 13.3 Milestones
 
 | # | Milestone | Target Date | Deliverable |
 |---|-----------|-------------|-------------|
@@ -1090,7 +1165,7 @@ Milestones:  M1          M2                      M3      M4  M5
 
 ---
 
-## 13. Appendices
+## 14. Appendices
 
 ### Appendix A — Complete API Endpoint Reference
 
@@ -1232,40 +1307,40 @@ The login page offers one-click demo buttons for the passenger and admin views.
 
 ### Appendix E — Requirements Traceability
 
-Each functional requirement is traced to its user objectives, system functions, implementing code and verification. Test cases, their IDs and results are maintained in [TEST_PLAN.md](TEST_PLAN.md) (sections named below); automated suites are in `backend/tests/`.
+Each functional requirement is traced to its user objectives, system functions, implementing code and the test cases that verify it. Test case IDs: **UT** unit, **IT** integration, **E2E** end-to-end, **PERF** performance, **UAT** acceptance. Their results are in [TEST_CASES.md](testing/TEST_CASES.md); the full matrix, including every NFR, is [TRACEABILITY_MATRIX.md](testing/TRACEABILITY_MATRIX.md).
 
-| FR | User Objectives | System Functions | Implemented in (backend) | Verified by (TEST_PLAN.md area / automated) |
+| FR | User Objectives | System Functions | Implemented in (backend) | Verified by (test cases) |
 |----|----|----|----|----|
-| FR-01 | UO-02 | SF-01 | `auth.controller.register` | Auth & Account; integration |
-| FR-02 | UO-03 | SF-02 | `auth.controller.login`, `utils/auth` | Auth & Account; integration |
-| FR-03 | UO-15 | SF-02 | `auth.controller.logout` | Auth & Account |
-| FR-04 | UO-04 | SF-03 | `auth.controller.verifyOTP / generateOTPCode` | Auth & Account |
-| FR-05 | UO-12, UO-14 | SF-04 | `auth.controller.*Profile / deleteAccount` | Auth & Account |
-| FR-06 | UO-13 | SF-04 | `auth.controller.changePassword` | Auth & Account |
-| FR-07 | UO-05 | SF-05 | `journey.repository.searchJourneys`, `SearchResultsPage` | Search & Seat Map; integration |
-| FR-08 | UO-06 | SF-06 | `journey.repository.retrieveJourneySeats` | Search & Seat Map |
-| FR-09 | UO-07, UO-08 | SF-07, SF-08, SF-09, SF-22 | `booking.controller.createBookingHandler`, `booking.repository.createBookingWithTickets` | Booking & Pricing; integration |
-| FR-10 | UO-09 | SF-10 | `booking.repository.retrieveBookingHistoryForUser` | My Bookings, Ticket, Cancel |
-| FR-11 | UO-10, UO-24 | SF-11 | `booking.controller.cancelBookingHandler` | My Bookings, Ticket, Cancel; integration |
-| FR-12 | UO-11 | SF-12 | `booking.repository.retrieveBookingTickets`, `BookingDetailsPage` | My Bookings, Ticket, Cancel |
-| FR-13 | UO-18, UO-27 | SF-13 | `train.controller` | Admin |
-| FR-14 | UO-19 | SF-14 | `carriage.controller`, `carriage.repository.createCarriageWithSeats` | Admin |
-| FR-15 | UO-20 | SF-15 | `station.controller` | Admin |
-| FR-16 | UO-21 | SF-16 | `route.controller` | Admin |
-| FR-17 | UO-22, UO-26 | SF-17 | `journey.controller` | Admin |
-| FR-18 | UO-23, UO-31 | SF-18 | `users.controller` | Admin |
-| FR-19 | UO-17 | SF-20 | `DashboardPage`, report repositories | Admin |
-| FR-20 | all | SF-21 | `authMiddleware.protect`, `roleMiddleware` | Admin; Security & Error Handling; integration |
-| FR-21 | UO-28 | SF-23 | `auth.controller.forgotPassword / resetPassword` | Auth & Account |
-| FR-22 | UO-29 | SF-24 | `routePlanner.controller`, `routePlanner.service` | Smart Route + AI; unit (`routePlanner*.test.js`) |
-| FR-23 | UO-30 | SF-25 | `aiDelay.service`, `ai-service/app.py` | Smart Route + AI; unit |
-| FR-24 | UO-24 | SF-19 | `booking.controller.getBookingHistory`, `ticket.repository.updateTicketStatus`, `admin/BookingsPage` | Admin |
-| FR-25 | UO-32 | SF-26 | `chatbot.controller`, `services/chatbot/*` | unit (`chatbot.test.js`) |
-| NFR-S01–S14 | — | — | see [SECURITY.md](SECURITY.md) | Security & Error Handling |
+| FR-01 | UO-02 | SF-01 | `auth.controller.register` | UT-VAL-01…10; IT-03; E2E-01; UAT-01 |
+| FR-02 | UO-03 | SF-02 | `auth.controller.login`, `utils/auth` | UT-AUTH-06; IT-02; E2E-02 |
+| FR-03 | UO-15 | SF-02 | `auth.controller.logout` | UT-AUTH-07; E2E-02 |
+| FR-04 | UO-04 | SF-03 | `auth.controller.verifyOTP / generateOTPCode`, `utils/codes` | UT-AUTH-01…05; IT-03; UAT-03 |
+| FR-05 | UO-12, UO-14 | SF-04 | `auth.controller.*Profile / deleteAccount` | UT-AUTH-08; IT-03; UAT-05, 06 |
+| FR-06 | UO-13 | SF-04 | `auth.controller.changePassword` | UT-VAL-06, 07; UAT-05 |
+| FR-07 | UO-05 | SF-05 | `journey.repository.searchJourneys`, `SearchResultsPage` | IT-04; E2E-03, E2E-09 |
+| FR-08 | UO-06 | SF-06 | `journey.repository.retrieveJourneySeats` | IT-04; E2E-04; PERF-01 |
+| FR-09 | UO-07, UO-08 | SF-07, SF-08, SF-09, SF-22 | `booking.controller.createBookingHandler`, `services/bookingRules`, `booking.repository.createBookingWithTickets` | UT-BKG-01…07; UT-PRC-01…06; IT-05, 06; E2E-04; PERF-02, 04 |
+| FR-10 | UO-09 | SF-10 | `booking.repository.retrieveBookingHistoryForUser` | IT-07; E2E-06 |
+| FR-11 | UO-10, UO-24 | SF-11 | `booking.controller.cancelBookingHandler`, `services/bookingRules.assertCancellable` | UT-BKG-08, 09; IT-07, 08; E2E-06 |
+| FR-12 | UO-11 | SF-12 | `booking.repository.retrieveBookingTickets`, `BookingDetailsPage` | IT-07, 08; E2E-05 |
+| FR-13 | UO-18, UO-27 | SF-13 | `train.controller` | UAT-07 |
+| FR-14 | UO-19 | SF-14 | `carriage.controller`, `carriage.repository.createCarriageWithSeats` | UAT-08 |
+| FR-15 | UO-20 | SF-15 | `station.controller` | UAT-09 |
+| FR-16 | UO-21 | SF-16 | `route.controller` | UAT-10 |
+| FR-17 | UO-22, UO-26 | SF-17 | `journey.controller` | UT-BKG-06; UT-JRN-01, 02; IT-09; E2E-07; UAT-11 |
+| FR-18 | UO-23, UO-31 | SF-18 | `users.controller` | IT-09; UAT-12 |
+| FR-19 | UO-17 | SF-20 | `DashboardPage`, report repositories | UAT-13 |
+| FR-20 | all | SF-21 | `authMiddleware.protect`, `roleMiddleware` | UT-AUTH-09; IT-04, 08, 09; E2E-08 |
+| FR-21 | UO-28 | SF-23 | `auth.controller.forgotPassword / resetPassword`, `utils/codes` | UT-AUTH-01…04; UAT-04 |
+| FR-22 | UO-29 | SF-24 | `routePlanner.controller`, `routePlanner.service` | UT-RP-01…15; UT-RPC-01…04; UT-RAP-01…05; UAT-14 |
+| FR-23 | UO-30 | SF-25 | `aiDelay.service`, `ai-service/app.py` | UT-RP-08; UT-RPC-05, 06; UAT-14 |
+| FR-24 | UO-24 | SF-19 | `booking.controller.getBookingHistory`, `ticket.repository.updateTicketStatus`, `admin/BookingsPage` | IT-08, 09; UAT-15 |
+| FR-25 | UO-32 | SF-26 | `chatbot.controller`, `services/chatbot/*` | UT-CHAT-01…17; UAT-16 |
+| NFR-P01 … PO03 | — | — | see [TRACEABILITY_MATRIX.md](testing/TRACEABILITY_MATRIX.md) §2 and [SECURITY.md](SECURITY.md) | PERF-01 … 04; UT-AUTH, UT-ERR, IT-01, 02 |
 
 ---
 
-## 14. References
+## 15. References
 
 1. Sommerville, I. (2016). *Software Engineering* (10th ed.). Pearson Education.
 2. Pressman, R. S., & Maxim, B. R. (2020). *Software Engineering: A Practitioner's Approach* (9th ed.). McGraw-Hill Education.

@@ -47,7 +47,7 @@ const WEIGHTINGS = [
     { time: 0.3, price: 1.7, delay: 4.2, transfer: 50 },
 ];
 
-test('Pareto search gives the same best cost as Time-Expanded Dijkstra for every weighting', () => {
+test('UT-RAP-01 [B2B] Pareto search gives the same best cost as Time-Expanded Dijkstra for every weighting', () => {
     let compared = 0;
     let found = 0;
     for (let seed = 1; seed <= 12; seed++) {
@@ -74,7 +74,7 @@ test('Pareto search gives the same best cost as Time-Expanded Dijkstra for every
     assert.ok(found > compared / 4, `enough queries had a route (${found}/${compared})`);
 });
 
-test('No option in the Pareto set is beaten on all four criteria by another', () => {
+test('UT-RAP-02 No option in the Pareto set is beaten on all four criteria by another', () => {
     const { journeys, delays } = randomTimetable(42, 6, 140);
     const timetable = buildTimetable(journeys, delays);
     let largest = 0;
@@ -92,7 +92,7 @@ test('No option in the Pareto set is beaten on all four criteria by another', ()
     assert.ok(largest > 1, 'some destination has a real trade-off to check');
 });
 
-test('Changes of train respect the wait window, the transfer limit and the no-U-turn rule', () => {
+test('UT-RAP-03 Changes of train respect the wait window, the transfer limit and the no-U-turn rule', () => {
     const { journeys, delays } = randomTimetable(7, 5, 160);
     const timetable = buildTimetable(journeys, delays);
     for (let destination = 2; destination <= 5; destination++) {
@@ -108,7 +108,7 @@ test('Changes of train respect the wait window, the transfer limit and the no-U-
     }
 });
 
-test('Target pruning changes the work, not the answer', () => {
+test('UT-RAP-04 Target pruning changes the work, not the answer', () => {
     const { journeys, delays } = randomTimetable(3, 7, 200);
     const timetable = buildTimetable(journeys, delays);
     const key = (o) => `${o.time}|${o.price.toFixed(2)}|${o.delay.toFixed(1)}|${o.transfers}`;
@@ -120,6 +120,6 @@ test('Target pruning changes the work, not the answer', () => {
     }
 });
 
-test('weightedCost scores the four criteria linearly', () => {
+test('UT-RAP-05 weightedCost scores the four criteria linearly', () => {
     assert.equal(weightedCost({ time: 100, price: 50, delay: 10, transfers: 1 }, { time: 1, price: 2, delay: 3, transfer: 4 }), 234);
 });

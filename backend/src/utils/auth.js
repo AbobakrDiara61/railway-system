@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import { randomInt } from 'node:crypto';
 
 // PDF §8.3: JWT in an HTTP-only, SameSite=Strict cookie named accessToken.
 export const AUTH_COOKIE = 'accessToken';
@@ -38,9 +37,6 @@ export const startSession = (res, user) => {
 };
 
 export const endSession = (res) => res.clearCookie(AUTH_COOKIE, cookieOptions);
-
-/** Cryptographically random 6-digit code (FR-04 OTP, password reset). */
-export const generateCode = () => String(randomInt(100000, 1000000));
 
 /** The user as the client may see it: never hashes or OTP secrets (NFR-S01). */
 export const toPublicUser = ({ password_hash, OTPCode, OTPCodeExpiryDate, ResetCode, ResetCodeExpiryDate, ...user }) => ({

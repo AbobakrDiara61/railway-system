@@ -10,7 +10,7 @@ import { badRequest } from '../src/utils/httpError.js';
 
 // The assistant is tested with injected data, so nothing here touches the database.
 after(async () => {
-    await pool.end();
+    await pool.end().catch(() => {}); // unit tests need no database: ignore a pool that never connected
 });
 
 // ── fake application data ──────────────────────────────────────────────────
@@ -121,7 +121,7 @@ const ask = (service, message, userId = 1, role = 'passenger') =>
 const matchStation = createStationMatcher(STATIONS);
 const NOW = new Date('2026-12-11T21:00:00');
 
-test('station names match by city, station name and common spellings', () => {
+test('UT-CHAT-01 station names match by city, station name and common spellings', () => {
     const cities = (text) => matchStation(text.toLowerCase()).map((m) => m.station.city);
     assert.deepEqual(cities('routes from sidi gaber to bani-suef'), ['Alexandria', 'Beni Suef']);
     assert.deepEqual(cities('from alex to aswan'), ['Alexandria', 'Aswan']);
@@ -131,7 +131,7 @@ test('station names match by city, station name and common spellings', () => {
     assert.deepEqual(cities('no stations here'), []);
 });
 
-test('dates, priorities and hours are read from plain phrases', () => {
+test('UT-CHAT-02 dates, priorities and hours are read from plain phrases', () => {
     assert.equal(parseDate('tomorrow', NOW), '2026-12-12');
     assert.equal(parseDate('on 2026-12-14', NOW), '2026-12-14');
     assert.equal(parseDate('next week', NOW), '2026-12-18');
@@ -154,7 +154,7 @@ test('dates, priorities and hours are read from plain phrases', () => {
     assert.equal(parsed.route.priority, 'cheapest');
 });
 
-test('one station takes the other end from the previous question', () => {
+test('UT-CHAT-03 one station takes the other end from the previous question', () => {
     const context = { route: { from: { city: 'Cairo' }, to: { city: 'Aswan' }, date: '2026-12-12' } };
     const luxor = parseMessage('what about from Luxor?', { matchStation, now: NOW, context });
     assert.equal(luxor.route.from.city, 'Luxor');
@@ -167,7 +167,7 @@ test('one station takes the other end from the previous question', () => {
     assert.equal(toOnly.intent, 'schedule');
 });
 
-test('phrases map to the intended tool', () => {
+test('UT-CHAT-04 phrases map to the intended tool', () => {
     const intentOf = (message) =>
         parseMessage(message, { matchStation, now: NOW, context: { route: { from: { city: 'Cairo' }, to: { city: 'Aswan' } } } }).intent;
     assert.equal(intentOf('why is the safest route recommended?'), 'explain_route');
@@ -184,7 +184,7 @@ test('phrases map to the intended tool', () => {
 
 // ── tools ──────────────────────────────────────────────────────────────────
 
-test('a route question answers from the planner and links to it', async () => {
+test('UT-CHAT-05 a route question answers from the planner and links to it', async () => {
     const { service, calls } = makeService();
     const result = await ask(service, 'Routes from Cairo to Aswan tomorrow');
 
@@ -197,7 +197,7 @@ test('a route question answers from the planner and links to it', async () => {
     assert.equal(result.links[0].to, '/smart-route?from=1&to=11&date=2026-12-12');
 });
 
-test('a follow-up reuses the stations and date of the previous question', async () => {
+test('UT-CHAT-06 a follow-up reuses the stations and date of the previous question', async () => {
     const { service, calls } = makeService();
     await ask(service, 'Routes from Cairo to Aswan tomorrow');
     const result = await ask(service, 'what about the cheapest?');
@@ -209,7 +209,7 @@ test('a follow-up reuses the stations and date of the previous question', async 
     assert.equal(result.links[1].to, '/smart-route?from=1&to=11&date=2026-12-12&priority=cheapest');
 });
 
-test('"why" explains the recommended option with the planner explanation', async () => {
+test('UT-CHAT-07 "why" explains the recommended option with the planner explanation', async () => {
     const { service } = makeService();
     await ask(service, 'routes from Cairo to Aswan');
     const result = await ask(service, 'why is the safest route recommended?');
@@ -219,7 +219,7 @@ test('"why" explains the recommended option with the planner explanation', async
     assert.match(result.reply, /Fastest: 550 minutes/);
 });
 
-test('schedule answers list direct trains with status and expected delay', async () => {
+test('UT-CHAT-08 schedule answers list direct trains with status and expected delay', async () => {
     const { service } = makeService();
     const result = await ask(service, 'next trains from Cairo to Luxor');
 
@@ -230,7 +230,7 @@ test('schedule answers list direct trains with status and expected delay', async
     assert.doesNotMatch(result.reply, /05:30–07:30 T008[^\n]*seats free/);
 });
 
-test('a delay question without stations uses the heatmap', async () => {
+test('UT-CHAT-09 a delay question without stations uses the heatmap', async () => {
     const { service } = makeService();
     const result = await ask(service, 'which routes are most delayed at 8?');
 
@@ -239,7 +239,7 @@ test('a delay question without stations uses the heatmap', async () => {
     assert.match(result.reply, /Tanta - Mansoura about 45 min/);
 });
 
-test('bookings shown are the signed-in passenger\'s own only', async () => {
+test('UT-CHAT-10 bookings shown are the signed-in passenger\'s own only', async () => {
     const { service } = makeService();
     const mine = await ask(service, 'show my bookings', 1);
     assert.equal(mine.tool, 'my_bookings');
@@ -255,7 +255,7 @@ test('bookings shown are the signed-in passenger\'s own only', async () => {
     assert.match(theirs.reply, /CANCELLED/);
 });
 
-test('a passenger is warned about delays and cancellations on upcoming trips', async () => {
+test('UT-CHAT-11 a passenger is warned about delays and cancellations on upcoming trips', async () => {
     const { service } = makeService();
     const delayed = await ask(service, 'will my train be delayed?', 1);
     assert.equal(delayed.tool, 'my_trips_delay');
@@ -266,7 +266,7 @@ test('a passenger is warned about delays and cancellations on upcoming trips', a
     assert.match(cancelled.reply, /#99 .*journey CANCELLED/);
 });
 
-test('system figures are refused to passengers and given to administrators', async () => {
+test('UT-CHAT-12 system figures are refused to passengers and given to administrators', async () => {
     const { service } = makeService();
     const denied = await ask(service, 'system overview', 1, 'passenger');
     assert.equal(denied.denied, true);
@@ -278,7 +278,7 @@ test('system figures are refused to passengers and given to administrators', asy
     assert.equal((await ask(service, 'system overview', 4, 'super_admin')).denied, undefined);
 });
 
-test('general questions and unrecognised messages get useful answers', async () => {
+test('UT-CHAT-13 general questions and unrecognised messages get useful answers', async () => {
     const { service } = makeService();
     const direct = await ask(service, 'what is the difference between direct and multi-segment journeys?');
     assert.equal(direct.tool, 'direct_vs_transfer');
@@ -294,7 +294,7 @@ test('general questions and unrecognised messages get useful answers', async () 
     assert.match(vague.reply, /Tell me both stations/);
 });
 
-test('what the planner refuses is passed on as its own message', async () => {
+test('UT-CHAT-14 what the planner refuses is passed on as its own message', async () => {
     const service = createChatbotService({
         data: {
             stations: async () => STATIONS,
@@ -309,7 +309,7 @@ test('what the planner refuses is passed on as its own message', async () => {
     assert.equal(result.reply, 'Travel date cannot be in the past');
 });
 
-test('a tool that changes data runs only after an explicit confirmation', async () => {
+test('UT-CHAT-15 a tool that changes data runs only after an explicit confirmation', async () => {
     let runs = 0;
     const writing = {
         ...TOOLS,
@@ -341,7 +341,7 @@ test('a tool that changes data runs only after an explicit confirmation', async 
     assert.equal(runs, 1);
 });
 
-test('one passenger\'s conversation is not visible to another', async () => {
+test('UT-CHAT-16 one passenger\'s conversation is not visible to another', async () => {
     const { service } = makeService();
     await ask(service, 'routes from Cairo to Aswan', 1);
     const other = await ask(service, 'what about the cheapest?', 2);
@@ -359,7 +359,7 @@ function mockRes() {
     };
 }
 
-test('the chat handler validates the request before the assistant sees it', async () => {
+test('UT-CHAT-17 the chat handler validates the request before the assistant sees it', async () => {
     const seen = [];
     const { chatHandler } = createChatbotController({
         handle: async (args) => {

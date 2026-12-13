@@ -1,0 +1,13 @@
+{
+  "name": "rail-egypt-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end (system) tests for Rail Egypt, run against the Docker stack",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

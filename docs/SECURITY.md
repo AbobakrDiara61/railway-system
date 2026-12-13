@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Requirements | SRS v1.3: NFR-S01..S07, C-02, C-03, C-04, C-06, C-07 |
-| Related | `docs/ARCHITECTURE.md` (ADR-06 cookie JWT, ADR-07 server pricing, ADR-08 double booking, ADR-09 error handling), `docs/TEST_PLAN.md` §G |
+| Related | `docs/ARCHITECTURE.md` (ADR-06 cookie JWT, ADR-07 server pricing, ADR-08 double booking, ADR-09 error handling), `docs/testing/TEST_CASES.md` (UT-AUTH, UT-ERR, IT-02, IT-08, IT-09) |
 | Code baseline | branch `dev`, December 2026 |
 | Status | Course project / demo deployment. Not hardened for production — see §11. |
 
@@ -281,15 +281,15 @@ uses `>=` ranges).
 |---|---|---|---|
 | NFR-S01 / C-02 | bcrypt cost ≥ 10, no plaintext stored/logged | `auth.controller.js` (`BCRYPT_COST = 10`, `hashPassword`), `toPublicUser` strips hash, seed hashes `$2b$10$` | Integration login test asserts `password_hash` is absent from the response; security tests in `backend/tests` check the stored hash format/cost; code review of logging. |
 | NFR-S02 / C-03 | JWT in HttpOnly, SameSite=Strict cookie | `utils/auth.js` (`startSession`, `cookieOptions`) | Integration test "login: … generic 401, no token in the body" (JWT never in the JSON body); security tests check the `Set-Cookie` attributes (`HttpOnly`, `SameSite=Strict`). |
-| NFR-S03 | Parameterised queries | All `queries/*.repository.js` use `?` placeholders; allow-listed dynamic SQL | Security tests send SQL-injection payloads (search filters, login) and expect normal 4xx/empty results; code review (`grep` for string-built SQL, §ARCHITECTURE ADR-05). |
+| NFR-S03 | Parameterised queries | All `queries/*.repository.js` use `?` placeholders; allow-listed dynamic SQL | Code inspection (13 Dec 2026): every value is passed as a `?` parameter; the only text put into SQL is column names from the fixed `PROFILE_FIELDS` list and fixed filter conditions (`users`, `journey`, `chatbot` repositories); see [TRACEABILITY_MATRIX.md](testing/TRACEABILITY_MATRIX.md) |
 | NFR-S04 / C-06 | Role middleware at route level for admin endpoints | `roleMiddleware.js`; `router.use(protect, adminOnly)` / per-route guards | Integration test "rbac: passengers blocked from admin APIs; journey delete is Super-Admin only"; security tests per admin endpoint. |
 | NFR-S05 / C-04 | Server-only prices; client price ignored | `booking.controller.js` + `config/pricing.js` | Integration test "booking: server price, client money fields ignored" (sends `total_amount: 1`; expects `max(10, distance_km × 0.50)`). |
-| NFR-S06 | Strong password rule | `utils/validate.js` (`assertStrongPassword`), client mirror `utils/password.js` | Integration test "register: validates input…" (weak password → 400); security tests cover change / reset password. |
-| NFR-S07 | No internal details in errors | `middlewares/errorHandler.js` | Security tests trigger DB errors/invalid input and assert no stack trace or SQL text in the body; 404 handler returns the envelope. |
+| NFR-S06 | Strong password rule | `utils/validate.js` (`assertStrongPassword`), client mirror `utils/password.js` | UT-VAL-06 (BVA: 7 vs 8 characters), UT-VAL-07 (EP: one class per missing character type), IT-03 (weak password → 400) |
+| NFR-S07 | No internal details in errors | `middlewares/errorHandler.js` | UT-ERR-01 … 04: client errors keep their message, MySQL errors become 4xx without SQL text, unexpected errors return a generic 500, unknown routes 404 |
 | NFR-R02 / C-05 | No double booking | Unique key + row lock (ADR-08) | Integration test "double booking 409"; cancellation test re-books a freed seat. |
 | — | Ownership (IDOR) | `booking.controller.js`, `ticket.controller.js` | Integration test "ownership: a passenger cannot view or cancel someone else's booking". |
 
-Test commands are in `docs/TEST_PLAN.md`.
+Test commands are in `docs/testing/TEST_SUMMARY_REPORT.md` §9.
 
 ---
 
