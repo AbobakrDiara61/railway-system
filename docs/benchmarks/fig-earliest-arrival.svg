@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620" role="img" aria-label="Fastest-arrival search time, by algorithm">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="20" y="30" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#191919">Fastest-arrival search time, by algorithm</text>
+<text x="20" y="52" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#666666">Median per query, whisker to the 95th percentile, log scale. All four returned the same arrival on every query.</text>
+<line x1="250" x2="250" y1="78" y2="590" stroke="#e6e6e6"/><text x="250" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">0.1 µs</text>
+<line x1="321.42857142857144" x2="321.42857142857144" y1="78" y2="590" stroke="#e6e6e6"/><text x="321.42857142857144" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">1 µs</text>
+<line x1="392.8571428571429" x2="392.8571428571429" y1="78" y2="590" stroke="#e6e6e6"/><text x="392.8571428571429" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">10 µs</text>
+<line x1="464.2857142857143" x2="464.2857142857143" y1="78" y2="590" stroke="#e6e6e6"/><text x="464.2857142857143" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">100 µs</text>
+<line x1="535.7142857142858" x2="535.7142857142858" y1="78" y2="590" stroke="#e6e6e6"/><text x="535.7142857142858" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">1 ms</text>
+<line x1="607.1428571428571" x2="607.1428571428571" y1="78" y2="590" stroke="#e6e6e6"/><text x="607.1428571428571" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">10 ms</text>
+<line x1="678.5714285714286" x2="678.5714285714286" y1="78" y2="590" stroke="#e6e6e6"/><text x="678.5714285714286" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">100 ms</text>
+<line x1="750" x2="750" y1="78" y2="590" stroke="#e6e6e6"/><text x="750" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">1 s</text>
+<text x="20" y="92" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">Real · 17 stations, 410 trips</text>
+<text x="240" y="116" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-expanded Dijkstra</text>
+<path d="M250 105 h94.04614344075503 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-94.04614344075503 z" fill="#257de0"><title>Time-expanded Dijkstra: median 2.4 µs, p95 0.029 ms</title></path>
+<line x1="348.04614344075503" x2="425.36947619232234" y1="112" y2="112" stroke="#666666" stroke-width="1.5"/><line x1="425.36947619232234" x2="425.36947619232234" y1="107" y2="117" stroke="#666666" stroke-width="1.5"/>
+<text x="433.36947619232234" y="116" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">2.4 µs<tspan fill="#666666"> + 0.540 ms graph build</tspan></text>
+<text x="240" y="140" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-dependent Dijkstra</text>
+<path d="M250 129 h70.09249959879378 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-70.09249959879378 z" fill="#f47230"><title>Time-dependent Dijkstra: median 1.1 µs, p95 0.011 ms</title></path>
+<line x1="324.0924995987938" x2="396.1237729952437" y1="136" y2="136" stroke="#666666" stroke-width="1.5"/><line x1="396.1237729952437" x2="396.1237729952437" y1="131" y2="141" stroke="#666666" stroke-width="1.5"/>
+<text x="404.1237729952437" y="140" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">1.1 µs</text>
+<text x="240" y="164" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">RAPTOR</text>
+<path d="M250 153 h55.12756559165001 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-55.12756559165001 z" fill="#00b894"><title>RAPTOR: median 0.7 µs, p95 5.4 µs</title></path>
+<line x1="309.12756559165" x2="373.7622527865987" y1="160" y2="160" stroke="#666666" stroke-width="1.5"/><line x1="373.7622527865987" x2="373.7622527865987" y1="155" y2="165" stroke="#666666" stroke-width="1.5"/>
+<text x="381.7622527865987" y="164" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.7 µs</text>
+<text x="240" y="188" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">CSA</text>
+<path d="M250 177 h97.00945295785834 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-97.00945295785834 z" fill="#f2a600"><title>CSA: median 2.6 µs, p95 7.8 µs</title></path>
+<line x1="351.00945295785834" x2="385.345915979259" y1="184" y2="184" stroke="#666666" stroke-width="1.5"/><line x1="385.345915979259" x2="385.345915979259" y1="179" y2="189" stroke="#666666" stroke-width="1.5"/>
+<text x="393.345915979259" y="188" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">2.6 µs</text>
+<text x="20" y="220" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">Small · 150 stations, 4,208 trips</text>
+<text x="240" y="244" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-expanded Dijkstra</text>
+<path d="M250 233 h219.11604886386908 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-219.11604886386908 z" fill="#257de0"><title>Time-expanded Dijkstra: median 0.133 ms, p95 0.504 ms</title></path>
+<line x1="473.1160488638691" x2="514.4416285843281" y1="240" y2="240" stroke="#666666" stroke-width="1.5"/><line x1="514.4416285843281" x2="514.4416285843281" y1="235" y2="245" stroke="#666666" stroke-width="1.5"/>
+<text x="522.4416285843281" y="244" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.133 ms<tspan fill="#666666"> + 7.85 ms graph build</tspan></text>
+<text x="240" y="268" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-dependent Dijkstra</text>
+<path d="M250 257 h172.33248905508657 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-172.33248905508657 z" fill="#f47230"><title>Time-dependent Dijkstra: median 0.029 ms, p95 0.087 ms</title></path>
+<line x1="426.33248905508657" x2="459.8688813521766" y1="264" y2="264" stroke="#666666" stroke-width="1.5"/><line x1="459.8688813521766" x2="459.8688813521766" y1="259" y2="269" stroke="#666666" stroke-width="1.5"/>
+<text x="467.8688813521766" y="268" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.029 ms</text>
+<text x="240" y="292" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">RAPTOR</text>
+<path d="M250 281 h148.93484019693886 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-148.93484019693886 z" fill="#00b894"><title>RAPTOR: median 0.014 ms, p95 0.041 ms</title></path>
+<line x1="402.93484019693886" x2="436.61334597167826" y1="288" y2="288" stroke="#666666" stroke-width="1.5"/><line x1="436.61334597167826" x2="436.61334597167826" y1="283" y2="293" stroke="#666666" stroke-width="1.5"/>
+<text x="444.61334597167826" y="292" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.014 ms</text>
+<text x="240" y="316" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">CSA</text>
+<path d="M250 305 h177.636582339725 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-177.636582339725 z" fill="#f2a600"><title>CSA: median 0.035 ms, p95 0.057 ms</title></path>
+<line x1="431.636582339725" x2="447.063700280162" y1="312" y2="312" stroke="#666666" stroke-width="1.5"/><line x1="447.063700280162" x2="447.063700280162" y1="307" y2="317" stroke="#666666" stroke-width="1.5"/>
+<text x="455.063700280162" y="316" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.035 ms</text>
+<text x="20" y="348" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">National · 700 stations, 27,752 trips</text>
+<text x="240" y="372" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-expanded Dijkstra</text>
+<path d="M250 361 h260.5818755114142 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-260.5818755114142 z" fill="#257de0"><title>Time-expanded Dijkstra: median 0.506 ms, p95 2.96 ms</title></path>
+<line x1="514.5818755114142" x2="569.377392471387" y1="368" y2="368" stroke="#666666" stroke-width="1.5"/><line x1="569.377392471387" x2="569.377392471387" y1="363" y2="373" stroke="#666666" stroke-width="1.5"/>
+<text x="577.377392471387" y="372" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.506 ms<tspan fill="#666666"> + 76.5 ms graph build</tspan></text>
+<text x="240" y="396" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-dependent Dijkstra</text>
+<path d="M250 385 h204.80608175458235 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-204.80608175458235 z" fill="#f47230"><title>Time-dependent Dijkstra: median 0.084 ms, p95 0.488 ms</title></path>
+<line x1="458.80608175458235" x2="513.4393897105831" y1="392" y2="392" stroke="#666666" stroke-width="1.5"/><line x1="513.4393897105831" x2="513.4393897105831" y1="387" y2="397" stroke="#666666" stroke-width="1.5"/>
+<text x="521.4393897105831" y="396" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.084 ms</text>
+<text x="240" y="420" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">RAPTOR</text>
+<path d="M250 409 h184.618378966323 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-184.618378966323 z" fill="#00b894"><title>RAPTOR: median 0.044 ms, p95 0.285 ms</title></path>
+<line x1="438.618378966323" x2="496.76493934058755" y1="416" y2="416" stroke="#666666" stroke-width="1.5"/><line x1="496.76493934058755" x2="496.76493934058755" y1="411" y2="421" stroke="#666666" stroke-width="1.5"/>
+<text x="504.76493934058755" y="420" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.044 ms</text>
+<text x="240" y="444" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">CSA</text>
+<path d="M250 433 h231.4445280728171 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-231.4445280728171 z" fill="#f2a600"><title>CSA: median 0.198 ms, p95 0.363 ms</title></path>
+<line x1="485.4445280728171" x2="504.31587883379825" y1="440" y2="440" stroke="#666666" stroke-width="1.5"/><line x1="504.31587883379825" x2="504.31587883379825" y1="435" y2="445" stroke="#666666" stroke-width="1.5"/>
+<text x="512.3158788337983" y="444" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.198 ms</text>
+<text x="20" y="476" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">Large · 2,500 stations, 87,648 trips</text>
+<text x="240" y="500" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-expanded Dijkstra</text>
+<path d="M250 489 h273.91752761272573 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-273.91752761272573 z" fill="#257de0"><title>Time-expanded Dijkstra: median 0.778 ms, p95 7.34 ms</title></path>
+<line x1="527.9175276127257" x2="597.5697461648621" y1="496" y2="496" stroke="#666666" stroke-width="1.5"/><line x1="597.5697461648621" x2="597.5697461648621" y1="491" y2="501" stroke="#666666" stroke-width="1.5"/>
+<text x="605.5697461648621" y="500" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.778 ms<tspan fill="#666666"> + 270 ms graph build</tspan></text>
+<text x="240" y="524" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Time-dependent Dijkstra</text>
+<path d="M250 513 h210.4511491008069 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-210.4511491008069 z" fill="#f47230"><title>Time-dependent Dijkstra: median 0.101 ms, p95 0.504 ms</title></path>
+<line x1="464.4511491008069" x2="514.4296790104842" y1="520" y2="520" stroke="#666666" stroke-width="1.5"/><line x1="514.4296790104842" x2="514.4296790104842" y1="515" y2="525" stroke="#666666" stroke-width="1.5"/>
+<text x="522.4296790104842" y="524" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.101 ms</text>
+<text x="240" y="548" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">RAPTOR</text>
+<path d="M250 537 h181.05939889346928 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-181.05939889346928 z" fill="#00b894"><title>RAPTOR: median 0.039 ms, p95 0.133 ms</title></path>
+<line x1="435.0593988934693" x2="473.18443712642613" y1="544" y2="544" stroke="#666666" stroke-width="1.5"/><line x1="473.18443712642613" x2="473.18443712642613" y1="539" y2="549" stroke="#666666" stroke-width="1.5"/>
+<text x="481.18443712642613" y="548" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.039 ms</text>
+<text x="240" y="572" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">CSA</text>
+<path d="M250 561 h271.93329340056437 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-271.93329340056437 z" fill="#f2a600"><title>CSA: median 0.730 ms, p95 1.22 ms</title></path>
+<line x1="525.9332934005644" x2="541.9303244238795" y1="568" y2="568" stroke="#666666" stroke-width="1.5"/><line x1="541.9303244238795" x2="541.9303244238795" y1="563" y2="573" stroke="#666666" stroke-width="1.5"/>
+<text x="549.9303244238795" y="572" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.730 ms</text>
+</svg>

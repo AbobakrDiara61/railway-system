@@ -109,7 +109,7 @@ flowchart LR
 | Credential storage | bcrypt via `bcryptjs`, cost 10 (C-02, NFR-S01); seed hashes are bcrypt `$2b$10$`; `seedSuperAdmin.js` also uses cost 10. Plaintext never stored or logged. | `auth.controller.js`, `docker/seed.sql`, `backend/scripts/seedSuperAdmin.js` |
 | Login | Email normalised (trim, lower-case); unknown email and wrong password give the identical `401 Invalid email or password`. | `auth.controller.js` (`login`) |
 | Token | JWT HS256, claims `user_id`, `email`, `role`; lifetime `JWT_EXPIRES_IN` (default 30 min), cookie `maxAge` derived from the same value. | `utils/auth.js` (`startSession`) |
-| Transport | Cookie `accessToken`: `HttpOnly`, `SameSite=Strict`, `Secure` when `NODE_ENV=production` (C-03, NFR-S02). A `Bearer` header is also accepted for API clients/tests. | `utils/auth.js`, `authMiddleware.js` |
+| Transport | Cookie `accessToken`: `HttpOnly`, `SameSite=Strict`, `Secure` when `NODE_ENV=production` or `COOKIE_SECURE=true`; Docker Compose sets both (C-03, NFR-S02). A `Bearer` header is also accepted for API clients/tests. | `utils/auth.js`, `authMiddleware.js` |
 | Verification | `jwt.verify(..., { algorithms: ['HS256'] })`; then `SELECT` of the user; missing user → 401. | `authMiddleware.js` |
 | Logout | Server clears the cookie (`endSession`); the SPA then clears its store. | `auth.controller.js` (`logout`), `frontend/src/store/authStore.js` (`signOut`) |
 | Expiry handling in UI | Any 401 outside the auth endpoints → store cleared, toast, redirect to `/login`. | `frontend/src/api/axios.js` |
@@ -239,7 +239,7 @@ Responses use the standard envelope and `RateLimit-*` headers; the SPA shows a t
 | ID | Category | What the system does | Gaps |
 |---|---|---|---|
 | A01 | Broken Access Control | Route-level `protect` + role guards (§6); ownership checks with uniform 404 for bookings/tickets; roles re-read from DB each request; no role-assignment endpoint. | SPA guards are UX only (by design). No per-object checks needed elsewhere — admin data is admin-wide. |
-| A02 | Cryptographic Failures | bcrypt cost 10; HS256 JWT; CSPRNG codes; `Secure` cookie in production; no secrets in responses. | Dev compose runs over HTTP; default JWT secret if not overridden; OTP/reset codes stored in plaintext (short-lived). |
+| A02 | Cryptographic Failures | bcrypt cost 10; HS256 JWT; CSPRNG codes; `Secure` cookie in production; no secrets in responses. | Compose serves plain HTTP on localhost (the Secure cookie is still accepted there; put TLS in front for a real deployment); default JWT secret if not overridden; OTP/reset codes stored in plaintext (short-lived). |
 | A03 | Injection | Parameterised SQL in every repository (NFR-S03); dynamic fragments only from fixed allow-lists; React output escaping; Pydantic validation in the AI service. | — (email templates HTML-escape user names since the hardening fix). |
 | A04 | Insecure Design | Server-side pricing (C-04); DB-level double-booking guard; transactional booking/cancel; booking window and seat-ownership rules; generic auth errors. | Payments simulated (C-07); unverified accounts can book (FR-04 choice); no per-account lockout. |
 | A05 | Security Misconfiguration | helmet, CORS allow-list, `trust proxy` hop count, `X-Powered-By` removed, generic 500s, DB user not root. | Demo default DB passwords (ports are bound to `127.0.0.1` only). |

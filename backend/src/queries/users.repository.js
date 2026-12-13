@@ -59,6 +59,12 @@ export const setOTP = async ({ user_id, OTPCode, OTPCodeExpiryDate }) =>
         [OTPCode, OTPCodeExpiryDate, user_id],
     )).affectedRows;
 
+export const setResetCode = async ({ user_id, ResetCode, ResetCodeExpiryDate }) =>
+    (await execute(
+        `UPDATE users SET ResetCode = ?, ResetCodeExpiryDate = ? WHERE user_id = ?`,
+        [ResetCode, ResetCodeExpiryDate, user_id],
+    )).affectedRows;
+
 export const markVerified = async (user_id) =>
     (await execute(
         `UPDATE users SET is_verified = TRUE, OTPCode = NULL, OTPCodeExpiryDate = NULL WHERE user_id = ?`,

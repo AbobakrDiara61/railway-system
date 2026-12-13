@@ -1,0 +1,970 @@
+{
+  "generatedAt": "2026-12-13T13:59:39.789Z",
+  "machine": {
+    "node": "v24.15.0",
+    "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "cores": 16,
+    "platform": "linux 6.18.33.2-microsoft-standard-WSL2"
+  },
+  "rules": {
+    "maxTransfers": 2,
+    "minTransferMinutes": 15,
+    "maxWaitMinutes": 240
+  },
+  "weightings": {
+    "fastest": {
+      "time": 1,
+      "price": 0,
+      "delay": 0.2,
+      "transfer": 15
+    },
+    "cheapest": {
+      "time": 0.05,
+      "price": 1,
+      "delay": 0,
+      "transfer": 5
+    },
+    "safest": {
+      "time": 0.25,
+      "price": 0,
+      "delay": 2.5,
+      "transfer": 35
+    },
+    "custom": {
+      "time": 0.5,
+      "price": 0.5,
+      "delay": 1,
+      "transfer": 20
+    },
+    "minTime": {
+      "time": 1,
+      "price": 0,
+      "delay": 0,
+      "transfer": 0
+    },
+    "minPrice": {
+      "time": 0,
+      "price": 1,
+      "delay": 0,
+      "transfer": 0
+    }
+  },
+  "networks": [
+    {
+      "key": "real",
+      "name": "Real (demo DB)",
+      "stations": 17,
+      "routes": 40,
+      "lines": null,
+      "trips": 410,
+      "days": 21,
+      "queries": 272,
+      "earliestArrival": {
+        "Time-expanded Dijkstra": {
+          "search": {
+            "median": 0.002358555000000706,
+            "p95": 0.02852151999999933,
+            "mean": 0.0056470012682280175,
+            "n": 272
+          },
+          "prepare": {
+            "median": 0.5403928684210625,
+            "p95": 0.678315787878794,
+            "mean": 0.564315379765075,
+            "n": 272
+          },
+          "agree": 272,
+          "total": 272
+        },
+        "Time-dependent Dijkstra": {
+          "search": {
+            "median": 0.0010896700000012061,
+            "p95": 0.011110479999997551,
+            "mean": 0.002466164166286025,
+            "n": 272
+          },
+          "prepare": null,
+          "agree": 272,
+          "total": 272
+        },
+        "RAPTOR": {
+          "search": {
+            "median": 0.0006726449999996476,
+            "p95": 0.0054034550000005765,
+            "mean": 0.0015899095588234918,
+            "n": 272
+          },
+          "prepare": null,
+          "agree": 272,
+          "total": 272
+        },
+        "CSA": {
+          "search": {
+            "median": 0.002594970000000103,
+            "p95": 0.007849515000002612,
+            "mean": 0.0027038291176472076,
+            "n": 272
+          },
+          "prepare": null,
+          "agree": 272,
+          "total": 272
+        }
+      },
+      "timetableBuild": {
+        "median": 0.1686484796747926,
+        "p95": 0.19842207317074875,
+        "mean": 0.17196840135891228,
+        "n": 20
+      },
+      "fullRequest": {
+        "Current: TE-Dijkstra x6": {
+          "prepare": {
+            "median": 0.5383910810810572,
+            "p95": 0.6039681025640908,
+            "mean": 0.5481476739615958,
+            "n": 272
+          },
+          "search": {
+            "median": 0.01514612500000112,
+            "p95": 0.06373593499999515,
+            "mean": 0.01879321189963528,
+            "n": 272
+          },
+          "total": {
+            "median": 0.5538124979411763,
+            "p95": 0.6451667660526192,
+            "mean": 0.5669408858612309,
+            "n": 272
+          },
+          "agree": 272,
+          "queries": 272,
+          "work": {
+            "nodes": 821.0000000000031,
+            "edges": 646.5882352941184
+          }
+        },
+        "TD-Dijkstra x6 (no graph)": {
+          "prepare": {
+            "median": 0.16462273846154857,
+            "p95": 0.20535556249998876,
+            "mean": 0.17348362259831185,
+            "n": 272
+          },
+          "search": {
+            "median": 0.002091385000003356,
+            "p95": 0.011031459999994695,
+            "mean": 0.003192177113970362,
+            "n": 272
+          },
+          "total": {
+            "median": 0.16768865153845092,
+            "p95": 0.20592649749998487,
+            "mean": 0.17667579971228228,
+            "n": 272
+          },
+          "agree": 272,
+          "queries": 272,
+          "work": {
+            "labels": 0
+          }
+        },
+        "McRAPTOR, no target pruning": {
+          "prepare": {
+            "median": 0.16459947328243954,
+            "p95": 0.183960637795259,
+            "mean": 0.1677476028554461,
+            "n": 272
+          },
+          "search": {
+            "median": 0.0003245699999934004,
+            "p95": 0.0018022150000069814,
+            "mean": 0.000582481985294006,
+            "n": 272
+          },
+          "total": {
+            "median": 0.1650701361289987,
+            "p95": 0.1840802927952758,
+            "mean": 0.16833008484074,
+            "n": 272
+          },
+          "agree": 272,
+          "queries": 272,
+          "work": {
+            "labels": 3.518382352941176
+          }
+        },
+        "McRAPTOR + re-rank": {
+          "prepare": {
+            "median": 0.1645339626168003,
+            "p95": 0.1781892366412121,
+            "mean": 0.16724384010977356,
+            "n": 272
+          },
+          "search": {
+            "median": 0.0003337199999987206,
+            "p95": 0.001487200000010489,
+            "mean": 0.0005371450367651423,
+            "n": 272
+          },
+          "total": {
+            "median": 0.1650901815217248,
+            "p95": 0.17847232269232896,
+            "mean": 0.16778098514653877,
+            "n": 272
+          },
+          "agree": 272,
+          "queries": 272,
+          "work": {
+            "labels": 3.238970588235294
+          }
+        }
+      },
+      "quality": {
+        "queriesWithRoute": 54,
+        "paretoMean": 1.0185185185185186,
+        "paretoMax": 2,
+        "presetDistinctMean": 1,
+        "sliderReachShare": 1,
+        "sliderReachMeanPerQuery": 1,
+        "sliderSettingsTried": 6236
+      },
+      "example": {
+        "query": [
+          "Cairo",
+          "Alexandria"
+        ],
+        "options": [
+          {
+            "time": 150,
+            "price": 104,
+            "delay": 15.1,
+            "transfers": 0,
+            "slider": true,
+            "presets": [
+              "fastest",
+              "cheapest",
+              "safest"
+            ]
+          },
+          {
+            "time": 210,
+            "price": 104,
+            "delay": 14.3,
+            "transfers": 0,
+            "slider": true,
+            "presets": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "small",
+      "name": "Small (150 stations)",
+      "stations": 150,
+      "routes": 1036,
+      "lines": 32,
+      "trips": 4208,
+      "days": 2,
+      "queries": 150,
+      "earliestArrival": {
+        "Time-expanded Dijkstra": {
+          "search": {
+            "median": 0.1329305140186938,
+            "p95": 0.5037125833332539,
+            "mean": 0.1726608590742284,
+            "n": 150
+          },
+          "prepare": {
+            "median": 7.848297666666137,
+            "p95": 9.314965666667073,
+            "mean": 8.04328169055553,
+            "n": 150
+          },
+          "agree": 150,
+          "total": 150
+        },
+        "Time-dependent Dijkstra": {
+          "search": {
+            "median": 0.02942082500001561,
+            "p95": 0.08672899999998399,
+            "mean": 0.0345756716837708,
+            "n": 150
+          },
+          "prepare": null,
+          "agree": 150,
+          "total": 150
+        },
+        "RAPTOR": {
+          "search": {
+            "median": 0.013838460000006308,
+            "p95": 0.04098140499998408,
+            "mean": 0.01787098479422037,
+            "n": 150
+          },
+          "prepare": null,
+          "agree": 150,
+          "total": 150
+        },
+        "CSA": {
+          "search": {
+            "median": 0.03490697000001092,
+            "p95": 0.05739734500002669,
+            "mean": 0.03472874715690003,
+            "n": 150
+          },
+          "prepare": null,
+          "agree": 150,
+          "total": 150
+        }
+      },
+      "timetableBuild": {
+        "median": 1.9355566363632202,
+        "p95": 2.085249599999952,
+        "mean": 1.9688255988888503,
+        "n": 20
+      },
+      "fullRequest": {
+        "Current: TE-Dijkstra x6": {
+          "prepare": {
+            "median": 7.901011333332765,
+            "p95": 9.87765200000043,
+            "mean": 8.211082539999955,
+            "n": 150
+          },
+          "search": {
+            "median": 2.672954249999748,
+            "p95": 6.8939149999981355,
+            "mean": 3.03488579373406,
+            "n": 150
+          },
+          "total": {
+            "median": 10.544353285715001,
+            "p95": 15.826331933333131,
+            "mean": 11.245968333734012,
+            "n": 150
+          },
+          "agree": 150,
+          "queries": 150,
+          "work": {
+            "nodes": 8417.000000000018,
+            "edges": 33167.886666666695
+          }
+        },
+        "TD-Dijkstra x6 (no graph)": {
+          "prepare": {
+            "median": 2.000941272727108,
+            "p95": 2.170594181818491,
+            "mean": 2.024620350395135,
+            "n": 150
+          },
+          "search": {
+            "median": 0.6053663103448343,
+            "p95": 1.5915998461540977,
+            "mean": 0.7179268703537041,
+            "n": 150
+          },
+          "total": {
+            "median": 2.6129878142854848,
+            "p95": 3.59582655555601,
+            "mean": 2.7425472207488393,
+            "n": 150
+          },
+          "agree": 150,
+          "queries": 150,
+          "work": {
+            "labels": 0
+          }
+        },
+        "McRAPTOR, no target pruning": {
+          "prepare": {
+            "median": 1.993408000000636,
+            "p95": 2.0922386999998706,
+            "mean": 2.0020852052592466,
+            "n": 150
+          },
+          "search": {
+            "median": 0.048973540000006324,
+            "p95": 0.11008968888884367,
+            "mean": 0.060754436081983915,
+            "n": 150
+          },
+          "total": {
+            "median": 2.0443393295459136,
+            "p95": 2.1703688824176486,
+            "mean": 2.06283964134123,
+            "n": 150
+          },
+          "agree": 150,
+          "queries": 150,
+          "work": {
+            "labels": 554.1066666666668
+          }
+        },
+        "McRAPTOR + re-rank": {
+          "prepare": {
+            "median": 2.0099911818185565,
+            "p95": 2.326497499999823,
+            "mean": 2.06585586916887,
+            "n": 150
+          },
+          "search": {
+            "median": 0.04762831550803693,
+            "p95": 0.12416571969692031,
+            "mean": 0.060200824873138215,
+            "n": 150
+          },
+          "total": {
+            "median": 2.07138724000004,
+            "p95": 2.5049580128201714,
+            "mean": 2.1260566940420085,
+            "n": 150
+          },
+          "agree": 150,
+          "queries": 150,
+          "work": {
+            "labels": 449.86666666666684
+          }
+        }
+      },
+      "quality": {
+        "queriesWithRoute": 86,
+        "paretoMean": 1.7790697674418605,
+        "paretoMax": 5,
+        "presetDistinctMean": 1.1511627906976745,
+        "sliderReachShare": 0.9084967320261438,
+        "sliderReachMeanPerQuery": 0.9565891472868217,
+        "sliderSettingsTried": 6236
+      },
+      "example": {
+        "query": [
+          "City 70",
+          "City 76"
+        ],
+        "options": [
+          {
+            "time": 806,
+            "price": 485,
+            "delay": 40.2,
+            "transfers": 1,
+            "slider": true,
+            "presets": []
+          },
+          {
+            "time": 758,
+            "price": 485,
+            "delay": 43.6,
+            "transfers": 1,
+            "slider": true,
+            "presets": [
+              "fastest",
+              "cheapest",
+              "safest"
+            ]
+          },
+          {
+            "time": 797,
+            "price": 485,
+            "delay": 42.2,
+            "transfers": 1,
+            "slider": false,
+            "presets": []
+          },
+          {
+            "time": 1001,
+            "price": 484.5,
+            "delay": 42.2,
+            "transfers": 2,
+            "slider": false,
+            "presets": []
+          },
+          {
+            "time": 953,
+            "price": 484.5,
+            "delay": 45.6,
+            "transfers": 2,
+            "slider": true,
+            "presets": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "national",
+      "name": "National (700 stations)",
+      "stations": 700,
+      "routes": 6764,
+      "lines": 135,
+      "trips": 27752,
+      "days": 2,
+      "queries": 80,
+      "earliestArrival": {
+        "Time-expanded Dijkstra": {
+          "search": {
+            "median": 0.5059950370368488,
+            "p95": 2.9599440000019968,
+            "mean": 0.9066198388310458,
+            "n": 80
+          },
+          "prepare": {
+            "median": 76.45041600000695,
+            "p95": 104.25206300000718,
+            "mean": 79.88683597500112,
+            "n": 80
+          },
+          "agree": 80,
+          "total": 80
+        },
+        "Time-dependent Dijkstra": {
+          "search": {
+            "median": 0.0838079358973818,
+            "p95": 0.4876985405406575,
+            "mean": 0.1513085286394565,
+            "n": 80
+          },
+          "prepare": null,
+          "agree": 80,
+          "total": 80
+        },
+        "RAPTOR": {
+          "search": {
+            "median": 0.04371769999997923,
+            "p95": 0.2849109565219766,
+            "mean": 0.07766542829677406,
+            "n": 80
+          },
+          "prepare": null,
+          "agree": 80,
+          "total": 80
+        },
+        "CSA": {
+          "search": {
+            "median": 0.19779868181814725,
+            "p95": 0.3634312800000771,
+            "mean": 0.2207820708157306,
+            "n": 80
+          },
+          "prepare": null,
+          "agree": 80,
+          "total": 80
+        }
+      },
+      "timetableBuild": {
+        "median": 17.474214000001666,
+        "p95": 22.936064000001352,
+        "mean": 18.407779350000784,
+        "n": 20
+      },
+      "fullRequest": {
+        "Current: TE-Dijkstra x6": {
+          "prepare": {
+            "median": 71.38412699999753,
+            "p95": 92.72581099999661,
+            "mean": 74.88346873749906,
+            "n": 80
+          },
+          "search": {
+            "median": 8.796669000003021,
+            "p95": 35.63073499999882,
+            "mean": 12.432525945967159,
+            "n": 80
+          },
+          "total": {
+            "median": 81.98685666666522,
+            "p95": 115.63146799999231,
+            "mean": 87.31599468346623,
+            "n": 80
+          },
+          "agree": 80,
+          "queries": 80,
+          "work": {
+            "nodes": 55505,
+            "edges": 378421.32500000007
+          }
+        },
+        "TD-Dijkstra x6 (no graph)": {
+          "prepare": {
+            "median": 17.690190000001166,
+            "p95": 23.303235999999742,
+            "mean": 18.404117637500075,
+            "n": 80
+          },
+          "search": {
+            "median": 2.175976799998898,
+            "p95": 11.777087499998743,
+            "mean": 3.669485843029257,
+            "n": 80
+          },
+          "total": {
+            "median": 20.408197909089555,
+            "p95": 29.778649500003667,
+            "mean": 22.073603480529336,
+            "n": 80
+          },
+          "agree": 80,
+          "queries": 80,
+          "work": {
+            "labels": 0
+          }
+        },
+        "McRAPTOR, no target pruning": {
+          "prepare": {
+            "median": 17.957131499999377,
+            "p95": 22.25673399999505,
+            "mean": 18.371167462500033,
+            "n": 80
+          },
+          "search": {
+            "median": 0.25319377777775537,
+            "p95": 1.3977373636364725,
+            "mean": 0.45438143703938466,
+            "n": 80
+          },
+          "total": {
+            "median": 18.342096252176525,
+            "p95": 22.377853473328383,
+            "mean": 18.825548899539417,
+            "n": 80
+          },
+          "agree": 80,
+          "queries": 80,
+          "work": {
+            "labels": 2351.075
+          }
+        },
+        "McRAPTOR + re-rank": {
+          "prepare": {
+            "median": 18.72941350000474,
+            "p95": 24.29644649999682,
+            "mean": 19.67234758124996,
+            "n": 80
+          },
+          "search": {
+            "median": 0.24250985185197485,
+            "p95": 1.287395249999463,
+            "mean": 0.3894948821620273,
+            "n": 80
+          },
+          "total": {
+            "median": 18.96755800000513,
+            "p95": 24.468192487948606,
+            "mean": 20.061842463411992,
+            "n": 80
+          },
+          "agree": 80,
+          "queries": 80,
+          "work": {
+            "labels": 1665.125
+          }
+        }
+      },
+      "quality": {
+        "queriesWithRoute": 60,
+        "paretoMean": 1.8833333333333333,
+        "paretoMax": 5,
+        "presetDistinctMean": 1.1,
+        "sliderReachShare": 0.8761061946902655,
+        "sliderReachMeanPerQuery": 0.9327777777777775,
+        "sliderSettingsTried": 6236
+      },
+      "example": {
+        "query": [
+          "City 127",
+          "City 118"
+        ],
+        "options": [
+          {
+            "time": 251,
+            "price": 31,
+            "delay": 18.3,
+            "transfers": 1,
+            "slider": false,
+            "presets": []
+          },
+          {
+            "time": 211,
+            "price": 31,
+            "delay": 20.2,
+            "transfers": 1,
+            "slider": true,
+            "presets": []
+          },
+          {
+            "time": 275,
+            "price": 31,
+            "delay": 17.5,
+            "transfers": 1,
+            "slider": true,
+            "presets": []
+          },
+          {
+            "time": 156,
+            "price": 31,
+            "delay": 23.9,
+            "transfers": 1,
+            "slider": true,
+            "presets": [
+              "fastest",
+              "cheapest",
+              "safest"
+            ]
+          },
+          {
+            "time": 528,
+            "price": 74.5,
+            "delay": 16.3,
+            "transfers": 2,
+            "slider": true,
+            "presets": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "large",
+      "name": "Large (2,500 stations)",
+      "stations": 2500,
+      "routes": 21234,
+      "lines": 505,
+      "trips": 87648,
+      "days": 1,
+      "queries": 40,
+      "earliestArrival": {
+        "Time-expanded Dijkstra": {
+          "search": {
+            "median": 0.7777596111110243,
+            "p95": 7.344740333331477,
+            "mean": 2.82983951906289,
+            "n": 40
+          },
+          "prepare": {
+            "median": 269.5000990000117,
+            "p95": 432.46223800000735,
+            "mean": 300.3893369250003,
+            "n": 40
+          },
+          "agree": 40,
+          "total": 40
+        },
+        "Time-dependent Dijkstra": {
+          "search": {
+            "median": 0.1005347234042463,
+            "p95": 0.503518586206563,
+            "mean": 0.2268548505077455,
+            "n": 40
+          },
+          "prepare": null,
+          "agree": 40,
+          "total": 40
+        },
+        "RAPTOR": {
+          "search": {
+            "median": 0.03897907999999006,
+            "p95": 0.1332238928570448,
+            "mean": 0.07246821715950742,
+            "n": 40
+          },
+          "prepare": null,
+          "agree": 40,
+          "total": 40
+        },
+        "CSA": {
+          "search": {
+            "median": 0.7295685555555219,
+            "p95": 1.2218687058827045,
+            "mean": 0.7705232697580544,
+            "n": 40
+          },
+          "prepare": null,
+          "agree": 40,
+          "total": 40
+        }
+      },
+      "timetableBuild": {
+        "median": 58.24927899999602,
+        "p95": 88.61369899999409,
+        "mean": 63.57316520000095,
+        "n": 20
+      },
+      "fullRequest": {
+        "Current: TE-Dijkstra x6": {
+          "prepare": {
+            "median": 267.9969519999868,
+            "p95": 429.17871900001774,
+            "mean": 298.28759250000076,
+            "n": 40
+          },
+          "search": {
+            "median": 8.995967499999097,
+            "p95": 67.5358750000014,
+            "mean": 17.982645985744483,
+            "n": 40
+          },
+          "total": {
+            "median": 294.6806110000034,
+            "p95": 438.17468650001683,
+            "mean": 316.27023848574527,
+            "n": 40
+          },
+          "agree": 40,
+          "queries": 40,
+          "work": {
+            "nodes": 175296.99999999994,
+            "edges": 1241760.7
+          }
+        },
+        "TD-Dijkstra x6 (no graph)": {
+          "prepare": {
+            "median": 58.33864200001699,
+            "p95": 77.11754500001553,
+            "mean": 60.795660025000686,
+            "n": 40
+          },
+          "search": {
+            "median": 2.538940555555099,
+            "p95": 9.600121666667595,
+            "mean": 4.089464918577546,
+            "n": 40
+          },
+          "total": {
+            "median": 61.52353855554247,
+            "p95": 87.05857384999982,
+            "mean": 64.88512494357823,
+            "n": 40
+          },
+          "agree": 40,
+          "queries": 40,
+          "work": {
+            "labels": 0
+          }
+        },
+        "McRAPTOR, no target pruning": {
+          "prepare": {
+            "median": 57.17164099999354,
+            "p95": 65.16673500000616,
+            "mean": 57.9890795249994,
+            "n": 40
+          },
+          "search": {
+            "median": 0.26131898734189535,
+            "p95": 0.8285662142859239,
+            "mean": 0.45846773308990924,
+            "n": 40
+          },
+          "total": {
+            "median": 57.774285181806505,
+            "p95": 65.31471532540297,
+            "mean": 58.44754725808931,
+            "n": 40
+          },
+          "agree": 40,
+          "queries": 40,
+          "work": {
+            "labels": 2750.225
+          }
+        },
+        "McRAPTOR + re-rank": {
+          "prepare": {
+            "median": 56.8583819999767,
+            "p95": 60.156726000015624,
+            "mean": 57.01613762499765,
+            "n": 40
+          },
+          "search": {
+            "median": 0.24884399999989656,
+            "p95": 0.7832649310344252,
+            "mean": 0.39354561046575076,
+            "n": 40
+          },
+          "total": {
+            "median": 57.39227989914645,
+            "p95": 60.46416957144411,
+            "mean": 57.40968323546339,
+            "n": 40
+          },
+          "agree": 40,
+          "queries": 40,
+          "work": {
+            "labels": 1943.1749999999997
+          }
+        }
+      },
+      "quality": {
+        "queriesWithRoute": 33,
+        "paretoMean": 2.0303030303030303,
+        "paretoMax": 7,
+        "presetDistinctMean": 1.2121212121212122,
+        "sliderReachShare": 0.8208955223880597,
+        "sliderReachMeanPerQuery": 0.9433621933621933,
+        "sliderSettingsTried": 6236
+      },
+      "example": {
+        "query": [
+          "City 1749",
+          "City 1726"
+        ],
+        "options": [
+          {
+            "time": 313,
+            "price": 124.5,
+            "delay": 23.7,
+            "transfers": 1,
+            "slider": true,
+            "presets": [
+              "fastest",
+              "cheapest",
+              "safest"
+            ]
+          },
+          {
+            "time": 413,
+            "price": 124.5,
+            "delay": 19.1,
+            "transfers": 1,
+            "slider": true,
+            "presets": []
+          },
+          {
+            "time": 412,
+            "price": 124.5,
+            "delay": 22,
+            "transfers": 1,
+            "slider": false,
+            "presets": []
+          },
+          {
+            "time": 543,
+            "price": 124,
+            "delay": 27.8,
+            "transfers": 2,
+            "slider": false,
+            "presets": []
+          },
+          {
+            "time": 412,
+            "price": 124,
+            "delay": 34,
+            "transfers": 2,
+            "slider": false,
+            "presets": []
+          },
+          {
+            "time": 572,
+            "price": 124,
+            "delay": 23.5,
+            "transfers": 2,
+            "slider": false,
+            "presets": []
+          },
+          {
+            "time": 405,
+            "price": 124,
+            "delay": 41.4,
+            "transfers": 2,
+            "slider": true,
+            "presets": []
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import {
     retrieveRoutesWithStations,
     retrieveRouteById,
     createRoute,
+    updateRoute,
     deleteRoute,
 } from '../queries/route.repository.js';
 import { ok, created } from '../utils/http.js';
@@ -29,6 +30,19 @@ export const createRouteHandler = async (req, res) => {
 
     const id = await createRoute(route);
     return created(res, await retrieveRouteById(id), 'Route created successfully');
+};
+
+// PUT /api/routes/:id — FR-16: name and distance. The distance sets the price of
+// future bookings only; tickets keep the price they were sold at.
+export const updateRouteHandler = async (req, res) => {
+    requireFields(req.body, ['route_name', 'distance_km']);
+    const affected = await updateRoute({
+        route_id:    req.params.id,
+        route_name:  String(req.body.route_name).trim(),
+        distance_km: positiveNumber(req.body.distance_km, 'distance_km'),
+    });
+    orNotFound(affected, 'Route not found');
+    return ok(res, await retrieveRouteById(req.params.id), 'Route updated successfully');
 };
 
 export const deleteRouteHandler = async (req, res) => {

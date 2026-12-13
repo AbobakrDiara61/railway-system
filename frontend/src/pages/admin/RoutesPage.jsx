@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Trash2, MapPin, ArrowRight } from 'lucide-react';
-import { getRoutesWithDetails, createRoute, deleteRoute } from '../../api/routes.api';
+import { Plus, Search, Trash2, MapPin, ArrowRight, Edit } from 'lucide-react';
+import { getRoutesWithDetails, createRoute, updateRoute, deleteRoute } from '../../api/routes.api';
 import { getStations } from '../../api/stations.api';
 import { errorMessage } from '../../api/axios';
 import { Modal } from '../../components/ui/Modal';
@@ -9,11 +9,13 @@ import toast from 'react-hot-toast';
 
 const BLANK = { route_name: '', origin_station_id: '', destination_station_id: '', distance_km: '' };
 
-function StationSelect({ label, value, onChange, stations, excludeId }) {
+function StationSelect({ label, value, onChange, stations, excludeId, disabled }) {
   return (
     <div>
       <label className="block text-slate-500 text-xs mb-1.5">{label}</label>
-      <select value={value} onChange={onChange} className="input-glass">
+      <select value={value} onChange={onChange} disabled={disabled}
+        title={disabled ? 'Journeys and tickets refer to these stations, so they stay fixed' : undefined}
+        className="input-glass disabled:opacity-50">
         <option value="">Select station…</option>
         {stations
           .filter((s) => String(s.station_id) !== String(excludeId))
@@ -25,8 +27,14 @@ function StationSelect({ label, value, onChange, stations, excludeId }) {
   );
 }
 
-function RouteModal({ stations, onSaved, onClose }) {
-  const [form, setForm]     = useState(BLANK);
+// `route` is null for a new one. When editing, only the name and the distance change:
+// the stations stay fixed because journeys and their tickets refer to them.
+function RouteModal({ route, stations, onSaved, onClose }) {
+  const isEdit = Boolean(route);
+  const [form, setForm]     = useState(() => (isEdit
+    ? { route_name: route.route_name, origin_station_id: String(route.origin_station_id),
+        destination_station_id: String(route.destination_station_id), distance_km: String(Number(route.distance_km)) }
+    : BLANK));
   const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
@@ -39,23 +47,28 @@ function RouteModal({ stations, onSaved, onClose }) {
 
     setSaving(true);
     try {
-      await createRoute({
-        route_name:             form.route_name.trim(),
-        origin_station_id:      Number(form.origin_station_id),
-        destination_station_id: Number(form.destination_station_id),
-        distance_km:            distance,
-      });
-      toast.success('Route created');
+      if (isEdit) {
+        await updateRoute(route.route_id, { route_name: form.route_name.trim(), distance_km: distance });
+        toast.success('Route updated');
+      } else {
+        await createRoute({
+          route_name:             form.route_name.trim(),
+          origin_station_id:      Number(form.origin_station_id),
+          destination_station_id: Number(form.destination_station_id),
+          distance_km:            distance,
+        });
+        toast.success('Route created');
+      }
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, 'Could not create the route'));
+      toast.error(errorMessage(err, isEdit ? 'Could not update the route' : 'Could not create the route'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Modal isOpen onClose={onClose} title="Add New Route" size="md">
+    <Modal isOpen onClose={onClose} title={isEdit ? 'Edit Route' : 'Add New Route'} size="md">
       <div className="space-y-3">
         <div>
           <label className="block text-slate-500 text-xs mb-1.5">Route Name</label>
@@ -63,14 +76,15 @@ function RouteModal({ stations, onSaved, onClose }) {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <StationSelect label="Origin Station" value={form.origin_station_id} onChange={set('origin_station_id')}
-            stations={stations} excludeId={form.destination_station_id} />
+            stations={stations} excludeId={form.destination_station_id} disabled={isEdit} />
           <StationSelect label="Destination Station" value={form.destination_station_id} onChange={set('destination_station_id')}
-            stations={stations} excludeId={form.origin_station_id} />
+            stations={stations} excludeId={form.origin_station_id} disabled={isEdit} />
         </div>
         <div>
           <label className="block text-slate-500 text-xs mb-1.5">Distance (km)</label>
           <input type="number" min="1" step="any" value={form.distance_km} onChange={set('distance_km')}
             placeholder="e.g. 218" className="input-glass" />
+          {isEdit && <p className="text-slate-600 text-xs mt-1">Prices of new bookings follow the distance; sold tickets keep their price.</p>}
         </div>
       </div>
       <div className="flex gap-3 mt-6">
@@ -100,7 +114,7 @@ export function RoutesPage() {
   const [stations, setStations] = useState([]);
   const [loading,  setLoading]  = useState(true);
   const [search,   setSearch]   = useState('');
-  const [modal,    setModal]    = useState(false);
+  const [modal,    setModal]    = useState(null); // null | 'new' | the route being edited
 
   const loadRoutes = useCallback(() =>
     getRoutesWithDetails()
@@ -120,7 +134,7 @@ export function RoutesPage() {
       .some((value) => (value ?? '').toLowerCase().includes(q)));
 
   const handleSaved = () => {
-    setModal(false);
+    setModal(null);
     loadRoutes();
   };
 
@@ -142,7 +156,7 @@ export function RoutesPage() {
           <div className="text-[#00e5ff] text-xs font-bold uppercase tracking-widest mb-1">Admin Panel</div>
           <h1 className="text-3xl font-black text-white">ROUTE MANAGEMENT</h1>
         </div>
-        <button onClick={() => setModal(true)} className="btn-gold px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2">
+        <button onClick={() => setModal('new')} className="btn-gold px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2">
           <Plus className="w-4 h-4" /> ADD ROUTE
         </button>
       </div>
@@ -184,18 +198,25 @@ export function RoutesPage() {
                   </div>
                 </div>
 
-                <button onClick={() => handleDelete(r)}
-                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 w-full justify-center"
-                  style={{background:'rgba(239,68,68,0.08)',border:'1px solid rgba(239,68,68,0.2)',color:'#f87171'}}>
-                  <Trash2 className="w-3 h-3" /> Delete Route
-                </button>
+                <div className="flex gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <button onClick={() => setModal(r)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 flex-1 justify-center"
+                    style={{background:'rgba(0,229,255,0.08)',border:'1px solid rgba(0,229,255,0.2)',color:'#00e5ff'}}>
+                    <Edit className="w-3 h-3" /> Edit
+                  </button>
+                  <button onClick={() => handleDelete(r)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 flex-1 justify-center"
+                    style={{background:'rgba(239,68,68,0.08)',border:'1px solid rgba(239,68,68,0.2)',color:'#f87171'}}>
+                    <Trash2 className="w-3 h-3" /> Delete
+                  </button>
+                </div>
               </motion.div>
             ))}
           </AnimatePresence>
         </div>
       )}
 
-      {modal && <RouteModal stations={stations} onSaved={handleSaved} onClose={() => setModal(false)} />}
+      {modal && <RouteModal route={modal === 'new' ? null : modal} stations={stations} onSaved={handleSaved} onClose={() => setModal(null)} />}
     </div>
   );
 }

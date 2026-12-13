@@ -13,6 +13,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { SearchForm } from '../../components/routePlanner/SearchForm';
 import { RouteCard } from '../../components/routePlanner/RouteCard';
+import { ParetoOptions } from '../../components/routePlanner/ParetoOptions';
 import { NetworkGraphCanvas } from '../../components/routePlanner/NetworkGraphCanvas';
 import { ReplayControls } from '../../components/routePlanner/ReplayControls';
 import { WeightSliders } from '../../components/routePlanner/WeightSliders';
@@ -261,6 +262,8 @@ export function RoutePlannerPage() {
             )}
           </div>
         )}
+
+        {search && result?.found && !plan.error && <ParetoOptions options={result.alternatives} />}
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
           <section className="glass p-4 space-y-3" aria-labelledby="rp-exploration">

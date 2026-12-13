@@ -11,8 +11,23 @@ import { formatDate, formatTime } from '../../utils/formatDate';
 import { formatPrice } from '../../utils/formatPrice';
 import ticketBg from '../../assets/profile_history_background.png';
 
-const qrPayload = (rows) =>
-  `RAIL-EGYPT|booking:${rows[0].booking_id}|tickets:${rows.map((r) => r.ticket_id).join(',')}`;
+// What a gate checker needs without looking anything up (FR-12): the booking,
+// the journey and train, the departure, and each valid seat as carriage-seat.
+const qrPayload = (rows) => {
+  const first = rows[0];
+  const seats = rows
+    .filter((r) => r.ticket_status !== 'cancelled')
+    .map((r) => `C${r.carriage_number}-${r.seat_number}`)
+    .join(',');
+  return [
+    'RAIL-EGYPT',
+    `booking:${first.booking_id}`,
+    `journey:${first.journey_id}`,
+    `train:${first.train_number}`,
+    `departs:${new Date(first.departure_date_time).toISOString()}`,
+    `seats:${seats || 'none'}`,
+  ].join('|');
+};
 
 function Field({ label, children }) {
   return (

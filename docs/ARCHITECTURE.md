@@ -72,7 +72,7 @@ backend/src/
 ├── middlewares/        protect (JWT), authorizeRoles/adminOnly/superAdminOnly,
 │                       rate limiters, notFoundHandler, errorHandler           (cross-cutting)
 ├── controllers/        validate input, apply business rules, shape response   (use cases)
-├── services/           route planner (Dijkstra) + AI delay client/fallback    (domain algorithms)
+├── services/           route planner (McRAPTOR) + AI delay client/fallback   (domain algorithms)
 ├── queries/            *.repository.js — all SQL; schema.sql                  (data access)
 ├── config/             db pool + transaction helper, constants, pricing, Brevo, planner weights
 └── utils/              validate, httpError, http envelope, auth (cookie/JWT/OTP), emails, templates
@@ -224,7 +224,7 @@ flowchart TB
         Routes["routes/*.route.js"]
         Guards["middlewares/<br/>protect · authorizeRoles · rate limiters"]
         Ctrl["controllers/*.controller.js"]
-        Svc["services/<br/>routePlanner (Dijkstra) · aiDelay (client + fallback)"]
+        Svc["services/<br/>routePlanner (McRAPTOR) · aiDelay (client + fallback)"]
         Repo["queries/*.repository.js"]
         Db["config/db.js<br/>pool · query · transaction"]
         Err["middlewares/errorHandler.js"]
@@ -253,7 +253,7 @@ flowchart TB
 | Trains, carriages, seats | `/api/trains`, `/api/carriages`, `/api/seats` | Carriage creation generates its seats in the same transaction (`createCarriageWithSeats`) |
 | Stations, routes | `/api/stations`, `/api/routes` | Station list is public; deletes blocked with 409 while referenced (`whenInUse`) |
 | Users | `/api/users` | Admin list/report/delete; only a super admin deletes admins; nobody deletes self here |
-| Smart Route / AI | `/api/routes/recommend`, `/api/routes/delay-heatmap`, `/api/ai/*` | Time-expanded Dijkstra with `fastest`/`cheapest`/`safest` weight presets (`config/routePlanner.config.js`), ≥15 min transfers, ≤2 transfers |
+| Smart Route / AI | `/api/routes/recommend`, `/api/routes/delay-heatmap`, `/api/ai/*` | One McRAPTOR Pareto search (`services/routing/`), re-ranked with the `fastest`/`cheapest`/`safest` weight presets (`config/routePlanner.config.js`) and custom sliders; 15–240 min transfers, ≤2 transfers. Chosen by benchmark: [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md) |
 
 ---
 

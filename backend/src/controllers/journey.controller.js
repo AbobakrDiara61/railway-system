@@ -80,13 +80,18 @@ export const updateJourneyHandler = async (req, res) => {
         assertSchedule(departure, arrival, {
             departureChanged: departure.getTime() !== new Date(current.departure_date_time).getTime(),
         });
-    if (departure_date_time || arrival_date_time)
+    const newStatus = status ? oneOf(status, JOURNEY_STATUSES, 'status') : undefined;
+    // A cancelled journey does not hold its train, so bringing one back is checked
+    // against the train's other journeys just like a change of times (FR-17).
+    const revived = current.status === 'cancelled' && newStatus && newStatus !== 'cancelled';
+    const willHoldTrain = (newStatus ?? current.status) !== 'cancelled';
+    if (willHoldTrain && (departure_date_time || arrival_date_time || revived))
         await assertTrainFree({ train_id: current.train_id, departure, arrival, excludeJourneyId: current.journey_id });
 
     await updateJourney(req.params.id, {
         departure_date_time: departure_date_time ? departure : undefined,
         arrival_date_time:   arrival_date_time ? arrival : undefined,
-        status:              status ? oneOf(status, JOURNEY_STATUSES, 'status') : undefined,
+        status:              newStatus,
     });
     return ok(res, await retrieveJourneyById(req.params.id), 'Journey updated successfully');
 };

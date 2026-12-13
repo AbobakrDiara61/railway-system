@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620" role="img" aria-label="Search phase only (after the timetable is prepared)">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="20" y="30" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#191919">Search phase only (after the timetable is prepared)</text>
+<text x="20" y="52" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#666666">Median per request, whisker to the 95th percentile, log scale.</text>
+<line x1="270" x2="270" y1="78" y2="590" stroke="#e6e6e6"/><text x="270" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">0.1 µs</text>
+<line x1="338.57142857142856" x2="338.57142857142856" y1="78" y2="590" stroke="#e6e6e6"/><text x="338.57142857142856" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">1 µs</text>
+<line x1="407.1428571428571" x2="407.1428571428571" y1="78" y2="590" stroke="#e6e6e6"/><text x="407.1428571428571" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">10 µs</text>
+<line x1="475.71428571428567" x2="475.71428571428567" y1="78" y2="590" stroke="#e6e6e6"/><text x="475.71428571428567" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">100 µs</text>
+<line x1="544.2857142857142" x2="544.2857142857142" y1="78" y2="590" stroke="#e6e6e6"/><text x="544.2857142857142" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">1 ms</text>
+<line x1="612.8571428571429" x2="612.8571428571429" y1="78" y2="590" stroke="#e6e6e6"/><text x="612.8571428571429" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">10 ms</text>
+<line x1="681.4285714285713" x2="681.4285714285713" y1="78" y2="590" stroke="#e6e6e6"/><text x="681.4285714285713" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">100 ms</text>
+<line x1="750" x2="750" y1="78" y2="590" stroke="#e6e6e6"/><text x="750" y="606" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#666666">1 s</text>
+<text x="20" y="92" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">Real · 17 stations, 410 trips</text>
+<text x="260" y="116" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Current: TE-Dijkstra x6</text>
+<path d="M270 105 h145.5063910885467 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-145.5063910885467 z" fill="#257de0"><title>Current: TE-Dijkstra x6: median 0.015 ms, p95 0.064 ms</title></path>
+<line x1="419.5063910885467" x2="462.3006419142806" y1="112" y2="112" stroke="#666666" stroke-width="1.5"/><line x1="462.3006419142806" x2="462.3006419142806" y1="107" y2="117" stroke="#666666" stroke-width="1.5"/>
+<text x="470.3006419142806" y="116" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.015 ms</text>
+<text x="260" y="140" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">TD-Dijkstra x6 (no graph)</text>
+<path d="M270 129 h86.54404494716738 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-86.54404494716738 z" fill="#f47230"><title>TD-Dijkstra x6 (no graph): median 2.1 µs, p95 0.011 ms</title></path>
+<line x1="360.5440449471674" x2="410.06626248534985" y1="136" y2="136" stroke="#666666" stroke-width="1.5"/><line x1="410.06626248534985" x2="410.06626248534985" y1="131" y2="141" stroke="#666666" stroke-width="1.5"/>
+<text x="418.06626248534985" y="140" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">2.1 µs</text>
+<text x="260" y="164" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR, no target pruning</text>
+<path d="M270 153 h31.061145748865215 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-31.061145748865215 z" fill="#00b894"><title>McRAPTOR, no target pruning: median 0.3 µs, p95 1.8 µs</title></path>
+<line x1="305.0611457488652" x2="356.1124525743806" y1="160" y2="160" stroke="#666666" stroke-width="1.5"/><line x1="356.1124525743806" x2="356.1124525743806" y1="155" y2="165" stroke="#666666" stroke-width="1.5"/>
+<text x="364.1124525743806" y="164" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.3 µs</text>
+<text x="260" y="188" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR + re-rank</text>
+<path d="M270 177 h31.889067536693915 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-31.889067536693915 z" fill="#f2a600"><title>McRAPTOR + re-rank: median 0.3 µs, p95 1.5 µs</title></path>
+<line x1="305.8890675366939" x2="350.39104297830204" y1="184" y2="184" stroke="#666666" stroke-width="1.5"/><line x1="350.39104297830204" x2="350.39104297830204" y1="179" y2="189" stroke="#666666" stroke-width="1.5"/>
+<text x="358.39104297830204" y="188" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.3 µs</text>
+<text x="20" y="220" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">Small · 150 stations, 4,208 trips</text>
+<text x="260" y="244" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Current: TE-Dijkstra x6</text>
+<path d="M270 233 h299.56513317591225 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-299.56513317591225 z" fill="#257de0"><title>Current: TE-Dijkstra x6: median 2.67 ms, p95 6.89 ms</title></path>
+<line x1="573.5651331759123" x2="601.7805205287831" y1="240" y2="240" stroke="#666666" stroke-width="1.5"/><line x1="601.7805205287831" x2="601.7805205287831" y1="235" y2="245" stroke="#666666" stroke-width="1.5"/>
+<text x="609.7805205287831" y="244" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">2.67 ms</text>
+<text x="260" y="268" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">TD-Dijkstra x6 (no graph)</text>
+<path d="M270 257 h255.33839415360376 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-255.33839415360376 z" fill="#f47230"><title>TD-Dijkstra x6 (no graph): median 0.605 ms, p95 1.59 ms</title></path>
+<line x1="529.3383941536038" x2="558.1257523539388" y1="264" y2="264" stroke="#666666" stroke-width="1.5"/><line x1="558.1257523539388" x2="558.1257523539388" y1="259" y2="269" stroke="#666666" stroke-width="1.5"/>
+<text x="566.1257523539388" y="268" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.605 ms</text>
+<text x="260" y="292" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR, no target pruning</text>
+<path d="M270 281 h180.4545026970561 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-180.4545026970561 z" fill="#00b894"><title>McRAPTOR, no target pruning: median 0.049 ms, p95 0.110 ms</title></path>
+<line x1="454.4545026970561" x2="478.5769127600836" y1="288" y2="288" stroke="#666666" stroke-width="1.5"/><line x1="478.5769127600836" x2="478.5769127600836" y1="283" y2="293" stroke="#666666" stroke-width="1.5"/>
+<text x="486.5769127600836" y="292" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.049 ms</text>
+<text x="260" y="316" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR + re-rank</text>
+<path d="M270 305 h179.62504378713925 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-179.62504378713925 z" fill="#f2a600"><title>McRAPTOR + re-rank: median 0.048 ms, p95 0.124 ms</title></path>
+<line x1="453.62504378713925" x2="482.16011726817334" y1="312" y2="312" stroke="#666666" stroke-width="1.5"/><line x1="482.16011726817334" x2="482.16011726817334" y1="307" y2="317" stroke="#666666" stroke-width="1.5"/>
+<text x="490.16011726817334" y="316" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.048 ms</text>
+<text x="20" y="348" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">National · 700 stations, 27,752 trips</text>
+<text x="260" y="372" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Current: TE-Dijkstra x6</text>
+<path d="M270 361 h335.03896576214834 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-335.03896576214834 z" fill="#257de0"><title>Current: TE-Dijkstra x6: median 8.80 ms, p95 35.6 ms</title></path>
+<line x1="609.0389657621483" x2="650.696556423915" y1="368" y2="368" stroke="#666666" stroke-width="1.5"/><line x1="650.696556423915" x2="650.696556423915" y1="363" y2="373" stroke="#666666" stroke-width="1.5"/>
+<text x="658.696556423915" y="372" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">8.80 ms</text>
+<text x="260" y="396" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">TD-Dijkstra x6 (no graph)</text>
+<path d="M270 385 h293.43914930210235 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-293.43914930210235 z" fill="#f47230"><title>TD-Dijkstra x6 (no graph): median 2.18 ms, p95 11.8 ms</title></path>
+<line x1="567.4391493021024" x2="617.7283132618583" y1="392" y2="392" stroke="#666666" stroke-width="1.5"/><line x1="617.7283132618583" x2="617.7283132618583" y1="387" y2="397" stroke="#666666" stroke-width="1.5"/>
+<text x="625.7283132618583" y="396" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">2.18 ms</text>
+<text x="260" y="420" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR, no target pruning</text>
+<path d="M270 409 h229.37963625474464 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-229.37963625474464 z" fill="#00b894"><title>McRAPTOR, no target pruning: median 0.253 ms, p95 1.40 ms</title></path>
+<line x1="503.37963625474464" x2="554.2577536918116" y1="416" y2="416" stroke="#666666" stroke-width="1.5"/><line x1="554.2577536918116" x2="554.2577536918116" y1="411" y2="421" stroke="#666666" stroke-width="1.5"/>
+<text x="562.2577536918116" y="420" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.253 ms</text>
+<text x="260" y="444" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR + re-rank</text>
+<path d="M270 433 h228.0957293470841 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-228.0957293470841 z" fill="#f2a600"><title>McRAPTOR + re-rank: median 0.243 ms, p95 1.29 ms</title></path>
+<line x1="502.0957293470841" x2="551.8088161655226" y1="440" y2="440" stroke="#666666" stroke-width="1.5"/><line x1="551.8088161655226" x2="551.8088161655226" y1="435" y2="445" stroke="#666666" stroke-width="1.5"/>
+<text x="559.8088161655226" y="444" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.243 ms</text>
+<text x="20" y="476" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#191919">Large · 2,500 stations, 87,648 trips</text>
+<text x="260" y="500" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">Current: TE-Dijkstra x6</text>
+<path d="M270 489 h335.706140190475 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-335.706140190475 z" fill="#257de0"><title>Current: TE-Dijkstra x6: median 9.00 ms, p95 67.5 ms</title></path>
+<line x1="609.706140190475" x2="669.7395106964066" y1="496" y2="496" stroke="#666666" stroke-width="1.5"/><line x1="669.7395106964066" x2="669.7395106964066" y1="491" y2="501" stroke="#666666" stroke-width="1.5"/>
+<text x="677.7395106964066" y="500" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">9.00 ms</text>
+<text x="260" y="524" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">TD-Dijkstra x6 (no graph)</text>
+<path d="M270 513 h298.0333165360066 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-298.0333165360066 z" fill="#f47230"><title>TD-Dijkstra x6 (no graph): median 2.54 ms, p95 9.60 ms</title></path>
+<line x1="572.0333165360066" x2="611.6418334000529" y1="520" y2="520" stroke="#666666" stroke-width="1.5"/><line x1="611.6418334000529" x2="611.6418334000529" y1="515" y2="525" stroke="#666666" stroke-width="1.5"/>
+<text x="619.6418334000529" y="524" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">2.54 ms</text>
+<text x="260" y="548" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR, no target pruning</text>
+<path d="M270 537 h230.32029484926352 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-230.32029484926352 z" fill="#00b894"><title>McRAPTOR, no target pruning: median 0.261 ms, p95 0.829 ms</title></path>
+<line x1="504.3202948492635" x2="538.6852951186347" y1="544" y2="544" stroke="#666666" stroke-width="1.5"/><line x1="538.6852951186347" x2="538.6852951186347" y1="539" y2="549" stroke="#666666" stroke-width="1.5"/>
+<text x="546.6852951186347" y="548" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.261 ms</text>
+<text x="260" y="572" text-anchor="end" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">McRAPTOR + re-rank</text>
+<path d="M270 561 h228.86357762640296 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-228.86357762640296 z" fill="#f2a600"><title>McRAPTOR + re-rank: median 0.249 ms, p95 0.783 ms</title></path>
+<line x1="502.86357762640296" x2="537.0108810786578" y1="568" y2="568" stroke="#666666" stroke-width="1.5"/><line x1="537.0108810786578" x2="537.0108810786578" y1="563" y2="573" stroke="#666666" stroke-width="1.5"/>
+<text x="545.0108810786578" y="572" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#191919">0.249 ms</text>
+</svg>

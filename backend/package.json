@@ -7,7 +7,9 @@
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
     "test": "node --test tests/*.test.js",
-    "test:integration": "node --test tests/api.integration.test.js"
+    "test:integration": "node --test tests/api.integration.test.js",
+    "bench": "node --expose-gc benchmarks/run.js",
+    "bench:charts": "node benchmarks/charts.js"
   },
   "keywords": [],
   "author": "",

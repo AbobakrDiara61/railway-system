@@ -4,6 +4,7 @@ import {
     getRoutesWithStations,
     getRouteById,
     createRouteHandler,
+    updateRouteHandler,
     deleteRouteHandler,
 } from '../controllers/route.controller.js';
 import { recommendRoutesHandler, getDelayHeatmapHandler } from '../controllers/routePlanner.controller.js';
@@ -23,6 +24,7 @@ router.get('/',        getAllRoutes);
 router.get('/details', getRoutesWithStations);
 router.get('/:id',     getRouteById);
 router.post('/',       adminOnly, createRouteHandler);   // FR-16: Admin
+router.put('/:id',     adminOnly, updateRouteHandler);     // FR-16: Admin
 router.delete('/:id',  adminOnly, deleteRouteHandler);
 
 export default router;

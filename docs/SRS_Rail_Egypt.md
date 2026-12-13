@@ -2,7 +2,7 @@
 
 # Rail Egypt — Online Railway Ticket Booking System
 
-**Version 1.5 — Final**
+**Version 1.6 — Final**
 
 ---
 
@@ -60,6 +60,7 @@ This document describes **what** the system shall do. Design detail (module stru
 | 1.3 | November 2026 | All members | Full alignment: unified train types (express/normal), cancellation sequence diagram updated for Admin, search filters, and glossary refined. Sections 5, 7, 8, 9 also issued as a separate PDF extract. |
 | 1.4 | December 2026 | All members | **Final.** Merged the v1.3 PDF wording; verified every requirement against the delivered code. Added FR-21 (password reset), FR-22 (smart route planner), FR-23 (delay prediction and heatmap), FR-24 (admin booking oversight); every FR now states priority, actor, access and acceptance criteria. Corrected: API base URL, response envelope, search filters and time slots, OTP resend (HTTP 429), double-booking key (`seat_id, journey_id, active_flag`), 14-digit national IDs, 10-seat limit, bookable-journey rule, passenger cancellation of upcoming trips only, journey update scope, account deletion scope. Added security, availability and maintainability NFRs (helmet, rate limiting, health check, Docker, automated tests). Added architecture, deployment, use case, class and sequence diagrams (with scenarios); traceability matrix. |
 | 1.5 | December 2026 | All members | Merged the second development stream. Added FR-25 (journey assistant) with SF-26, UO-32 and the chat rate limit in NFR-S08. Extended FR-10 (expected delay and operator cancellation on upcoming trips, notification bell), FR-22 (search replay, live re-planning, per-leg price and seats, model information panel, hour slider for the heatmap) and FR-24 (correcting one ticket keeps the booking total and status consistent). Added `price_per_seat` to journey details, the dashboard breakdowns and the *Departed* label (FR-17, FR-19). Updated the use case, class, sequence (Scenario 7) and architecture diagrams. |
+| 1.6 | December 2026 | All members | Benchmarked five route-search algorithms on the real timetable and three generated networks (§6.3, [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md)); the planner now uses one McRAPTOR Pareto search (FR-22) and lists all best trade-offs. Added NFR-P06. Separate password-reset code (FR-21), overlap check when a cancelled journey is restored (FR-17), seat details in the ticket QR code (FR-12), editing carriages and routes (FR-14, FR-16), Secure cookie in Docker. |
 
 ---
 
@@ -149,8 +150,9 @@ The purpose of the **Rail Egypt** software system is to provide a web-based plat
 | Admin | A privileged user who manages railway data (trains, carriages, routes, stations, journeys, users, bookings) |
 | Super Admin | The highest-privilege administrator: all Admin capabilities plus deleting trains, updating/deleting journeys and deleting admin accounts |
 | Smart Route Planner | The feature that recommends direct or connecting trips between two stations (FR-22) |
-| Time-expanded graph | A graph whose nodes are (station, time) events, so that only physically possible connections are modelled |
-| Dijkstra | The shortest-path algorithm the planner runs over the time-expanded graph |
+| Pareto set | The journeys no other journey beats on duration, fare, expected delay and number of transfers at once; every weighting of those four has its best journey in this set |
+| McRAPTOR | Multi-criteria RAPTOR: a round-based search (round *k* = journeys of *k* trains) that finds the Pareto set in one pass; the planner's algorithm since v1.6 |
+| Time-expanded Dijkstra | The planner's earlier algorithm (Dijkstra's shortest path over a graph of departure and arrival events), kept as the reference the tests compare against |
 | Journey Assistant | The chat window that answers travel questions with fixed rules over the system's own data; no language model is used (FR-25) |
 | MAE / RMSE / R² | Accuracy measures of the delay model: mean absolute error and root mean squared error in minutes, and the share of delay variation it explains |
 | AI Delay Service | Optional Python (FastAPI, scikit-learn RandomForest) service that predicts journey delay in minutes |
@@ -206,12 +208,12 @@ Each role inherits every objective of the role before it (Guest → Passenger �
 #### Admin Objectives
 | ID | Objective |
 |----|-----------|
-| UO-16 | Inherit all Passenger objectives (UO-04 to UO-15, UO-29, UO-30) |
+| UO-16 | Inherit all Passenger objectives (UO-04 to UO-15, UO-29, UO-30, UO-32) |
 | UO-17 | View a dashboard of key statistics (trains, journeys, users, bookings, fleet capacity) |
 | UO-18 | Create, read and update train records, and filter the fleet by type or status |
-| UO-19 | Create and delete carriage records assigned to specific trains |
+| UO-19 | Create, update and delete carriage records assigned to specific trains |
 | UO-20 | Create, update and delete station records |
-| UO-21 | Create and delete route records linking two stations with a known distance |
+| UO-21 | Create, update and delete route records linking two stations with a known distance |
 | UO-22 | Create journey instances (scheduled trips) |
 | UO-23 | View all registered user accounts and remove passenger accounts if necessary |
 | UO-24 | View all bookings and booking history system-wide, and cancel any booking for administrative or operational reasons |
@@ -245,9 +247,9 @@ Each role inherits every objective of the role before it (Guest → Passenger �
 | SF-11 | Booking Cancellation | Users cancel their own upcoming bookings; administrators can cancel any booking | FR-11 |
 | SF-12 | Ticket Viewing | Styled ticket with journey information and QR code for each booking | FR-12 |
 | SF-13 | Admin: Train Management | Create, read, update and filter trains (Admin); delete trains (Super Admin only) | FR-13 |
-| SF-14 | Admin: Carriage Management | Create and delete carriage records (seats generated automatically) | FR-14 |
+| SF-14 | Admin: Carriage Management | Create, update and delete carriage records (seats generated automatically) | FR-14 |
 | SF-15 | Admin: Station Management | Create, update and delete station records | FR-15 |
-| SF-16 | Admin: Route Management | Create and delete route records | FR-16 |
+| SF-16 | Admin: Route Management | Create, update and delete route records | FR-16 |
 | SF-17 | Admin: Journey Management | Admin creates journeys; Super Admin updates schedules/status and deletes journeys | FR-17 |
 | SF-18 | Admin: User Management | View all users and delete accounts (admin accounts: Super Admin only) | FR-18 |
 | SF-19 | Admin: Booking Oversight | View all bookings and their tickets system-wide; cancel any booking | FR-24 |
@@ -315,7 +317,7 @@ flowchart LR
         end
         subgraph DBC["rail-mysql : mysql:8<br/>host 3307 → 3306"]
             MY[("railway DB<br/>InnoDB, utf8mb4<br/>volume mysql_data")]
-            INIT["init: schema.sql, seed.sql,<br/>migrations 004, 005"]
+            INIT["init: schema.sql, seed.sql,<br/>migrations 004, 005, 006"]
         end
         subgraph AIC["rail-ai : python:3.12-slim<br/>host 8000 → 8000 (profile ai, optional)"]
             FA["FastAPI + scikit-learn<br/>RandomForest delay model"]
@@ -333,6 +335,20 @@ flowchart LR
 ```
 
 *Source: [diagrams/deployment.mmd](diagrams/deployment.mmd) · rendered: [SVG](diagrams/deployment.svg), [PNG](diagrams/deployment.png)*
+
+### 6.3 Route-Planning Algorithm *(added v1.6)*
+
+The Smart Route Planner (FR-22) needs, for every request, the best journey under six weightings: fastest, cheapest, safest, the custom sliders, and the true minimum duration and fare. Five algorithms were implemented and benchmarked on the real timetable (17 stations, 410 trips) and on generated Egypt-shaped networks of 150, 700 and 2,500 stations (up to 87,648 trips). Before any time counted, answers were cross-checked on all 542 queries: the four earliest-arrival algorithms returned the same arrival, and the four full-request engines the same six best costs.
+
+![Whole recommendation request time by algorithm](benchmarks/fig-full-request.png)
+
+| Median per request | Real | 150 st. | 700 st. | 2,500 st. |
+|---|---:|---:|---:|---:|
+| Time-expanded Dijkstra × 6 (previous) | 0.55 ms | 10.5 ms | 82.0 ms | 295 ms |
+| Time-dependent Dijkstra × 6 | 0.17 ms | 2.61 ms | 20.4 ms | 61.5 ms |
+| **McRAPTOR, one Pareto search (chosen)** | **0.17 ms** | **2.07 ms** | **19.0 ms** | **57.4 ms** |
+
+**Decision: McRAPTOR.** One round-based search finds the Pareto set (journeys no other journey beats on duration, fare, delay and transfers at once). Any weighting's best journey lies in that set, so all six answers are picks from it, identical to Dijkstra's. The search phase alone is 36× faster than six time-expanded Dijkstra runs on the largest network, because the previous engine rebuilt a graph of up to 1.24 million edges for every request. RAPTOR and CSA were fastest only for single-criterion earliest arrival, which is not the planner's question. The full Pareto set also reaches the page: on the largest network, 18% of its options can be picked by no slider setting. The full study, method and limits: [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md).
 
 ---
 
@@ -368,7 +384,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Actor / Access** | Guest · Public · `POST /api/auth/login` (auth rate limit) |
 | **Input** | `email`, `password` |
 | **Processing** | 1. Look up the user by normalised email. 2. Compare the password with the stored bcrypt hash. 3. If valid, sign a JWT (HS256) containing `user_id`, `email`, `role`, with lifetime `JWT_EXPIRES_IN` (default 30 minutes). 4. Set it in the `accessToken` cookie (HttpOnly, SameSite=Strict, Secure in production, same lifetime as the token). |
-| **Output** | **200** with the public user profile and the cookie; **401** "Invalid email or password". |
+| **Output** | **200** with the public user profile and the cookie; **400** missing email or password; **401** "Invalid email or password". |
 | **Constraints** | A failed login never reveals whether the email or the password was wrong (same message and status). The login page offers one-click demo buttons that perform a real login with the seeded accounts. |
 | **Acceptance** | Correct credentials → 200 + cookie, admin roles are routed to the admin dashboard. Wrong password and unknown email return identical 401 responses. |
 
@@ -389,11 +405,11 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 |-------|-------------|
 | **Priority / Source** | Should · SF-03, UO-04 |
 | **Actor / Access** | Passenger (and above) · Authenticated · auth rate limit |
-| **Verify** | `POST /api/auth/verify-otp`, input `code`. If the account is already verified → 400. If `code` equals the stored OTP and it has not expired → set `is_verified = true`, clear the stored OTP, send a welcome email; otherwise → 400 "Invalid or expired OTP code". |
+| **Verify** | `POST /api/auth/verify-otp`, input `code`. If the account is already verified → 400. If `code` equals the stored OTP and it has not expired → set `is_verified = true`, clear the stored OTP, send a welcome email; otherwise → 400 "Invalid or expired OTP code" and the stored code is cleared: one attempt per code, so a 6-digit code cannot be guessed (NFR-S14). |
 | **Resend** | `POST /api/auth/generate-otp`, input: session only. If already verified → 400. If the previously issued code is still valid → **429** "An OTP was sent recently…" (prevents email flooding). Otherwise generate a new 6-digit OTP, set expiry to now + 3 minutes, send it by email. |
 | **Output** | Verify: **200** "Account verified successfully" / 400. Resend: **200** "OTP sent successfully to email" / 400 / 429. Email failure does not change the response (C-10). |
 | **Note** | Verification is optional; accounts are fully functional with `is_verified = false`. |
-| **Acceptance** | Correct code within 3 minutes → verified. Wrong or expired code → 400, still unverified. Resend within 3 minutes of the last code → 429; after expiry → 200 and a new code. |
+| **Acceptance** | Correct code within 3 minutes → verified. Wrong or expired code → 400, still unverified, and that code no longer works. Resend while the last code is still valid (unused, within 3 minutes) → 429; after it expired or was invalidated by a wrong attempt → 200 and a new code. |
 
 ### FR-05: Profile Management & Account Deletion
 
@@ -425,7 +441,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Priority / Source** | Must · SF-05, UO-05 |
 | **Actor / Access** | Passenger (and above) · Authenticated · `GET /api/journeys/search?from=&to=&date=` |
 | **Input** | `from` origin city (optional), `to` destination city (optional), `date` travel date `YYYY-MM-DD` (optional) |
-| **Processing (server)** | 1. Return only journeys with `status = scheduled` and a departure in the future. 2. If `from` / `to` are given, keep journeys whose route origin / destination station is in that city. 3. If `date` is given, keep journeys with `DATE(departure_date_time) = date`; an unparsable date → 400. 4. With no parameters, return all upcoming scheduled journeys. 5. Join train, route and both stations, and add `seat_classes` (the carriage classes the train offers). 6. Order by departure time. |
+| **Processing (server)** | 1. Return only journeys with `status = scheduled`, a departure in the future and a running train (`active` or `delayed`). 2. If `from` / `to` are given, keep journeys whose route origin / destination station is in that city. 3. If `date` is given, keep journeys with `DATE(departure_date_time) = date`; an unparsable date → 400. 4. With no parameters, return all upcoming scheduled journeys. 5. Join train, route and both stations, and add `seat_classes` (the carriage classes the train offers). 6. Order by departure time. |
 | **Processing (client)** | On the results page, without further server calls: free-text search; origin/destination text filters; train type (`express`, `normal`); seat class (only classes the train offers); departure slot — **Night 00:00–04:59, Morning 05:00–11:59, Afternoon 12:00–16:59, Evening 17:00–23:59**; maximum price slider (estimated economy price per seat); sort by departure time, price ascending/descending or shortest duration; pagination of **5 journeys per page**. |
 | **Output** | **200** array of journeys: `journey_id`, `train_id`, `route_id`, `departure_date_time`, `arrival_date_time`, `status`, `train_number`, `train_type`, `train_status`, `route_name`, `distance_km`, `origin_station_name`, `origin_city`, `destination_station_name`, `destination_city`, `seat_classes`. |
 | **Access note** | Guests cannot search; the home page search form redirects them to login. |
@@ -487,7 +503,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Priority / Source** | Must · SF-12, UO-11 |
 | **Actor / Access** | Owner · Admin / Super Admin (any booking) · `GET /api/bookings/:id` (single ticket: `GET /api/tickets/:id`) |
 | **Input** | `booking_id` (URL), session user |
-| **Processing** | Return one row per seat of the booking with booking, passenger, seat, carriage, journey, train, route and station details. Passengers only match their own booking; otherwise 404. The SPA renders a printable ticket and a QR code that encodes the booking reference and its seats. |
+| **Processing** | Return one row per seat of the booking with booking, passenger, seat, carriage, journey, train, route and station details. Passengers only match their own booking; otherwise 404. The SPA renders a printable ticket and a QR code that encodes the booking reference, journey, train, departure time and each valid seat as carriage-seat (for example `RAIL-EGYPT|booking:12|journey:377|train:RG-1902|departs:…|seats:C1-1A,C1-1B`). |
 | **Output** | **200** array: `booking_id`, `booking_date`, `total_amount`, `payment_status`, `payment_method`, `status`, `full_name`, `ticket_id`, `passenger_name`, `price_paid`, `ticket_status`, `seat_number`, `carriage_number`, `class`, `journey_id`, `departure_date_time`, `arrival_date_time`, `train_number`, `train_type`, `route_name`, `origin`, `destination`. **404** if not found or not owned. |
 | **Acceptance** | A multi-seat booking shows every passenger and seat. The Print button opens the browser print dialog showing only the ticket. |
 
@@ -508,7 +524,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 |-------|-------------|
 | **Priority / Source** | Must · SF-14, UO-19 |
 | **Actor / Access** | Admin and Super Admin · `/api/carriages` |
-| **Operations** | List, read, class counts, carriages of a train, capacity of a train, create, delete |
+| **Operations** | List, read, class counts, carriages of a train, capacity of a train, create, update (number and class; the train and capacity stay fixed because seats were generated from them), delete |
 | **Input** | `train_id` (FK), `carriage_number` (unique per train), `class` ∈ {`economy`, `business`, `first`}, `capacity` (integer 1–500) |
 | **Processing** | Create the carriage and its seats in one transaction: `capacity` seats numbered by row (`1A`, `1B`, `1C`, `1D`, `2A`, …), columns A and D are `window`, B and C are `aisle`. |
 | **Constraints** | Deleting a carriage cascades to its seats; it is refused (409) while any ticket references one of its seats. Duplicate carriage number on the same train → 409. |
@@ -529,9 +545,9 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | Field | Description |
 |-------|-------------|
 | **Priority / Source** | Must · SF-16, UO-21 |
-| **Actor / Access** | Read: Authenticated · Create/delete: Admin and Super Admin · `/api/routes` |
+| **Actor / Access** | Read: Authenticated · Create/update/delete: Admin and Super Admin · `/api/routes` |
 | **Input** | `route_name`, `origin_station_id` (FK), `destination_station_id` (FK), `distance_km` (> 0) |
-| **Processing** | Reject equal origin and destination (400) and unknown stations (400). |
+| **Processing** | Reject equal origin and destination (400) and unknown stations (400). Update changes the name and distance only; the stations stay fixed because journeys and tickets refer to them. A new distance prices future bookings; sold tickets keep their price. |
 | **Output** | 200/201 with the route; `GET /api/routes/details` includes station names and cities; **409** delete of a route used by journeys. |
 | **Acceptance** | Route with origin = destination → 400. |
 
@@ -543,7 +559,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Actor / Access** | Admin: create and read · Super Admin: also update and delete · `/api/journeys` |
 | **Create Input** | `train_id` (FK), `route_id` (FK), `departure_date_time`, `arrival_date_time`, `status` ∈ {`scheduled`, `active`, `completed`, `cancelled`} (default `scheduled`) |
 | **Update Input** | Any of `departure_date_time`, `arrival_date_time`, `status` (partial update). The train and the route of an existing journey **cannot** be changed; to move a trip to another train or route, delete and recreate it. |
-| **Validation** | Departure must be in the future (on update: only if the departure is changed). Arrival must be after departure (also enforced by a database CHECK). A train cannot run two non-cancelled journeys whose times overlap → 409. |
+| **Validation** | Departure must be in the future (on update: only if the departure is changed). Arrival must be after departure (also enforced by a database CHECK). A train cannot run two non-cancelled journeys whose times overlap → 409; this is checked on create, on any change of times, and when a cancelled journey is set back to another status. |
 | **Output** | 200/201 with the journey; 400 validation; 403 role; 404 unknown; **409** overlapping journey for the same train, or delete of a journey that has tickets. Reports: journey count per train (`GET /count`) and per route (`GET /reports`), Admin. |
 | **Rationale** | Protects schedule integrity and prevents accidental changes to journeys that already have passenger reservations. Modifying schedules or operational status requires Super Admin privileges. |
 | **Acceptance** | Admin `PUT`/`DELETE` → 403. Departure in the past or arrival before departure → 400. Setting a journey to `cancelled` removes it from search results and blocks new bookings. |
@@ -582,7 +598,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | Smart route planner, delay heatmap | — | ✓ | ✓ | ✓ |
 | View all bookings and users; cancel any booking; delete passenger accounts | — | — | ✓ | ✓ |
 | Create / read / update trains, fleet reports | — | — | ✓ | ✓ |
-| Create / delete carriages and routes; create / update / delete stations; create journeys | — | — | ✓ | ✓ |
+| Create / update / delete carriages and routes; create / update / delete stations; create journeys | — | — | ✓ | ✓ |
 | Dashboard | — | — | ✓ | ✓ |
 | Delete trains | — | — | — | ✓ |
 | Update / delete journeys | — | — | — | ✓ |
@@ -604,9 +620,9 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Priority / Source** | Should · SF-23, UO-28 |
 | **Actor / Access** | Guest · Public · auth rate limit · pages `/forgot-password`, `/reset-password` |
 | **Request Input** | `POST /api/auth/forgot-password` with `email` |
-| **Request Processing** | If an account exists for the normalised email, store a new 6-digit code valid for **10 minutes** and email a link `<FRONTEND_URL>/reset-password?email=…&code=…`. The response is identical whether or not the account exists. |
+| **Request Processing** | If an account exists for the normalised email, store a new 6-digit reset code valid for **10 minutes** in its own columns (`ResetCode`, separate from the verification OTP, so a reset never cancels a pending verification) and email a link `<FRONTEND_URL>/reset-password?email=…&code=…`. The response is identical whether or not the account exists. |
 | **Reset Input** | `POST /api/auth/reset-password` with `email`, `code`, `new_password` |
-| **Reset Processing** | 1. Validate new password strength (NFR-S06). 2. The code must match the stored code and be unexpired, else 400 "Invalid or expired reset code". 3. Store the new bcrypt hash and clear the code (single use). |
+| **Reset Processing** | 1. Validate new password strength (NFR-S06). 2. The code must match the stored code and be unexpired, else 400 "Invalid or expired reset code" and the stored code is cleared (one attempt per code; request a new one). 3. Store the new bcrypt hash and clear the code (single use). |
 | **Output** | **200** generic confirmation / "Password reset successfully…"; **400**; **429**. |
 | **Acceptance** | Unknown and known emails receive the same response. A valid code resets the password once; reusing it or using it after 10 minutes → 400. |
 
@@ -617,10 +633,10 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Priority / Source** | Could · SF-24, UO-29 |
 | **Actor / Access** | Passenger (and above) · Authenticated · route-planner rate limit · `GET /api/routes/recommend` · page `/smart-route` |
 | **Input** | `from`, `to` (station ID, city or station name; required); `date` `YYYY-MM-DD` (optional, not in the past); `priority` ∈ {`fastest`, `cheapest`, `safest`} (default `fastest`); optional custom weights `time`, `price`, `delay`, `transfers` (non-negative numbers, not all zero); optional `excludeJourneyIds`, `excludeTrainIds` (comma-separated positive integers) for re-planning. |
-| **Processing** | 1. Validate inputs (400 with a `code`: `MISSING_PARAMS`, `INVALID_WEIGHTS`, `INVALID_FILTER_IDS`, `INVALID_PRIORITY`, `UNKNOWN_STATION`, `SAME_STATION`, `INVALID_DATE`, `PAST_DATE`). 2. Load stations and candidate journeys: `scheduled`, future departure, train `active`, at least one free seat, not excluded, on `date` if given. 3. Obtain an expected delay for each candidate (FR-23). 4. Build a time-expanded graph: ride edges per journey; transfer edges only from an arrival to a later departure at the same station with a wait of **15–240 minutes**. 5. Run Dijkstra once per priority (and once for custom weights), with edge cost = time × minutes + price × EGP + delay × expected-delay minutes + transfer × transfers, and at most **2 transfers**. Fixed weights: fastest (1.0, 0, 0.2, 15), cheapest (0.05, 1.0, 0, 5), safest (0.25, 0, 2.5, 35). 6. Price each leg with the FR-09 formula. |
-| **Output** | **200** `{ success, message, found, origin, destination, date, selectedPriority, delaySource, fallbackReason, recommendations: { fastest, cheapest, safest[, custom] }, trace, meta }`. Each found recommendation has `totals` (`total_time_minutes`, `total_price`, `expected_delay_minutes`, `transfers`), `segments` (train, stations, departure/arrival, wait before, price, available seats) and a data-driven `explanation`. No route → 200 with `found: false`. Full contract: [contracts.md](contracts.md). |
+| **Processing** | 1. Validate inputs (400 with a `code`: `MISSING_PARAMS`, `INVALID_WEIGHTS`, `INVALID_FILTER_IDS`, `INVALID_PRIORITY`, `UNKNOWN_STATION`, `SAME_STATION`, `INVALID_DATE`, `PAST_DATE`). 2. Load stations and candidate journeys: `scheduled`, future departure, train `active` or `delayed`, at least one free seat, not excluded. When `date` is given, the first train must depart on that date; connecting trains may run after midnight. 3. Obtain an expected delay for each candidate (FR-23). 4. Run one **McRAPTOR** search *(v1.6)*: journeys of at most **3 trains (2 transfers)**, each change waiting **15–240 minutes** at the same station and not going straight back; it keeps the Pareto set over duration, fare, expected delay and transfers. 5. Pick, for each priority (and for custom weights), the Pareto option with the lowest cost = time × minutes + price × EGP + delay × expected-delay minutes + transfer × transfers. Fixed weights: fastest (1.0, 0, 0.2, 15), cheapest (0.05, 1.0, 0, 5), safest (0.25, 0, 2.5, 35). The lowest duration and fare in the set back the "no faster / no cheaper alternative" notes. 6. Price each leg with the FR-09 formula. The choice of algorithm is explained in §6.3. |
+| **Output** | **200** `{ success, message, found, origin, destination, date, selectedPriority, delaySource, fallbackReason, recommendations: { fastest, cheapest, safest[, custom] }, alternatives, trace, meta }`. `alternatives` *(v1.6)* lists the Pareto set (up to 12 options, quickest first), each with `totals`, `segments` and `chosenFor` (the priorities that picked it). Each recommendation also has its weighted `cost` and `transfersDetail`; `meta` includes `algorithm` (`mcraptor`) and `paretoOptionCount`. Each found recommendation has `totals` (`total_time_minutes`, `total_price`, `expected_delay_minutes`, `transfers`), `segments` (train, stations, departure/arrival, wait before, price, available seats) and a data-driven `explanation`. No route → 200 with `found: false`. Full contract: [contracts.md](contracts.md). |
 | **Booking** | "Book first leg" opens the seat map (FR-08/FR-09) of the first segment; other legs are booked separately (EV-11). Each leg shows its own price and free seats. |
-| **Visualisation** *(v1.5)* | The page draws the network and the chosen route; **Search replay** steps through the recorded Dijkstra `trace` (play, step, speed). **Live re-plan** marks a leg as missed or a train as cancelled and asks again with `excludeJourneyIds` / `excludeTrainIds`, showing the old and new route. A **model information** panel shows the AI model's MAE, RMSE, R² and feature importances (`GET /api/ai/model-info`), and the heatmap has an hour slider (0–23). |
+| **Visualisation** *(v1.5)* | The page draws the network and the chosen route; **Search replay** steps through the recorded search `trace` (play, step, speed). An **All best trade-offs** table *(v1.6)* lists the Pareto set, including options no preset picked. **Live re-plan** marks a leg as missed or a train as cancelled and asks again with `excludeJourneyIds` / `excludeTrainIds`, showing the old and new route. A **model information** panel shows the AI model's MAE, RMSE, R² and feature importances (`GET /api/ai/model-info`), and the heatmap has an hour slider (0–23). |
 | **Acceptance** | Cairo → Alexandria returns a direct trip priced at distance × 0.50. A pair without a direct train returns a connecting trip whose wait is ≥ 15 minutes. With the AI service stopped the endpoint still returns 200 with `delaySource = historical_average`. |
 
 ### FR-23: Delay Prediction & Delay Heatmap *(added v1.4, extension)*
@@ -630,7 +646,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Priority / Source** | Could · SF-25, UO-30 |
 | **Actor / Access** | Passenger (and above) · Authenticated · route-planner rate limit |
 | **Prediction (internal)** | Features per journey: `route_id`, origin/destination city, `distance_km`, departure hour, weekday, month, weekend flag (Fri/Sat), Egyptian public-holiday flag, `train_type`. 1. Use a cached value if younger than 60 s. 2. Otherwise call the AI Delay Service `POST /predict-delay/batch` (RandomForest regressor) with a 1.5 s timeout. 3. On timeout, error or absence of the service, use the average `delay_minutes` of completed journeys on the same route in the same rush/off-peak bucket (rush = 07–09 and 16–19 h), else the route average, else 0, and report `delaySource = historical_average` with a `fallbackReason`. |
-| **Heatmap** | `GET /api/routes/delay-heatmap?hour=0..23` with optional `date=YYYY-MM-DD` or `month=1..12` → for every route: expected delay in minutes and severity (`low` < 18, `medium` 18–29, `high` ≥ 30), plus `delaySource`. Invalid hour/date/month → 400. |
+| **Heatmap** | `GET /api/routes/delay-heatmap` with optional `hour=0..23` (default: the current hour) and optional `date=YYYY-MM-DD` or `month=1..12` → for every route: expected delay in minutes and severity (`low` < 18, `medium` 18–29, `high` ≥ 30), plus `delaySource`. Invalid hour/date/month → 400 (`INVALID_HOUR`, `INVALID_DATE`, `INVALID_MONTH`). |
 | **AI status** | `GET /api/ai/status` and `GET /api/ai/model-info` report availability and model metrics; they return 200 with a fallback payload when the service is down. |
 | **Acceptance** | Heatmap for `hour=8` lists every route with a severity. Stopping the AI container changes `delaySource` to `historical_average` without any 5xx. |
 
@@ -641,7 +657,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Priority / Source** | Must · SF-19, UO-24 |
 | **Actor / Access** | Admin and Super Admin · page `/admin/bookings` |
 | **Operations** | List every booking system-wide (`GET /api/bookings/history`) with customer name and email, journey, train, seats, amount, payment method and status; search by name, email, booking ID or train; filter by payment status and method; open a booking's tickets (`GET /api/bookings/:id`); cancel any booking (FR-11). API-only corrections: update a booking's amount and payment fields (`PUT /api/bookings/:id`), delete a booking (`DELETE /api/bookings/:id`), list/update/delete tickets (`/api/tickets`). Changing one ticket's status runs in one transaction with its booking: cancelling takes the ticket's price off `total_amount` and cancels the booking once no valid ticket is left; revalidating adds the price back and is refused for a cancelled booking. |
-| **Output** | Same row shape as FR-10 plus `user_id`, `full_name`, `email`. |
+| **Output** | The same booking rows as FR-10 (they include `user_id`, `full_name`, `email`), without the per-booking expected delay. |
 | **Acceptance** | Admin sees bookings of all users; a passenger calling `GET /api/bookings/history` gets 403. Admin cancellation of a past booking succeeds. |
 
 
@@ -652,7 +668,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Priority / Source** | Could · SF-26, UO-32 |
 | **Actor / Access** | Passenger (and above) · Authenticated · chat rate limit · `POST /api/chat` · chat button on every signed-in page |
 | **Input** | `message`: non-empty string, at most 500 characters. The user is taken from the session, never from the body. |
-| **Processing** | 1. Validate the message (400). 2. Recognise the intent with fixed rules: station names and cities, dates (`today`, `tomorrow`, weekdays, `YYYY-MM-DD`) and hours. 3. Run one tool: route recommendations (FR-22), next departures between two cities, the user's own bookings and their delays (FR-10), help; admins also get a system overview. 4. Follow-up questions reuse the stations and date of the previous one; a tool that would change data runs only after the user confirms. 5. A planner refusal (for example a past date) is returned as the reply. |
+| **Processing** | 1. Validate the message (400). 2. Recognise the intent with fixed rules: station names and cities, dates (`today`, `tomorrow`, weekdays, `YYYY-MM-DD`) and hours. 3. Run one tool: route recommendations and route explanations (FR-22), direct versus connecting trips, next departures between two cities, the delay outlook (FR-23), the station list, the user's own bookings, booking status and trip delays (FR-10), help; admins also get a system overview. Every tool is read-only: the assistant never changes data. 4. Follow-up questions reuse the stations and date of the previous one. 5. A planner refusal (for example a past date) is returned as the reply. |
 | **Output** | **200** `{ engine: "rules", intent, tool, reply, links, suggestions }`; **400** invalid message; **429** more than 30 messages per minute. Links open the matching page, such as `/smart-route?from=…&to=…&date=…`. |
 | **Acceptance** | "routes from Cairo to Aswan tomorrow" answers with the fastest, cheapest and safest options; "show my bookings" lists only the caller's bookings; asking about another user's booking number answers that it cannot be found. Unit tests: `backend/tests/chatbot.test.js`. |
 
@@ -677,7 +693,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Journey Assistant** | chat button (all signed-in pages) | Chat window with suggested questions, answers with links to the matching pages (FR-25) |
 | **Trip Notifications** | bell in the top bar | Upcoming trips that are cancelled or expect a delay of 18 minutes or more (FR-10) |
 | **Admin Dashboard** | `/admin/dashboard` | Statistic cards: trains, journeys, users, bookings, each with a breakdown line; *Add new* menu; fleet capacity. Journey reports table grouped by route |
-| **Admin Management Pages** | `/admin/trains`, `/admin/carriages`, `/admin/stations`, `/admin/routes`, `/admin/journeys`, `/admin/users` | Tables with search and create/edit/delete dialogs. On Journeys, Edit/Delete are visible to Super Admin only (Admin has Add and View). On Trains, Delete is Super Admin only. On Users, delete of admin accounts is Super Admin only |
+| **Admin Management Pages** | `/admin/trains`, `/admin/carriages`, `/admin/stations`, `/admin/routes`, `/admin/journeys`, `/admin/users` | Tables with search and create/edit/delete dialogs (Carriages: number and class; Routes: name and distance). On Journeys, Edit/Delete are visible to Super Admin only (Admin has Add and View). On Trains, Delete is Super Admin only. On Users, delete of admin accounts is Super Admin only |
 | **Admin Bookings** | `/admin/bookings` | All bookings with search and payment status/method filters, ticket detail modal and Cancel (FR-24) |
 | **Error Displays** | `/access-denied`, `*` | Toast notifications (green success, red error) with the server's message; Access Denied page (HTTP 403); Not Found page (HTTP 404); session-expired redirect to login on 401 |
 
@@ -707,7 +723,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Data Format** | JSON (`Content-Type: application/json`) |
 | **Response Envelope** | Success: `{ "success": true, "message": string, "data": any }`. Error: `{ "success": false, "message": string }`. Exception: route-planner and AI endpoints return their fields at top level next to `success` and `message`, and errors carry a machine-readable `code` |
 | **HTTP Status Codes** | 200, 201, 400, 401, 403, 404, 409, 429, 500 (generic message only), 503 (health check with database down) |
-| **Authentication** | JWT in an HTTP-only, SameSite=Strict cookie named `accessToken` (Secure in production). `Authorization: Bearer <token>` is also accepted for API clients |
+| **Authentication** | JWT in an HTTP-only, SameSite=Strict cookie named `accessToken` (Secure in production and in the Docker setup; `COOKIE_SECURE` overrides it). `Authorization: Bearer <token>` is also accepted for API clients |
 | **CORS** | Only origins listed in `CORS_ORIGIN` (default `http://localhost:5173`), with credentials |
 | **Rate-limit headers** | Standard `RateLimit-*` headers; 429 with an envelope message when exceeded |
 | **Health check** | `GET /api/health` → 200 when the database answers, 503 otherwise |
@@ -729,6 +745,7 @@ Requirements marked *(added v1.4)* were derived from behaviour that the delivere
 | NFR-P03 | The search results page shall render within 2 seconds after receiving API data; filtering, sorting and paging shall not issue further requests |
 | NFR-P04 | The system shall support at least 10 concurrent active booking sessions without response degradation or locking deadlocks |
 | NFR-P05 | A route recommendation shall never wait more than 1.5 seconds for the AI Delay Service; delay predictions are cached for 60 seconds *(added v1.4)* |
+| NFR-P06 | The route search, from the loaded journey rows to all recommendations, shall take at most 100 ms (median) on a network of 2,500 stations and about 88,000 trips; measured: 57 ms on 87,648 trips (§6.3) *(added v1.6)* |
 
 ### 9.2 Security Requirements
 
@@ -749,7 +766,7 @@ Details of each control and its threat are in [SECURITY.md](SECURITY.md).
 | NFR-S11 | API responses shall never contain password hashes or OTP / reset codes *(added v1.4)* |
 | NFR-S12 | Resources owned by another user shall be answered with the same 404 as missing resources, and the password-reset request shall answer identically for known and unknown emails, so that IDs and accounts cannot be enumerated *(added v1.4)* |
 | NFR-S13 | Cross-origin requests shall be accepted only from configured origins (`CORS_ORIGIN`) *(added v1.4)* |
-| NFR-S14 | OTP and reset codes shall be generated with a cryptographically secure random generator and expire (3 min / 10 min) *(added v1.4)* |
+| NFR-S14 | OTP and reset codes shall be generated with a cryptographically secure random generator, expire (3 min / 10 min) and be invalidated by the first wrong attempt *(added v1.4, one attempt v1.6)* |
 
 ### 9.3 Reliability Requirements
 
@@ -832,7 +849,7 @@ diagrams, one per user group, so each stays readable, preceded by an overview of
 - **«include» (always performed):** *Book Seats* includes *View Seat Availability* (seats are chosen on the seat map) and *Make Payment* (every booking records a payment method). *Plan Smart Route*, *View Delay Heatmap* and *View Trip Notifications* include *Predict Delays*.
 - **«extend» (optional, at the user's choice):** *Filter Search Results* extends *Search Journeys*; *Cancel Booking* and *View / Print Ticket* extend *View Booking History*; *Reset Forgotten Password* extends *Log In*; *Replay Route Search* and *Re-plan Around Missed Leg* extend *Plan Smart Route*; *Cancel Any Booking* and *Correct Ticket Status* extend *Oversee All Bookings*.
 - **Journey assistant:** *Ask Journey Assistant* is a passenger use case (so administrators inherit it). It only reads data, so it has no «include» to booking or cancelling.
-- **Privilege partitioning:** *Create Journey* is available to Admin; *Update / Delete Journey* and *Delete Train* are Super Admin only. Passengers cancel only their own upcoming bookings; administrators can cancel any booking.
+- **Privilege partitioning:** *Create Journey* is available to Admin; *Update / Delete Journey*, *Delete Train* and *Delete Admin Account* are Super Admin only. Passengers cancel only their own upcoming bookings; administrators can cancel any booking.
 - **Secondary actors:** the *Email Service (Brevo)* delivers verification, password-reset, welcome and account-deletion emails; the *AI Delay Prediction Service* supplies delay predictions. Both are optional — the system keeps working without them (historical delays are used instead).
 
 ### 10.2 Class Diagram
@@ -848,7 +865,7 @@ A class diagram is a UML **structure** diagram. It shows the system's classes an
 | Element | Symbol | Where it is used |
 |---------|--------|------------------|
 | Class | Box with three compartments: name / attributes / methods | Every class; abstract class names are in *italics* (`User`) |
-| Visibility | `-` private, `+` public | Attributes are private (encapsulation); methods are public. `runDijkstra` is a private helper |
+| Visibility | `-` private, `+` public | Attributes are private (encapsulation); methods are public. `paretoSearch` is a private helper |
 | Derived attribute | `/name` | `/fullName` is computed from first and last name |
 | Interface | «interface», italic name | `EmailService`, `DelayPredictor` |
 | Enumeration | «enumeration» | `TrainType`, `TrainStatus`, `CarriageClass`, `SeatType`, `JourneyStatus`, `BookingStatus`, `PaymentMethod`, `PaymentStatus`, `TicketStatus` |
@@ -872,7 +889,7 @@ A class diagram is a UML **structure** diagram. It shows the system's classes an
 - The `User` hierarchy is stored in one `users` table, and the `role` column (`passenger` / `admin` / `super_admin`) picks the subclass (single-table inheritance). Admin specialises Passenger because administrators can also do everything a passenger can.
 - The `Address` and `Payment` parts are stored as columns of `users` and `booking`. They are drawn as separate classes because each is a separate concept with its own behaviour.
 - `AiModelPredictor` calls the Python AI service. When that service is unavailable or times out, it falls back to `HistoricalAveragePredictor` (SQL average of past delays) — `backend/src/services/aiDelay.service.js`.
-- `PricingPolicy` is `backend/src/config/pricing.js`; `RoutePlanner` is `backend/src/services/routePlanner.service.js` (time-expanded Dijkstra); `EmailService` is `backend/src/utils/emails.js` (Brevo); `JourneyAssistant` is `backend/src/services/chatbot/` (its sessions are kept in memory, not in the database).
+- `PricingPolicy` is `backend/src/config/pricing.js`; `RoutePlanner` is `backend/src/services/routePlanner.service.js` with the McRAPTOR Pareto search in `services/routing/` (§6.3); `EmailService` is `backend/src/utils/emails.js` (Brevo); `JourneyAssistant` is `backend/src/services/chatbot/` (its sessions are kept in memory, not in the database).
 - The methods on the entity classes are carried out by the controllers of the application tier (Section 6.1) (for example, `Booking.cancel()` → `PUT /api/bookings/:id/cancel`).
 
 ### 10.3 Scenarios and Sequence Diagrams
@@ -888,8 +905,8 @@ A **scenario** is one path through a use case. Each scenario below is written as
 | | |
 |---|---|
 | **Actor** | Guest |
-| **Main flow** | The guest fills in the registration form. The system checks that the email is not used, creates the account, emails a verification code and opens the home page. |
-| **Alternative flow** | The email is already registered: an error is shown. |
+| **Main flow** | The guest fills in the registration form. The system checks that the email and national ID are not used, creates the account, emails a verification code and opens the home page. |
+| **Alternative flow** | The email or national ID is already registered: an error is shown. |
 | **Postcondition** | The account exists and the guest is logged in. |
 
 ![Sequence diagram — Register](diagrams/sequence/sd-1-register.png)
@@ -934,7 +951,7 @@ A **scenario** is one path through a use case. Each scenario below is written as
 |---|---|
 | **Actor** | Passenger |
 | **Main flow** | The passenger clicks *Cancel* on a booking and confirms. The system cancels the booking and its tickets and shows the updated list. |
-| **Alternative flow** | The booking is already cancelled or the journey has departed: an error is shown. |
+| **Alternative flow** | The booking does not exist or is not theirs, is already cancelled, or the journey has departed: an error is shown. |
 | **Postcondition** | The booking is cancelled and its seats can be booked again. |
 
 ![Sequence diagram — Cancel Booking](diagrams/sequence/sd-5-cancel.png)
@@ -945,7 +962,7 @@ A **scenario** is one path through a use case. Each scenario below is written as
 |---|---|
 | **Actor** | Admin |
 | **Main flow** | The admin chooses a train and a route and enters departure and arrival times. The system checks the times and checks that the train is free, then creates the journey. |
-| **Alternative flows** | The times are invalid: an error is shown. The train already has a journey at that time: an error is shown. |
+| **Alternative flows** | The times are invalid, or the train or route does not exist: an error is shown. The train already has a journey at that time: an error is shown. |
 | **Postcondition** | The new journey appears in passenger search. |
 
 ![Sequence diagram — Admin Creates a Journey](diagrams/sequence/sd-6-create-journey.png)
@@ -1128,6 +1145,7 @@ Milestones:  M1          M2                      M3      M4  M5
 | GET | /api/carriages/train/:trainId/capacity | Admin | Capacity of a train by carriage | FR-14 |
 | GET | /api/carriages/:id | Admin | Carriage details | FR-14 |
 | POST | /api/carriages | Admin | Create a carriage with its seats | FR-14 |
+| PUT | /api/carriages/:id | Admin | Change a carriage's number and class | FR-14 |
 | DELETE | /api/carriages/:id | Admin | Delete a carriage (and its seats) | FR-14 |
 | GET | /api/seats/availability | Authenticated | Seat availability (optional `journey_id`) | FR-08 |
 | GET | /api/seats | Admin | List all seats | FR-14 |
@@ -1145,6 +1163,7 @@ Milestones:  M1          M2                      M3      M4  M5
 | GET | /api/routes/recommend | Authenticated · planner limit | Smart route recommendations | FR-22 |
 | GET | /api/routes/delay-heatmap | Authenticated · planner limit | Predicted delay per route | FR-23 |
 | POST | /api/routes | Admin | Create a route | FR-16 |
+| PUT | /api/routes/:id | Admin | Change a route's name and distance | FR-16 |
 | DELETE | /api/routes/:id | Admin | Delete a route without journeys | FR-16 |
 | GET | /api/ai/status | Authenticated · planner limit | AI service availability / fallback mode | FR-23 |
 | GET | /api/ai/model-info | Authenticated · planner limit | Model metrics and feature importances | FR-22, FR-23 |
@@ -1260,3 +1279,6 @@ Each functional requirement is traced to its user objectives, system functions, 
 11. Mermaid Documentation — Diagram syntax used for all models in this document. Available at: https://mermaid.js.org
 12. scikit-learn Documentation — RandomForestRegressor. Available at: https://scikit-learn.org
 13. Dijkstra, E. W. (1959). A note on two problems in connexion with graphs. *Numerische Mathematik*, 1, 269–271.
+14. Delling, D., Pajor, T., & Werneck, R. F. (2015). Round-Based Public Transit Routing. *Transportation Science*, 49(3), 591–604.
+15. Dibbelt, J., Pajor, T., Strasser, B., & Wagner, D. (2018). Connection Scan Algorithm. *ACM Journal of Experimental Algorithmics*, 23, 1.7.
+16. Pyrga, E., Schulz, F., Wagner, D., & Zaroliagis, C. (2008). Efficient models for timetable information in public transportation systems. *ACM Journal of Experimental Algorithmics*, 12, 2.4.

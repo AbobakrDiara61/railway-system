@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS users (
     -- Phase 2: OTP + verification support
     OTPCode          VARCHAR(10),
     OTPCodeExpiryDate BIGINT UNSIGNED,     -- Unix ms timestamp
+    -- Password reset (FR-21) has its own code, so it never cancels a pending OTP
+    ResetCode        VARCHAR(10),
+    ResetCodeExpiryDate BIGINT UNSIGNED,   -- Unix ms timestamp
     is_verified      BOOLEAN        NOT NULL DEFAULT FALSE,
     city             VARCHAR(100),
     street           VARCHAR(150),

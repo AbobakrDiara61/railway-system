@@ -21,6 +21,7 @@ services:
       # Smart Route Planner columns (delay_minutes, station lat/lng) — idempotent
       - ./backend/migrations/004_add_delay_and_coords.sql:/docker-entrypoint-initdb.d/03-migration004.sql:ro
       - ./backend/migrations/005_ticket_active_seat_unique.sql:/docker-entrypoint-initdb.d/04-migration005.sql:ro
+      - ./backend/migrations/006_separate_reset_code.sql:/docker-entrypoint-initdb.d/05-migration006.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD:-root123}"]
       interval: 5s
@@ -39,6 +40,11 @@ services:
       JWT_ACCESS_SECRET: ${JWT_SECRET:-change-me-in-production}
       PORT: 5000
       TZ: ${TZ:-Africa/Cairo}
+      # Production mode: the session cookie is Secure (HTTPS only; browsers
+      # also allow it on http://localhost). Set COOKIE_SECURE=false to reach the
+      # app over plain HTTP from another machine.
+      NODE_ENV: ${NODE_ENV:-production}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       # Optional email (OTP / welcome / reset) via the Brevo API. Empty = emails are skipped.
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       SMTP_SENDER: ${SMTP_SENDER:-noreply@rail.eg}

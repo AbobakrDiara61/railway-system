@@ -49,5 +49,12 @@ export const createCarriageWithSeats = ({ train_id, carriage_number, class: carr
         return result.insertId;
     });
 
+// Capacity is not editable: seats are generated from it and may hold tickets.
+export const updateCarriage = async ({ carriage_id, carriage_number, class: carriageClass }) =>
+    (await execute(
+        `UPDATE carriage SET carriage_number = ?, class = ? WHERE carriage_id = ?`,
+        [carriage_number, carriageClass, carriage_id],
+    )).affectedRows;
+
 export const deleteCarriage = async (id) =>
     (await execute(`DELETE FROM carriage WHERE carriage_id = ?`, [id])).affectedRows;

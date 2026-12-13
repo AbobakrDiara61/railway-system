@@ -13,9 +13,16 @@ const expiryToMs = (expiresIn) => {
     return match ? Number(match[1]) * UNIT_MS[match[2]] : UNIT_MS.m * 30;
 };
 
+// Secure = the browser sends the cookie over HTTPS only. On by default in
+// production; COOKIE_SECURE=true/false overrides it (browsers also accept a
+// Secure cookie from http://localhost, so the Docker demo works with it on).
+const secureCookie = process.env.COOKIE_SECURE
+    ? process.env.COOKIE_SECURE === 'true'
+    : process.env.NODE_ENV === 'production';
+
 const cookieOptions = {
     httpOnly: true,
-    secure:   process.env.NODE_ENV === 'production',
+    secure:   secureCookie,
     sameSite: 'strict',
 };
 
@@ -36,7 +43,7 @@ export const endSession = (res) => res.clearCookie(AUTH_COOKIE, cookieOptions);
 export const generateCode = () => String(randomInt(100000, 1000000));
 
 /** The user as the client may see it: never hashes or OTP secrets (NFR-S01). */
-export const toPublicUser = ({ password_hash, OTPCode, OTPCodeExpiryDate, ...user }) => ({
+export const toPublicUser = ({ password_hash, OTPCode, OTPCodeExpiryDate, ResetCode, ResetCodeExpiryDate, ...user }) => ({
     ...user,
     is_verified: Boolean(user.is_verified),
 });

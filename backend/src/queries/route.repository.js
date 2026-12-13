@@ -24,5 +24,12 @@ export const createRoute = async ({ route_name, origin_station_id, destination_s
         [route_name, origin_station_id, destination_station_id, distance_km],
     )).insertId;
 
+// The stations are fixed once created: journeys and their tickets refer to them.
+export const updateRoute = async ({ route_id, route_name, distance_km }) =>
+    (await execute(
+        `UPDATE route SET route_name = ?, distance_km = ? WHERE route_id = ?`,
+        [route_name, distance_km, route_id],
+    )).affectedRows;
+
 export const deleteRoute = async (id) =>
     (await execute(`DELETE FROM route WHERE route_id = ?`, [id])).affectedRows;

@@ -3,7 +3,7 @@
 Web platform to search journeys, pick seats, and book train tickets across Egypt.
 Stack: React 18 + Vite (frontend) · Node/Express 5 + MySQL 8 (backend) · optional Python FastAPI AI delay service.
 
-Beyond booking, the **Smart Route Planner** (`/smart-route`) recommends direct and connecting trips with Dijkstra on a time-expanded graph, using expected delays, and can replay its search or re-plan around a missed leg. The **journey assistant** (the "Ask" button) answers questions about routes, departures, delays and the signed-in user's bookings.
+Beyond booking, the **Smart Route Planner** (`/smart-route`) recommends direct and connecting trips with a McRAPTOR Pareto search (chosen by benchmark: [docs/ALGORITHM_ANALYSIS.md](docs/ALGORITHM_ANALYSIS.md)), using expected delays, and can replay its search or re-plan around a missed leg. The **journey assistant** (the "Ask" button) answers questions about routes, departures, delays and the signed-in user's bookings.
 
 > **All data is simulated**, including every delay. The model's metrics show that it learned the seeded patterns, not how accurate it would be on real trains.
 
@@ -20,7 +20,7 @@ Demo accounts (seeded): `admin@rail.eg` / `Admin123!` (Super Admin) · `manager@
 
 ## Run without Docker
 
-1. MySQL 8: import `backend/src/queries/schema.sql`, then `docker/seed.sql`, then `backend/migrations/004_add_delay_and_coords.sql` and `005_ticket_active_seat_unique.sql`.
+1. MySQL 8: import `backend/src/queries/schema.sql`, then `docker/seed.sql`, then `backend/migrations/004_add_delay_and_coords.sql`, `005_ticket_active_seat_unique.sql` and `006_separate_reset_code.sql`.
 2. Backend: `cd backend && cp ../.env.example .env` (fill in values) `&& npm install && npm run dev` (port from `PORT`, default 4000 in code / 5000 in compose).
 3. Frontend: `cd frontend && npm install && npm run dev` → http://localhost:5173 (set `VITE_API_URL` if backend port differs).
 

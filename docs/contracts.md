@@ -6,7 +6,7 @@ All endpoints below require authentication (`protect` middleware via HTTP-only J
 
 ## 1. `GET /api/routes/recommend`
 
-Computes the optimal routes between two stations using Time-Expanded Dijkstra across all three priorities (`fastest`, `cheapest`, `safest`), plus an optional `custom` priority when slider weights are provided.
+Computes the optimal routes between two stations with one McRAPTOR Pareto search (all journeys of at most three trains that no other journey beats on time, fare, expected delay and transfers at once), then picks the best of that set for each priority (`fastest`, `cheapest`, `safest`), plus an optional `custom` priority when slider weights are provided.
 
 ### Query Parameters
 
@@ -92,6 +92,13 @@ Computes the optimal routes between two stations using Time-Expanded Dijkstra ac
     "cheapest": { "...": "same shape, without trace" },
     "safest": { "...": "same shape, without trace" }
   },
+  "alternatives": [
+    {
+      "totals": { "total_time_minutes": 570, "ride_time_minutes": 540, "wait_time_minutes": 30, "total_price": 450, "expected_delay_minutes": 48.3, "transfers": 1 },
+      "segments": [ { "...": "same shape as in recommendations" } ],
+      "chosenFor": ["fastest", "safest"]
+    }
+  ],
   "trace": {
     "maxSteps": 300,
     "truncated": false,
@@ -138,6 +145,8 @@ Computes the optimal routes between two stations using Time-Expanded Dijkstra ac
     ]
   },
   "meta": {
+    "algorithm": "mcraptor",
+    "paretoOptionCount": 3,
     "referenceTime": "2026-12-03T21:00:00.000Z",
     "stationCount": 11,
     "totalScheduledJourneys": 145,
@@ -148,6 +157,8 @@ Computes the optimal routes between two stations using Time-Expanded Dijkstra ac
   }
 }
 ```
+
+`alternatives` lists the Pareto set (at most 12, quickest first): every journey no other journey beats on duration, fare, expected delay and transfers at once. Each recommendation is one of them; `chosenFor` names the priorities that picked it. The trace records the Pareto search, scored with the weights of the selected priority: a `relax` step for each ride (and change of train) of a journey the search keeps, then a `visit` of the station it reaches. Why this algorithm: [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md).
 
 ### Error Responses (`400 Bad Request`)
 

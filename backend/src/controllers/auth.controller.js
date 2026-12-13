@@ -8,6 +8,7 @@ import {
     updateUsersPassword,
     updateUserProfile,
     setOTP,
+    setResetCode,
     markVerified,
     retrieveUser,
 } from '../queries/users.repository.js';
@@ -37,11 +38,17 @@ const sameCode = (a, b) => {
     return x.length === y.length && timingSafeEqual(x, y);
 };
 
-const isValidCode = (user, code) =>
-    Boolean(user?.OTPCode) && Number(user.OTPCodeExpiryDate) > Date.now() && sameCode(code, user.OTPCode);
+const isUnexpiredMatch = (stored, expiry, code) =>
+    Boolean(stored) && Number(expiry) > Date.now() && sameCode(code, stored);
+
+// The email-verification OTP (FR-04) and the password-reset code (FR-21) live in
+// separate columns, so requesting one never cancels the other.
+const isValidCode = (user, code) => isUnexpiredMatch(user?.OTPCode, user?.OTPCodeExpiryDate, code);
+const isValidResetCode = (user, code) => isUnexpiredMatch(user?.ResetCode, user?.ResetCodeExpiryDate, code);
 
 // One guess per code: a wrong code burns it, so 6 digits cannot be brute-forced.
 const burnCode = (user) => setOTP({ user_id: user.user_id, OTPCode: null, OTPCodeExpiryDate: null });
+const burnResetCode = (user) => setResetCode({ user_id: user.user_id, ResetCode: null, ResetCodeExpiryDate: null });
 
 const onDuplicateAccount = (error) => {
     throw error.code === 'ER_DUP_ENTRY'
@@ -144,10 +151,10 @@ export const forgotPassword = async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const user = email && await retrieveUserByEmail(email);
     if (user) {
-        const otp = newOtp(PASSWORD_RESET_TTL_MS);
-        await setOTP({ user_id: user.user_id, ...otp });
+        const code = generateCode();
+        await setResetCode({ user_id: user.user_id, ResetCode: code, ResetCodeExpiryDate: Date.now() + PASSWORD_RESET_TTL_MS });
         const base = process.env.FRONTEND_URL || 'http://localhost:5173';
-        const link = `${base}/reset-password?email=${encodeURIComponent(email)}&code=${otp.OTPCode}`;
+        const link = `${base}/reset-password?email=${encodeURIComponent(email)}&code=${code}`;
         sendPasswordResetEmail(email, link, user.full_name);
     }
     return ok(res, null, 'If an account exists for that email, a password reset link has been sent');
@@ -159,13 +166,13 @@ export const resetPassword = async (req, res) => {
     assertStrongPassword(req.body.new_password);
 
     const user = await retrieveUserByEmail(normalizeEmail(req.body.email));
-    if (!isValidCode(user, req.body.code)) {
-        if (user) await burnCode(user);
+    if (!isValidResetCode(user, req.body.code)) {
+        if (user) await burnResetCode(user);
         throw badRequest('Invalid or expired reset code. Please request a new one');
     }
 
     await updateUsersPassword({ user_id: user.user_id, password_hash: await hashPassword(req.body.new_password) });
-    await burnCode(user);
+    await burnResetCode(user);
     return ok(res, null, 'Password reset successfully. Please log in with your new password');
 };
 

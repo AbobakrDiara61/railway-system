@@ -534,11 +534,13 @@ test('Explanations state when priorities share a route and nothing beats it', as
 });
 
 test('Explanations recognise the same itinerary on a different date', async () => {
-    // Identical timetable on two days; the second day has less delay, so safest picks it
+    // The same 08:00 train on two days: the first day is 10 minutes quicker, the second
+    // has far less delay, so cheapest (time breaks the fare tie) and safest pick different days.
+    // (Were the second day better on everything, the first would be no option at all.)
     const res = await planLuxor(
         [
             mkDirect(81, '2026-12-10T08:00:00', '2026-12-10T14:30:00'),
-            { ...mkDirect(82, '2026-12-11T08:00:00', '2026-12-11T14:30:00'), route_id: 181 },
+            { ...mkDirect(82, '2026-12-11T08:00:00', '2026-12-11T14:40:00'), route_id: 181 },
         ],
         { 81: 40, 82: 5 }
     );

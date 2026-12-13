@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Trash2, Train, Armchair } from 'lucide-react';
-import { getCarriages, createCarriage, deleteCarriage } from '../../api/carriages.api';
+import { Plus, Search, Trash2, Train, Armchair, Edit } from 'lucide-react';
+import { getCarriages, createCarriage, updateCarriage, deleteCarriage } from '../../api/carriages.api';
 import { getTrains } from '../../api/trains.api';
 import { errorMessage } from '../../api/axios';
 import { Modal } from '../../components/ui/Modal';
@@ -25,8 +25,13 @@ const BLANK_FORM = {
   capacity: 48,
 };
 
-function CarriageModal({ trains, onSaved, onClose }) {
-  const [form, setForm]     = useState(BLANK_FORM);
+// `carriage` is null for a new one. When editing, the train and capacity stay as they
+// are: the seats were generated from the capacity and may already be booked.
+function CarriageModal({ carriage, trains, onSaved, onClose }) {
+  const isEdit = Boolean(carriage);
+  const [form, setForm]     = useState(() => (isEdit
+    ? { carriage_number: carriage.carriage_number, train_id: String(carriage.train_id), class: carriage.class, capacity: carriage.capacity }
+    : BLANK_FORM));
   const [saving, setSaving] = useState(false);
 
   const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
@@ -42,18 +47,23 @@ function CarriageModal({ trains, onSaved, onClose }) {
 
     setSaving(true);
     try {
-      await createCarriage({ ...form, train_id: Number(form.train_id), capacity });
-      toast.success('Carriage created');
+      if (isEdit) {
+        await updateCarriage(carriage.carriage_id, { carriage_number: form.carriage_number.trim(), class: form.class });
+        toast.success('Carriage updated');
+      } else {
+        await createCarriage({ ...form, train_id: Number(form.train_id), capacity });
+        toast.success('Carriage created');
+      }
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, 'Could not create the carriage'));
+      toast.error(errorMessage(err, isEdit ? 'Could not update the carriage' : 'Could not create the carriage'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Modal isOpen onClose={onClose} title="Add Carriage" size="sm">
+    <Modal isOpen onClose={onClose} title={isEdit ? 'Edit Carriage' : 'Add Carriage'} size="sm">
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -73,14 +83,17 @@ function CarriageModal({ trains, onSaved, onClose }) {
               max={MAX_CAPACITY}
               value={form.capacity}
               onChange={set('capacity')}
-              className="input-glass"
+              disabled={isEdit}
+              title={isEdit ? 'Seats were generated from the capacity, so it cannot change' : undefined}
+              className="input-glass disabled:opacity-50"
             />
           </div>
         </div>
 
         <div>
           <label className="block text-slate-500 text-xs mb-1.5">Train</label>
-          <select value={form.train_id} onChange={set('train_id')} className="input-glass">
+          <select value={form.train_id} onChange={set('train_id')} disabled={isEdit}
+            title={isEdit ? 'A carriage stays with its train' : undefined} className="input-glass disabled:opacity-50">
             <option value="">Select a train…</option>
             {trains.map((t) => (
               <option key={t.train_id} value={t.train_id}>{t.train_number}</option>
@@ -115,7 +128,7 @@ export function CarriagesPage() {
   const [trains,    setTrains]    = useState([]);
   const [search,    setSearch]    = useState('');
   const [classF,    setClassF]    = useState('all');
-  const [modal,     setModal]     = useState(false);
+  const [modal,     setModal]     = useState(null); // null | 'new' | the carriage being edited
   const [loading,   setLoading]   = useState(true);
 
   const loadCarriages = useCallback(() =>
@@ -140,7 +153,7 @@ export function CarriagesPage() {
   });
 
   const handleSaved = () => {
-    setModal(false);
+    setModal(null);
     loadCarriages();
   };
 
@@ -168,7 +181,7 @@ export function CarriagesPage() {
           <h1 className="text-3xl font-black text-white">CARRIAGE MANAGEMENT</h1>
         </div>
         <button
-          onClick={() => setModal(true)}
+          onClick={() => setModal('new')}
           className="btn-gold px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2"
         >
           <Plus className="w-4 h-4" /> ADD CARRIAGE
@@ -279,7 +292,14 @@ export function CarriagesPage() {
                         </div>
                       </td>
 
-                      <td>
+                      <td className="flex gap-2">
+                        <button
+                          onClick={() => setModal(c)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
+                          style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.2)', color: '#00e5ff' }}
+                        >
+                          <Edit className="w-3 h-3" /> Edit
+                        </button>
                         <button
                           onClick={() => handleDelete(c)}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
@@ -303,9 +323,10 @@ export function CarriagesPage() {
 
       {modal && (
         <CarriageModal
+          carriage={modal === 'new' ? null : modal}
           trains={trains}
           onSaved={handleSaved}
-          onClose={() => setModal(false)}
+          onClose={() => setModal(null)}
         />
       )}
     </div>

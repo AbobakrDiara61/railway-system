@@ -6,6 +6,7 @@ import {
     getCarriageClassCounts,
     getTrainCapacity,
     createCarriageHandler,
+    updateCarriageHandler,
     deleteCarriageHandler,
 } from '../controllers/carriage.controller.js';
 import { protect } from '../middlewares/authMiddleware.js';
@@ -22,6 +23,7 @@ router.get('/train/:trainId',          getCarriagesByTrain);
 router.get('/train/:trainId/capacity', getTrainCapacity);
 router.get('/:id',                     getCarriageById);
 router.post('/',                       createCarriageHandler);
+router.put('/:id',                     updateCarriageHandler);
 router.delete('/:id',                  deleteCarriageHandler);
 
 export default router;

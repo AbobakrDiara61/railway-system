@@ -5,6 +5,7 @@ import {
     retrieveCarriageClassCounts,
     retrieveTrainCapacityByCarriage,
     createCarriageWithSeats,
+    updateCarriage,
     deleteCarriage,
 } from '../queries/carriage.repository.js';
 import { CARRIAGE_CLASSES, MAX_CARRIAGE_CAPACITY } from '../config/constants.js';
@@ -22,6 +23,10 @@ export const getCarriageById = async (req, res) =>
 export const getTrainCapacity = async (req, res) =>
     ok(res, orNotFound(await retrieveTrainCapacityByCarriage(req.params.trainId), 'Train has no carriages'));
 
+const duplicateNumber = (error) => {
+    throw error.code === 'ER_DUP_ENTRY' ? conflict('This train already has a carriage with that number') : error;
+};
+
 // POST /api/carriages — FR-14 input: train_id, carriage_number, class, capacity.
 // Seats are generated with the carriage.
 export const createCarriageHandler = async (req, res) => {
@@ -32,10 +37,21 @@ export const createCarriageHandler = async (req, res) => {
         class:           oneOf(req.body.class, CARRIAGE_CLASSES, 'class'),
         capacity:        positiveNumber(req.body.capacity, 'capacity', { integer: true, max: MAX_CARRIAGE_CAPACITY }),
     };
-    const id = await createCarriageWithSeats(carriage).catch((error) => {
-        throw error.code === 'ER_DUP_ENTRY' ? conflict('This train already has a carriage with that number') : error;
-    });
+    const id = await createCarriageWithSeats(carriage).catch(duplicateNumber);
     return created(res, await retrieveCarriageById(id), 'Carriage created successfully');
+};
+
+// PUT /api/carriages/:id — FR-14: number and class. The capacity stays, because
+// the seats were generated from it and may already be booked.
+export const updateCarriageHandler = async (req, res) => {
+    requireFields(req.body, ['carriage_number', 'class']);
+    const affected = await updateCarriage({
+        carriage_id:     req.params.id,
+        carriage_number: String(req.body.carriage_number).trim(),
+        class:           oneOf(req.body.class, CARRIAGE_CLASSES, 'class'),
+    }).catch(duplicateNumber);
+    orNotFound(affected, 'Carriage not found');
+    return ok(res, await retrieveCarriageById(req.params.id), 'Carriage updated successfully');
 };
 
 // DELETE /api/carriages/:id — seats cascade (FR-14), unless tickets reference them.

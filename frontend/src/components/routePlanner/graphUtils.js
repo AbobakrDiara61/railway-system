@@ -45,12 +45,12 @@ export function deriveReplay(steps, stepIndex) {
 
 export function describeStep(step) {
   if (!step) return 'Press Play or Step to replay the search.';
-  if (step.type === 'visit') return `Visit ${step.city} (cost ${step.cost})`;
+  if (step.type === 'visit') return `Reached ${step.city} (cost ${step.cost})`;
   const move =
     step.kind === 'transfer'
       ? `wait ${step.waitMinutes} min at ${step.fromCity}`
       : `${step.fromCity} to ${step.toCity}`;
   return step.type === 'relax'
-    ? `Found a better way: ${move} (cost ${step.newCost})`
+    ? `Kept a new option: ${move} (cost ${step.newCost})`
     : `Final path: ${move}`;
 }
