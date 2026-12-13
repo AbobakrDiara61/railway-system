@@ -59,7 +59,7 @@ This document describes **what** the system shall do. Design detail (module stru
 | 1.2 | November 2026 | All members | Alignment of actor roles, permissions, OTP lifecycle, and derived booking states |
 | 1.3 | November 2026 | All members | Full alignment: unified train types (express/normal), cancellation sequence diagram updated for Admin, search filters, and glossary refined. Sections 5, 7, 8, 9 also issued as a separate PDF extract. |
 | 1.4 | December 2026 | All members | **Final.** Merged the v1.3 PDF wording; verified every requirement against the delivered code. Added FR-21 (password reset), FR-22 (smart route planner), FR-23 (delay prediction and heatmap), FR-24 (admin booking oversight); every FR now states priority, actor, access and acceptance criteria. Corrected: API base URL, response envelope, search filters and time slots, OTP resend (HTTP 429), double-booking key (`seat_id, journey_id, active_flag`), 14-digit national IDs, 10-seat limit, bookable-journey rule, passenger cancellation of upcoming trips only, journey update scope, account deletion scope. Added security, availability and maintainability NFRs (helmet, rate limiting, health check, Docker, automated tests). Added architecture, deployment, use case, class and sequence diagrams (with scenarios); traceability matrix. |
-| 1.5 | December 2026 | All members | Merged the second development stream. Added FR-25 (journey assistant) with SF-26, UO-32 and the chat rate limit in NFR-S08. Extended FR-10 (expected delay and operator cancellation on upcoming trips, notification bell), FR-22 (search replay, live re-planning, per-leg price and seats, model information panel, hour slider for the heatmap) and FR-24 (correcting one ticket keeps the booking total and status consistent). Added `price_per_seat` to journey details. |
+| 1.5 | December 2026 | All members | Merged the second development stream. Added FR-25 (journey assistant) with SF-26, UO-32 and the chat rate limit in NFR-S08. Extended FR-10 (expected delay and operator cancellation on upcoming trips, notification bell), FR-22 (search replay, live re-planning, per-leg price and seats, model information panel, hour slider for the heatmap) and FR-24 (correcting one ticket keeps the booking total and status consistent). Added `price_per_seat` to journey details, the dashboard breakdowns and the *Departed* label (FR-17, FR-19). Updated the use case, class, sequence (Scenario 7) and architecture diagrams. |
 
 ---
 
@@ -547,6 +547,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Output** | 200/201 with the journey; 400 validation; 403 role; 404 unknown; **409** overlapping journey for the same train, or delete of a journey that has tickets. Reports: journey count per train (`GET /count`) and per route (`GET /reports`), Admin. |
 | **Rationale** | Protects schedule integrity and prevents accidental changes to journeys that already have passenger reservations. Modifying schedules or operational status requires Super Admin privileges. |
 | **Acceptance** | Admin `PUT`/`DELETE` → 403. Departure in the past or arrival before departure → 400. Setting a journey to `cancelled` removes it from search results and blocks new bookings. |
+| **Display** *(v1.5)* | A journey still `scheduled` after its departure time is shown as **Departed** in the admin list (a display label, not a stored status), and the list search matches that label. |
 
 ### FR-18: Admin — User Management
 
@@ -565,7 +566,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 |-------|-------------|
 | **Priority / Source** | Should · SF-20, UO-17 |
 | **Actor / Access** | Admin and Super Admin · `/admin/dashboard` |
-| **Display** | Total trains with type/status breakdown (`GET /api/trains/counts`), fleet passenger capacity (`GET /api/trains/capacity`), total journeys, registered users, bookings, and the journey report grouped by route (`GET /api/journeys/reports`). |
+| **Display** | Total trains with type/status breakdown (`GET /api/trains/counts`), fleet passenger capacity (`GET /api/trains/capacity`), total journeys, registered users, bookings, and the journey report grouped by route (`GET /api/journeys/reports`). Each total has a one-line breakdown *(v1.5)*: trains by status, journeys by status, bookings by payment status, users by role. The **+** button opens an *Add new* menu (train, carriage, station, route, journey). |
 | **Acceptance** | Numbers match the corresponding admin list pages. |
 
 ### FR-20: Role-Based Access Control
@@ -675,7 +676,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Smart Route** | `/smart-route` | Origin/destination station pickers, date, priority (Fastest / Cheapest / Safest) or custom weight sliders; one card per priority with legs, waits, price, expected delay and explanation; Book first leg; delay heatmap with an hour slider; network map with search replay, live re-plan and model information (FR-22, FR-23) |
 | **Journey Assistant** | chat button (all signed-in pages) | Chat window with suggested questions, answers with links to the matching pages (FR-25) |
 | **Trip Notifications** | bell in the top bar | Upcoming trips that are cancelled or expect a delay of 18 minutes or more (FR-10) |
-| **Admin Dashboard** | `/admin/dashboard` | Statistic cards: trains, journeys, users, bookings, active vs maintenance breakdown, fleet capacity. Journey reports table grouped by route |
+| **Admin Dashboard** | `/admin/dashboard` | Statistic cards: trains, journeys, users, bookings, each with a breakdown line; *Add new* menu; fleet capacity. Journey reports table grouped by route |
 | **Admin Management Pages** | `/admin/trains`, `/admin/carriages`, `/admin/stations`, `/admin/routes`, `/admin/journeys`, `/admin/users` | Tables with search and create/edit/delete dialogs. On Journeys, Edit/Delete are visible to Super Admin only (Admin has Add and View). On Trains, Delete is Super Admin only. On Users, delete of admin accounts is Super Admin only |
 | **Admin Bookings** | `/admin/bookings` | All bookings with search and payment status/method filters, ticket detail modal and Cancel (FR-24) |
 | **Error Displays** | `/access-denied`, `*` | Toast notifications (green success, red error) with the server's message; Access Denied page (HTTP 403); Not Found page (HTTP 404); session-expired redirect to login on 401 |
@@ -828,8 +829,9 @@ diagrams, one per user group, so each stays readable, preceded by an overview of
 
 **Relationships and rationale:**
 - **Actor generalisation:** a Passenger is a Guest who has logged in; Admin specialises Passenger and Super Admin specialises Admin, so each actor inherits every use case of the actor it specialises (SRS §5.1). Diagram 2 therefore only shows the use cases that are new for administrators.
-- **«include» (always performed):** *Book Seats* includes *View Seat Availability* (seats are chosen on the seat map) and *Make Payment* (every booking records a payment method). *Plan Smart Route* and *View Delay Heatmap* include *Predict Delays*.
-- **«extend» (optional, at the user's choice):** *Filter Search Results* extends *Search Journeys*; *Cancel Booking* and *View / Print Ticket* extend *View Booking History*; *Reset Forgotten Password* extends *Log In*; *Cancel Any Booking* extends *Oversee All Bookings*.
+- **«include» (always performed):** *Book Seats* includes *View Seat Availability* (seats are chosen on the seat map) and *Make Payment* (every booking records a payment method). *Plan Smart Route*, *View Delay Heatmap* and *View Trip Notifications* include *Predict Delays*.
+- **«extend» (optional, at the user's choice):** *Filter Search Results* extends *Search Journeys*; *Cancel Booking* and *View / Print Ticket* extend *View Booking History*; *Reset Forgotten Password* extends *Log In*; *Replay Route Search* and *Re-plan Around Missed Leg* extend *Plan Smart Route*; *Cancel Any Booking* and *Correct Ticket Status* extend *Oversee All Bookings*.
+- **Journey assistant:** *Ask Journey Assistant* is a passenger use case (so administrators inherit it). It only reads data, so it has no «include» to booking or cancelling.
 - **Privilege partitioning:** *Create Journey* is available to Admin; *Update / Delete Journey* and *Delete Train* are Super Admin only. Passengers cancel only their own upcoming bookings; administrators can cancel any booking.
 - **Secondary actors:** the *Email Service (Brevo)* delivers verification, password-reset, welcome and account-deletion emails; the *AI Delay Prediction Service* supplies delay predictions. Both are optional — the system keeps working without them (historical delays are used instead).
 
@@ -853,8 +855,8 @@ A class diagram is a UML **structure** diagram. It shows the system's classes an
 | Generalization | Solid line, hollow triangle | `Passenger`, `Admin` and `SuperAdmin` (same hierarchy as the use case actors in §10.1) |
 | Realization | Dashed line, hollow triangle | `BrevoEmailService` implements `EmailService`; `AiModelPredictor` and `HistoricalAveragePredictor` implement `DelayPredictor` |
 | Association | Solid line, name, reading direction ▸, multiplicity at both ends | e.g. Passenger `1` — makes ▸ — `0..*` Booking |
-| Composition | Filled diamond on the whole | The part cannot exist without the whole: Booking ◆ Ticket / Payment, Train ◆ Carriage, Carriage ◆ Seat, User ◆ Address |
-| Dependency | Dashed arrow «use» | A class uses another only within one operation, e.g. Booking uses `PricingPolicy`, RoutePlanner uses `DelayPredictor` |
+| Composition | Filled diamond on the whole | The part cannot exist without the whole: Booking ◆ Ticket / Payment, Train ◆ Carriage, Carriage ◆ Seat, User ◆ Address, JourneyAssistant ◆ ChatSession |
+| Dependency | Dashed arrow «use» | A class uses another only within one operation, e.g. Booking uses `PricingPolicy`, RoutePlanner uses `DelayPredictor`, JourneyAssistant uses `RoutePlanner` and `Booking` |
 | Constraint | `{…}` in braces or in a note | `{unique}`, `{14 digits}`, `{1..500}`, `{origin ≠ destination}`, `{arrivalDateTime > departureDateTime}` |
 
 **Multiplicities and why:**
@@ -864,12 +866,13 @@ A class diagram is a UML **structure** diagram. It shows the system's classes an
 - A Train has `0..*` Carriages, so a new train may start empty. A Carriage contains `1..500` Seats, because seats are generated from its capacity.
 - A JourneyInstance is operated by `1` Train and follows `1` Route; a Train or Route can serve `0..*` journeys.
 - A Route has exactly `1` origin Station and `1` destination Station. These are two separate associations, each with its own role name.
+- The JourneyAssistant keeps `0..*` ChatSessions, one per user (`0..1` per User): each remembers the last stations and date for 30 minutes so a follow-up question can leave them out.
 
 **How the design maps to the code:**
 - The `User` hierarchy is stored in one `users` table, and the `role` column (`passenger` / `admin` / `super_admin`) picks the subclass (single-table inheritance). Admin specialises Passenger because administrators can also do everything a passenger can.
 - The `Address` and `Payment` parts are stored as columns of `users` and `booking`. They are drawn as separate classes because each is a separate concept with its own behaviour.
 - `AiModelPredictor` calls the Python AI service. When that service is unavailable or times out, it falls back to `HistoricalAveragePredictor` (SQL average of past delays) — `backend/src/services/aiDelay.service.js`.
-- `PricingPolicy` is `backend/src/config/pricing.js`; `RoutePlanner` is `backend/src/services/routePlanner.service.js` (time-expanded Dijkstra); `EmailService` is `backend/src/utils/emails.js` (Brevo).
+- `PricingPolicy` is `backend/src/config/pricing.js`; `RoutePlanner` is `backend/src/services/routePlanner.service.js` (time-expanded Dijkstra); `EmailService` is `backend/src/utils/emails.js` (Brevo); `JourneyAssistant` is `backend/src/services/chatbot/` (its sessions are kept in memory, not in the database).
 - The methods on the entity classes are carried out by the controllers of the application tier (Section 6.1) (for example, `Booking.cancel()` → `PUT /api/bookings/:id/cancel`).
 
 ### 10.3 Scenarios and Sequence Diagrams
@@ -946,6 +949,17 @@ A **scenario** is one path through a use case. Each scenario below is written as
 | **Postcondition** | The new journey appears in passenger search. |
 
 ![Sequence diagram — Admin Creates a Journey](diagrams/sequence/sd-6-create-journey.png)
+
+#### Scenario 7 — Ask the Journey Assistant
+
+| | |
+|---|---|
+| **Actor** | Passenger |
+| **Main flow** | The passenger types a question, for example "routes from Cairo to Aswan tomorrow". The assistant works out what is asked, gets the answer from the route planner or from the passenger's own bookings, and replies with links to the matching pages. |
+| **Alternative flow** | The message is empty or longer than 500 characters: an error is shown. |
+| **Postcondition** | Nothing in the system changes; the assistant only reads data. |
+
+![Sequence diagram — Ask the Journey Assistant](diagrams/sequence/sd-7-ask-assistant.png)
 
 *Sources: [diagrams/sequence/](diagrams/sequence/) (PlantUML).*
 
