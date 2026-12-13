@@ -44,7 +44,8 @@ function buildFeaturePayload(journey) {
 }
 
 /**
- * Compute fallback expected delays via SQL GROUP BY on historical completed journeys.
+ * Compute fallback expected delays via SQL GROUP BY on historical completed journeys
+ * whose actual arrival was recorded (journeys completed automatically have no measured delay).
  * Groups by (route_id, rush_bucket) with a route-level average fallback.
  */
 export async function fetchHistoricalDelaysFromDb(queryFn = (...args) => pool.query(...args)) {
@@ -58,14 +59,14 @@ export async function fetchHistoricalDelaysFromDb(queryFn = (...args) => pool.qu
             END AS rush_bucket,
             ROUND(AVG(delay_minutes), 2) AS avg_delay
         FROM journey_instance
-        WHERE status = 'completed'
+        WHERE status = 'completed' AND actual_arrival_date_time IS NOT NULL
         GROUP BY route_id, rush_bucket
     `);
 
     const [routeRows] = await queryFn(`
         SELECT route_id, ROUND(AVG(delay_minutes), 2) AS avg_delay
         FROM journey_instance
-        WHERE status = 'completed'
+        WHERE status = 'completed' AND actual_arrival_date_time IS NOT NULL
         GROUP BY route_id
     `);
 

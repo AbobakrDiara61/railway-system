@@ -60,7 +60,7 @@ This document describes **what** the system shall do. Design detail (module stru
 | 1.3 | November 2026 | All members | Full alignment: unified train types (express/normal), cancellation sequence diagram updated for Admin, search filters, and glossary refined. Sections 5, 7, 8, 9 also issued as a separate PDF extract. |
 | 1.4 | December 2026 | All members | **Final.** Merged the v1.3 PDF wording; verified every requirement against the delivered code. Added FR-21 (password reset), FR-22 (smart route planner), FR-23 (delay prediction and heatmap), FR-24 (admin booking oversight); every FR now states priority, actor, access and acceptance criteria. Corrected: API base URL, response envelope, search filters and time slots, OTP resend (HTTP 429), double-booking key (`seat_id, journey_id, active_flag`), 14-digit national IDs, 10-seat limit, bookable-journey rule, passenger cancellation of upcoming trips only, journey update scope, account deletion scope. Added security, availability and maintainability NFRs (helmet, rate limiting, health check, Docker, automated tests). Added architecture, deployment, use case, class and sequence diagrams (with scenarios); traceability matrix. |
 | 1.5 | December 2026 | All members | Merged the second development stream. Added FR-25 (journey assistant) with SF-26, UO-32 and the chat rate limit in NFR-S08. Extended FR-10 (expected delay and operator cancellation on upcoming trips, notification bell), FR-22 (search replay, live re-planning, per-leg price and seats, model information panel, hour slider for the heatmap) and FR-24 (correcting one ticket keeps the booking total and status consistent). Added `price_per_seat` to journey details, the dashboard breakdowns and the *Departed* label (FR-17, FR-19). Updated the use case, class, sequence (Scenario 7) and architecture diagrams. |
-| 1.6 | December 2026 | All members | Benchmarked five route-search algorithms on the real timetable and three generated networks (§6.3, [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md)); the planner now uses one McRAPTOR Pareto search (FR-22) and lists all best trade-offs. Added NFR-P06. Separate password-reset code (FR-21), overlap check when a cancelled journey is restored (FR-17), seat details in the ticket QR code (FR-12), editing carriages and routes (FR-14, FR-16), Secure cookie in Docker. |
+| 1.6 | December 2026 | All members | Benchmarked five route-search algorithms on the real timetable and three generated networks (§6.3, [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md)); the planner now uses one McRAPTOR Pareto search (FR-22) and lists all best trade-offs. Added NFR-P06. Separate password-reset code (FR-21), overlap check when a cancelled journey is restored (FR-17), seat details in the ticket QR code (FR-12), editing carriages and routes (FR-14, FR-16), Secure cookie in Docker. Arrived journeys are marked `completed` automatically (FR-17). |
 
 ---
 
@@ -290,7 +290,7 @@ The system follows a **3-tier client-server architecture**: a React single-page 
 
 ![System architecture](diagrams/architecture.png)
 
-*Source: [diagrams/architecture.svg](diagrams/architecture.svg)*
+*Source: `diagrams/architecture.svg` (kept with the project files; the image above is its PNG)*
 
 **Architecture Decisions:**
 - Frontend and backend are separate applications that communicate only through the REST API, so either can be replaced or deployed independently.
@@ -334,7 +334,7 @@ flowchart LR
     EX -. "HTTPS, API key" .-> BREVO
 ```
 
-*Source: [diagrams/deployment.mmd](diagrams/deployment.mmd) · rendered: [SVG](diagrams/deployment.svg), [PNG](diagrams/deployment.png)*
+*Source: `diagrams/deployment.mmd` (Mermaid) · rendered: [PNG](diagrams/deployment.png)*
 
 ### 6.3 Route-Planning Algorithm *(added v1.6)*
 
@@ -564,6 +564,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Rationale** | Protects schedule integrity and prevents accidental changes to journeys that already have passenger reservations. Modifying schedules or operational status requires Super Admin privileges. |
 | **Acceptance** | Admin `PUT`/`DELETE` → 403. Departure in the past or arrival before departure → 400. Setting a journey to `cancelled` removes it from search results and blocks new bookings. |
 | **Display** *(v1.5)* | A journey still `scheduled` after its departure time is shown as **Departed** in the admin list (a display label, not a stored status), and the list search matches that label. |
+| **Completion** *(v1.6)* | Every 5 minutes, and when the server starts, journeys that are `scheduled` or `active` and whose arrival time has passed become `completed`; cancelled journeys are left as they are. Such journeys have no recorded actual arrival, so they do not count towards the delay history (FR-23). |
 
 ### FR-18: Admin — User Management
 
@@ -645,7 +646,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 |-------|-------------|
 | **Priority / Source** | Could · SF-25, UO-30 |
 | **Actor / Access** | Passenger (and above) · Authenticated · route-planner rate limit |
-| **Prediction (internal)** | Features per journey: `route_id`, origin/destination city, `distance_km`, departure hour, weekday, month, weekend flag (Fri/Sat), Egyptian public-holiday flag, `train_type`. 1. Use a cached value if younger than 60 s. 2. Otherwise call the AI Delay Service `POST /predict-delay/batch` (RandomForest regressor) with a 1.5 s timeout. 3. On timeout, error or absence of the service, use the average `delay_minutes` of completed journeys on the same route in the same rush/off-peak bucket (rush = 07–09 and 16–19 h), else the route average, else 0, and report `delaySource = historical_average` with a `fallbackReason`. |
+| **Prediction (internal)** | Features per journey: `route_id`, origin/destination city, `distance_km`, departure hour, weekday, month, weekend flag (Fri/Sat), Egyptian public-holiday flag, `train_type`. 1. Use a cached value if younger than 60 s. 2. Otherwise call the AI Delay Service `POST /predict-delay/batch` (RandomForest regressor) with a 1.5 s timeout. 3. On timeout, error or absence of the service, use the average `delay_minutes` of completed journeys with a recorded actual arrival on the same route in the same rush/off-peak bucket (rush = 07–09 and 16–19 h), else the route average, else 0, and report `delaySource = historical_average` with a `fallbackReason`. |
 | **Heatmap** | `GET /api/routes/delay-heatmap` with optional `hour=0..23` (default: the current hour) and optional `date=YYYY-MM-DD` or `month=1..12` → for every route: expected delay in minutes and severity (`low` < 18, `medium` 18–29, `high` ≥ 30), plus `delaySource`. Invalid hour/date/month → 400 (`INVALID_HOUR`, `INVALID_DATE`, `INVALID_MONTH`). |
 | **AI status** | `GET /api/ai/status` and `GET /api/ai/model-info` report availability and model metrics; they return 200 with a fallback payload when the service is down. |
 | **Acceptance** | Heatmap for `hour=8` lists every route with a severity. Stopping the AI container changes `delaySource` to `historical_average` without any 5xx. |
@@ -818,7 +819,7 @@ Details of each control and its threat are in [SECURITY.md](SECURITY.md).
 
 ## 10. System Models and Diagrams
 
-All diagrams are maintained as Mermaid and PlantUML sources in [diagrams/](diagrams/README.md), with rendered SVG and PNG files next to them. They were checked against the delivered code (routes, controllers, repositories, `schema.sql`, `docker-compose.yml`).
+All diagrams are maintained as Mermaid and PlantUML sources (kept with the project files); the rendered PNG images are in `diagrams/`. They were checked against the delivered code (routes, controllers, repositories, `schema.sql`, `docker-compose.yml`).
 
 ### 10.1 Use Case Diagrams
 
@@ -830,19 +831,19 @@ diagrams, one per user group, so each stays readable, preceded by an overview of
 
 ![Use case diagram — complete system](diagrams/use-case-overview.png)
 
-*Source: [diagrams/use-case-overview.puml](diagrams/use-case-overview.puml) (PlantUML) · [SVG](diagrams/use-case-overview.svg)*
+*Source: `diagrams/use-case-overview.puml` (PlantUML, kept with the project files)*
 
 **Diagram 1 — Guest and Passenger**
 
 ![Use case diagram — Guest and Passenger](diagrams/use-case-passenger.png)
 
-*Source: [diagrams/use-case-passenger.puml](diagrams/use-case-passenger.puml) (PlantUML) · [SVG](diagrams/use-case-passenger.svg)*
+*Source: `diagrams/use-case-passenger.puml` (PlantUML, kept with the project files)*
 
 **Diagram 2 — Admin and Super Admin**
 
 ![Use case diagram — Admin and Super Admin](diagrams/use-case-admin.png)
 
-*Source: [diagrams/use-case-admin.puml](diagrams/use-case-admin.puml) (PlantUML) · [SVG](diagrams/use-case-admin.svg)*
+*Source: `diagrams/use-case-admin.puml` (PlantUML, kept with the project files)*
 
 **Relationships and rationale:**
 - **Actor generalisation:** a Passenger is a Guest who has logged in; Admin specialises Passenger and Super Admin specialises Admin, so each actor inherits every use case of the actor it specialises (SRS §5.1). Diagram 2 therefore only shows the use cases that are new for administrators.
@@ -858,7 +859,7 @@ A class diagram is a UML **structure** diagram. It shows the system's classes an
 
 ![Class diagram — Rail Egypt](diagrams/class-diagram.png)
 
-*Source: [diagrams/class-diagram.puml](diagrams/class-diagram.puml) (PlantUML) · [SVG](diagrams/class-diagram.svg)*
+*Source: `diagrams/class-diagram.puml` (PlantUML, kept with the project files)*
 
 **Notation used (standard UML):**
 
@@ -939,8 +940,8 @@ A **scenario** is one path through a use case. Each scenario below is written as
 |---|---|
 | **Actor** | Passenger |
 | **Precondition** | The passenger has chosen a journey. |
-| **Main flow** | The passenger selects up to 10 seats, enters the passenger details and a payment method, and confirms. The system checks the journey is open, calculates the price, saves the booking with one ticket per seat and shows the confirmation. |
-| **Alternative flows** | The journey is closed or the train is out of service: an error is shown. A seat was taken by someone else in the meantime: the passenger is asked to choose other seats. |
+| **Main flow** | On the journey details page the passenger selects up to 10 seats, then enters the passenger details and a payment method on the booking page, and confirms. The system checks the journey is open, calculates the price, saves the booking with one ticket per seat and shows the confirmation. |
+| **Alternative flows** | Invalid input (no seats, more than 10, a badly formed national ID): an error is shown. The journey is closed, the train is out of service, or a seat is not on this train: an error is shown. A seat was taken by someone else in the meantime: the passenger is asked to choose other seats. |
 | **Postcondition** | The booking and its tickets are saved, and the seats are no longer available. |
 
 ![Sequence diagram — Book Seats](diagrams/sequence/sd-4-book.png)
@@ -978,7 +979,7 @@ A **scenario** is one path through a use case. Each scenario below is written as
 
 ![Sequence diagram — Ask the Journey Assistant](diagrams/sequence/sd-7-ask-assistant.png)
 
-*Sources: [diagrams/sequence/](diagrams/sequence/) (PlantUML).*
+*Sources: `diagrams/sequence/*.puml` (PlantUML, kept with the project files).*
 
 ---
 

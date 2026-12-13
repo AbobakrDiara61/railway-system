@@ -19,6 +19,7 @@ import bookingRoutes  from './routes/booking.route.js';
 import ticketRoutes   from './routes/ticket.route.js';
 import aiRoutes       from './routes/ai.route.js';
 import chatRoutes     from './routes/chat.route.js';
+import { startJourneyLifecycle } from './services/journeyLifecycle.service.js';
 
 dotenv.config({ quiet: true });
 
@@ -68,7 +69,10 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 4000;
-const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const server = app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+    startJourneyLifecycle(); // arrived journeys become 'completed' (every 5 minutes)
+});
 // A second dev session would otherwise print "Server running" and serve nothing.
 server.on('error', (err) => {
     console.error(err.code === 'EADDRINUSE'

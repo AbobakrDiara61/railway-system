@@ -88,7 +88,7 @@ def load_real_completed_journeys() -> tuple[pd.DataFrame, pd.DataFrame]:
             JOIN station s1 ON s1.station_id = r.origin_station_id
             JOIN station s2 ON s2.station_id = r.destination_station_id
             JOIN train t ON t.train_id = j.train_id
-            WHERE j.status = 'completed'
+            WHERE j.status = 'completed' AND j.actual_arrival_date_time IS NOT NULL
             ORDER BY j.journey_id
         """
         routes_sql = """

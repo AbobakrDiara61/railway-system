@@ -39,7 +39,9 @@ frontend/.stitch/
 docs/Rail_Egypt_SRS_designer_package.zip
 
 # Diagrams and the designed SRS are kept locally, not on GitHub
-docs/diagrams/
+docs/diagrams/**
+!docs/diagrams/**/
+!docs/diagrams/**/*.png
 docs/designer-package/
 docs/tools/
 docs/SRS_Rail_Egypt.pdf
