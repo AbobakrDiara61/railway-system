@@ -5,15 +5,15 @@
       "seats": 500,
       "sequential": {
         "n": 30,
-        "median": 5.8,
-        "p95": 7.6,
-        "max": 10.8
+        "median": 4.5,
+        "p95": 6.9,
+        "max": 8.2
       },
       "concurrent10": {
         "n": 100,
-        "median": 26.8,
-        "p95": 61.4,
-        "max": 87.1
+        "median": 20.2,
+        "p95": 61.7,
+        "max": 87.8
       },
       "limitMs": 2000,
       "pass": true
@@ -22,15 +22,15 @@
       "requirement": "Booking creation transaction completes within 3 s under normal load",
       "oneSeat": {
         "n": 30,
-        "median": 7.8,
-        "p95": 9.7,
-        "max": 10.1
+        "median": 6.1,
+        "p95": 7.2,
+        "max": 8.7
       },
       "tenSeats": {
         "n": 5,
-        "median": 8.7,
-        "p95": 9.8,
-        "max": 9.8
+        "median": 6.8,
+        "p95": 7.9,
+        "max": 7.9
       },
       "limitMs": 3000,
       "pass": true
@@ -40,9 +40,9 @@
       "sessions": 10,
       "parallelDistinctSeats": {
         "n": 100,
-        "median": 45.7,
-        "p95": 63.6,
-        "max": 70.6,
+        "median": 32.3,
+        "p95": 48.1,
+        "max": 56.5,
         "status": {
           "201": 100
         }
@@ -55,14 +55,14 @@
           "409": 90
         }
       },
-      "p95SlowdownVsOneSession": 6.56,
+      "p95SlowdownVsOneSession": 6.68,
       "serverErrors": 0,
       "criteria": "all distinct-seat bookings 201; every race has exactly one 201 and the rest 409; no 5xx (deadlock); p95 under load stays within the NFR-P02 limit (3 s)",
       "pass": true
     }
   },
   "environment": {
-    "date": "2026-12-13T16:23:39.748Z",
+    "date": "2026-12-13T17:34:02.132Z",
     "api": "http://localhost:5000/api",
     "node": "v24.15.0",
     "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",

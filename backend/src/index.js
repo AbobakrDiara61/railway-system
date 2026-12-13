@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import pool from './config/db.js';
+import { resolveJwtSecret } from './config/jwtSecret.js';
 import { globalLimiter } from './middlewares/rateLimiters.js';
 import { notFoundHandler, errorHandler } from './middlewares/errorHandler.js';
 
@@ -23,11 +24,8 @@ import { startJourneyLifecycle } from './services/journeyLifecycle.service.js';
 
 dotenv.config({ quiet: true });
 
-// Without a real signing secret anyone could forge tokens: refuse to start, and warn on the demo default.
-const JWT_SECRET = process.env.JWT_ACCESS_SECRET;
-if (!JWT_SECRET) throw new Error('JWT_ACCESS_SECRET is not set');
-if (JWT_SECRET === 'change-me-in-production' || JWT_SECRET.length < 32)
-    console.warn('WARNING: JWT_ACCESS_SECRET is weak or the demo default; set JWT_SECRET in .env before deploying.');
+// Without a real signing secret anyone could forge tokens: a missing, public or short one is replaced (DEF-28).
+process.env.JWT_ACCESS_SECRET = resolveJwtSecret(process.env.JWT_ACCESS_SECRET);
 
 const app = express();
 

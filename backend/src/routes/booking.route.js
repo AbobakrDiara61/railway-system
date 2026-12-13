@@ -1,4 +1,5 @@
 import express from 'express';
+import { idParam } from '../middlewares/idParam.js';
 import {
     createBookingHandler,
     getBookingHistory,
@@ -12,6 +13,7 @@ import { protect } from '../middlewares/authMiddleware.js';
 import { adminOnly } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
+router.param('id', idParam);
 
 router.post('/',            protect, createBookingHandler);
 router.get('/history/user', protect, getBookingHistoryForUser);

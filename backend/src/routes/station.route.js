@@ -1,4 +1,5 @@
 import express from 'express';
+import { idParam } from '../middlewares/idParam.js';
 import {
     createStationHandler,
     updateStationHandler,
@@ -11,6 +12,7 @@ import { protect } from '../middlewares/authMiddleware.js';
 import { adminOnly } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
+router.param('id', idParam);
 
 // Station names are public: the guest home page uses them for the search form.
 router.get('/',       getAllStations);

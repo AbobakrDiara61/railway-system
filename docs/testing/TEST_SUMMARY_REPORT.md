@@ -2,14 +2,16 @@
 
 | | |
 |---|---|
-| **Identifier** | RE-TSR-1.0 |
+| **Identifier** | RE-TSR-1.1 (1.1 adds security testing) |
 | **Test plan** | [RE-TP-2.0](TEST_PLAN.md) |
 | **Test cycle** | 13 December 2026 (final cycle before submission) |
-| **Build under test** | Branch `dev` (based on commit `ba58637`) plus the test work in this cycle, which added the `utils/codes` and `services/bookingRules` modules. Docker images rebuilt on 13 Dec 2026 |
+| **Build under test** | Branch `dev` (based on commit `ba58637`) plus the test work in this cycle, which added the `utils/codes` and `services/bookingRules` modules, and the fixes from security testing (`4b6bbef`). Docker images rebuilt on 13 Dec 2026; every suite was run again on the final build |
 
 ## 1. Summary
 
-All **104** automated test cases passed: 83 unit, 9 integration, 9 end-to-end in the browser, and 3 performance cases. All four performance requirements (NFR-P01 … P04) are met with a wide margin. Unit plus integration tests cover **86.7 %** of the backend lines and **82.3 %** of its branches. The defect log records **25** defects, all closed. None is open.
+All **132** automated test cases passed: 88 unit, 9 integration, 9 end-to-end in the browser, 23 security and 3 performance cases. All four performance requirements (NFR-P01 … P04) are met with a wide margin. The unit, integration and security suites together cover **88.1 %** of the backend lines and **83.1 %** of its branches. The defect log records **31** defects, all closed. None is open.
+
+**Security testing** (attack suite, OWASP ZAP scan, `npm audit`) found 6 of these defects. One was critical: the Docker stack signed sessions with a secret that is public in the repository. All six are fixed and re-tested. Details: [SECURITY_TEST_REPORT.md](SECURITY_TEST_REPORT.md).
 
 Six of the seven exit criteria are met. The seventh, UAT sign-off, is waiting for the team's UAT session ([UAT_CHECKLIST.md](UAT_CHECKLIST.md)). **Recommendation:** the system is ready for acceptance testing. When UAT is signed, testing is complete.
 
@@ -17,11 +19,12 @@ Six of the seven exit criteria are met. The seventh, UAT sign-off, is waiting fo
 
 | Level | Cases | Passed | Failed | Log |
 |---|---|---|---|---|
-| Unit (`backend/tests`, `node:test`) | 83 | 83 | 0 | [unit-test-run.txt](evidence/unit-test-run.txt) |
+| Unit (`backend/tests`, `node:test`) | 88 | 88 | 0 | [unit-test-run.txt](evidence/unit-test-run.txt) |
 | Integration (live API + MySQL) | 9 | 9 | 0 | [integration-test-run.txt](evidence/integration-test-run.txt) |
 | System: E2E (Playwright, Chromium) | 9 | 9 | 0 | [e2e-test-run.txt](evidence/e2e-test-run.txt), [screenshots](evidence/e2e/) |
+| System: security (OWASP Top 10 attacks) | 23 | 23 | 0 | [security-test-run.txt](evidence/security/security-test-run.txt), [security-ratelimit-run.txt](evidence/security/security-ratelimit-run.txt) |
 | System: performance (load script; PERF-03 is E2E-09) | 3 | 3 | 0 | [nfr-results.md](evidence/performance/nfr-results.md) |
-| **Total** | **104** | **104** | **0** | |
+| **Total** | **132** | **132** | **0** | |
 
 Every case, with its technique and requirement, is listed in [TEST_CASES.md](TEST_CASES.md).
 
@@ -36,28 +39,34 @@ Every case, with its technique and requirement, is listed in [TEST_CASES.md](TES
 - **The Playwright E2E suite** (E2E-01 … E2E-09).
 - **The load test** for NFR-P01, P02 and P04.
 - **The coverage reports.**
+- **Security testing:**
+  - the attack suite ST-01 … ST-23;
+  - an OWASP ZAP baseline scan, before and after the fixes;
+  - `npm audit` of all three npm projects;
+  - 5 unit tests for the fixes: UT-VAL-11, 12 and UT-SEC-01 … 03.
 
 ## 3. Coverage (white-box)
 
-Measured with c8 (V8 coverage) over all 62 files in `backend/src`; files that no test loads count as 0 %.
+Measured with c8 (V8 coverage) over all 64 files in `backend/src`; files that no test loads count as 0 %.
 
 | Run | Lines | Branches | Functions | Report |
 |---|---|---|---|---|
-| Unit tests only (`npm run test:coverage`) | 58.1 % (3,214 / 5,531) | 79.2 % (753 / 951) | 68.5 % | [coverage/unit/index.html](coverage/unit/index.html) |
-| Unit + integration, with the server under c8 (`npm run test:coverage:system`) | **86.7 %** (4,798 / 5,531) | **82.3 %** (915 / 1,112) | 61.7 % | [coverage/system/index.html](coverage/system/index.html) |
+| Unit tests only (`npm run test:coverage`) | 58.0 % (3,244 / 5,596) | 79.4 % (768 / 967) | 68.6 % | [coverage/unit/index.html](coverage/unit/index.html) |
+| Unit + integration + security, with the server under c8 (`npm run test:coverage:system`) | **88.1 %** (4,932 / 5,596) | **83.1 %** (983 / 1,183) | 68.3 % | [coverage/system/index.html](coverage/system/index.html) |
 
-![Coverage report, unit + integration](evidence/coverage-system.png)
+![Coverage report, unit + integration + security](evidence/coverage-system.png)
 
-*Coverage report summary, unit + integration run (`coverage/system/index.html`). The unit-only summary is [evidence/coverage-unit.png](evidence/coverage-unit.png).*
+*Coverage report summary, unit + integration + security run (`coverage/system/index.html`). The unit-only summary is [evidence/coverage-unit.png](evidence/coverage-unit.png).*
 
 **Business-rule modules (unit tests alone).**
 
 | Module | Lines | Branches |
 |---|---|---|
-| `utils/validate.js` | 100 % | 97.3 % |
+| `utils/validate.js` | 100 % | 97.7 % |
 | `config/pricing.js` | 100 % | 100 % |
 | `services/bookingRules.js` | 100 % | 100 % |
 | `utils/codes.js` | 100 % | 100 % |
+| `config/jwtSecret.js` | 100 % | 100 % |
 | `middlewares/roleMiddleware.js` | 100 % | 100 % |
 | `middlewares/errorHandler.js` | 100 % | 90 % |
 | `services/routing/paretoRaptor.js` | 98.2 % | 94.4 % |
@@ -74,18 +83,18 @@ The function percentage is lower than the line percentage for two reasons:
 
 | Req. | Measurement | Median | p95 | Worst | Limit | Result |
 |---|---|---|---|---|---|---|
-| NFR-P01 | Seat availability, 500 seats, 1 session | 5.8 ms | 7.6 ms | 10.8 ms | 2,000 ms | Pass |
-| NFR-P01 | Same, 10 sessions at once | 26.8 ms | 61.4 ms | 87.1 ms | 2,000 ms | Pass |
-| NFR-P02 | Create booking, 1 seat | 7.8 ms | 9.7 ms | 10.1 ms | 3,000 ms | Pass |
-| NFR-P02 | Create booking, 10 seats | 8.7 ms | 9.8 ms | 9.8 ms | 3,000 ms | Pass |
-| NFR-P03 | Search page render after the data arrives (5 loads, 408 results) | — | — | 43.5 ms | 2,000 ms | Pass |
-| NFR-P04 | 10 sessions booking different seats at once (100 bookings) | 45.7 ms | 63.6 ms | 70.6 ms | 3,000 ms | Pass |
+| NFR-P01 | Seat availability, 500 seats, 1 session | 4.5 ms | 6.9 ms | 8.2 ms | 2,000 ms | Pass |
+| NFR-P01 | Same, 10 sessions at once | 20.2 ms | 61.7 ms | 87.8 ms | 2,000 ms | Pass |
+| NFR-P02 | Create booking, 1 seat | 6.1 ms | 7.2 ms | 8.7 ms | 3,000 ms | Pass |
+| NFR-P02 | Create booking, 10 seats | 6.8 ms | 7.9 ms | 7.9 ms | 3,000 ms | Pass |
+| NFR-P03 | Search page render after the data arrives (5 loads, 407 results) | — | — | 19.1 ms | 2,000 ms | Pass |
+| NFR-P04 | 10 sessions booking different seats at once (100 bookings) | 32.3 ms | 48.1 ms | 56.5 ms | 3,000 ms | Pass |
 
 **NFR-P04, correctness under load.**
 - **Different seats:** 100 of 100 concurrent bookings succeeded.
 - **Same-seat races:** in 10 races of 10 sessions for one seat, exactly one booking won each time (10 × 201, 90 × 409).
 - **No server errors or deadlocks.**
-- **Slowdown:** latency under ten sessions rose about 6.6× at p95 (9.7 → 63.6 ms), still about 47× below the limit.
+- **Slowdown:** latency under ten sessions rose about 6.7× at p95 (7.2 → 48.1 ms), still about 60× below the limit.
 
 **NFR-P03, client-side work.** Filtering, sorting, the search box and paging sent **no** API request.
 
@@ -93,13 +102,13 @@ The function percentage is lower than the line percentage for two reasons:
 
 | Severity | Found | Closed | Open |
 |---|---|---|---|
-| Critical | 4 | 4 | 0 |
-| Major | 17 | 17 | 0 |
-| Minor | 4 | 4 | 0 |
+| Critical | 5 | 5 | 0 |
+| Major | 19 | 19 | 0 |
+| Minor | 7 | 7 | 0 |
 
-- **Who found them:** code reviews and SRS audits found 17 of the 25 defects; running the system found 7, and the integration suite 1.
+- **Who found them:** code reviews and SRS audits found 17 of the 31 defects; running the system found 7, the integration suite 1, and security testing 6 (DEF-26 … 31).
 - **Regression guard:** each closed defect names the test case that now guards it.
-- **Not defects:** three observations from this cycle are recorded as such (OBS-01 … 03).
+- **Not defects:** four observations from this cycle are recorded as such (OBS-01 … 04).
 - Details: [DEFECT_LOG.md](DEFECT_LOG.md).
 
 ## 6. Deviations and incidents
@@ -110,17 +119,19 @@ The function percentage is lower than the line percentage for two reasons:
    - `utils/codes.js` (code generation, expiry and comparison);
    - `services/bookingRules.js` (seat parsing, booking window, price quote, cancellation rule).
 4. **Seed data and time of day.** The first E2E search, for *today*, found no journeys late in the evening. E2E-03 now searches for tomorrow.
+5. **Code changed by security testing.** The six security fixes (`4b6bbef`) changed the backend, `nginx.conf`, `docker-compose.yml` and the package lockfiles. Every suite was therefore run again on the fixed build, the load test included; all figures in this report come from that run.
+6. **A flaky E2E case.** After the fixes, E2E-02 failed in every full run (OBS-04). The cause was in the test, not in the system: it accepted the home page URL as "signed out", so it continued before sign-out had finished. The test was corrected, and two full runs then passed 9/9.
 
 ## 7. Exit criteria
 
 | # | Criterion (Test plan §7.2) | Target | Actual | Met |
 |---|---|---|---|---|
-| X1 | Automated cases passed | 100 % | 104 / 104 | Yes |
+| X1 | Automated cases passed | 100 % | 132 / 132 | Yes |
 | X2 | Every *Must* FR has a passing test or UAT item | 100 % | 25 / 25 FRs traced | Yes |
 | X3 | NFR-P01 … P04 measured and within limits | 4 / 4 | 4 / 4 | Yes |
 | X4 | Open Critical or Major defects | 0 | 0 | Yes |
 | X5 | Business-rule modules, line coverage | 100 % | 100 % (six modules) | Yes |
-| X6 | Backend line coverage, unit + integration | ≥ 80 % | 86.7 % | Yes |
+| X6 | Backend line coverage, unit + integration | ≥ 80 % | 88.1 % (unit + integration + security) | Yes |
 | X7 | UAT checklist signed by two or more members | Signed | Pending | **No** (scheduled) |
 
 ## 8. Residual risks
@@ -131,6 +142,7 @@ The function percentage is lower than the line percentage for two reasons:
 | E-mail flows (FR-04, FR-21) are not tested end-to-end | The code logic is unit-tested (UT-AUTH-01 … 05); the e-mail steps need a Brevo key (UAT-03, UAT-04) |
 | AI delay service container | Out of scope; the backend's fallback is tested (UT-RP-08, UT-RPC-06) |
 | Only Chromium is automated | Firefox and Edge are covered by UAT-17 |
+| Security residual risks R1 … R5 | Direct backend port trusts `X-Forwarded-For` (bound to 127.0.0.1); tokens valid until expiry after sign-out; React Router 6 advisories; inline styles in the CSP; no HTTPS in Compose. See [SECURITY_TEST_REPORT.md §6](SECURITY_TEST_REPORT.md#6-residual-risks) |
 | Performance measured on one strong machine | Every margin is at least 20×, so a slower server still meets the limits |
 
 ## 9. How to reproduce
@@ -140,6 +152,10 @@ docker compose up -d --build                         # stack with seeded data
 docker exec rail-backend npm test                    # unit
 docker exec -e API_BASE_URL=http://localhost:5000/api rail-backend npm run test:integration
 docker restart rail-backend                          # reset the auth rate limit (NFR-S08)
+docker exec -e API_BASE_URL=http://localhost:5000/api -e FRONTEND_URL=http://frontend \
+  -e JWT_ACCESS_SECRET="$JWT_SECRET" rail-backend npm run test:security      # security (restart before E2E)
+docker run --rm --network host zaproxy/zap-stable zap-baseline.py -t http://localhost:5173
+docker restart rail-backend
 cd e2e && npm install && npx playwright install chromium && npm test     # E2E + NFR-P03
 cd ../backend && npm install && npm run load         # NFR-P01, P02, P04
 npm run test:coverage && npm run test:coverage:system                    # coverage (needs MySQL on :3307)

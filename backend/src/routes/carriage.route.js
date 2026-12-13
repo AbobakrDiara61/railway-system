@@ -1,3 +1,4 @@
+import { idParam } from '../middlewares/idParam.js';
 import { Router } from 'express';
 import {
     getAllCarriages,
@@ -13,6 +14,8 @@ import { protect } from '../middlewares/authMiddleware.js';
 import { adminOnly } from '../middlewares/roleMiddleware.js';
 
 const router = Router();
+router.param('id', idParam);
+router.param('trainId', idParam);
 
 // FR-14: Admin and Super Admin.
 router.use(protect, adminOnly);

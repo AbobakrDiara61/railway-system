@@ -22,7 +22,7 @@ import { issueCode, isUnexpiredMatch } from '../utils/codes.js';
 import { ok, created } from '../utils/http.js';
 import { badRequest, conflict, unauthorized, HttpError } from '../utils/httpError.js';
 import {
-    requireFields, assertStrongPassword, assertEmail, normalizeEmail, validDate, assertNationalId,
+    requireFields, assertStrongPassword, assertEmail, normalizeEmail, validDate, assertNationalId, assertTextFields,
 } from '../utils/validate.js';
 import { ROLES, OTP_TTL_MS, PASSWORD_RESET_TTL_MS } from '../config/constants.js';
 
@@ -44,6 +44,9 @@ const isValidResetCode = (user, code) => isUnexpiredMatch(user?.ResetCode, user?
 const burnCode = (user) => setOTP({ user_id: user.user_id, OTPCode: null, OTPCodeExpiryDate: null });
 const burnResetCode = (user) => setResetCode({ user_id: user.user_id, ResetCode: null, ResetCodeExpiryDate: null });
 
+const USER_TEXT_FIELDS = ['first_name', 'last_name', 'email', 'password', 'phone', 'birth_date',
+    'national_id', 'passport_number', 'city', 'street', 'building'];
+
 const onDuplicateAccount = (error) => {
     throw error.code === 'ER_DUP_ENTRY'
         ? conflict('An account with this email or National ID already exists')
@@ -53,6 +56,7 @@ const onDuplicateAccount = (error) => {
 // POST /api/auth/register — FR-01
 export const register = async (req, res) => {
     requireFields(req.body, ['first_name', 'last_name', 'email', 'password', 'national_id', 'phone', 'birth_date']);
+    assertTextFields(req.body, USER_TEXT_FIELDS);
     const email = normalizeEmail(req.body.email);
     assertEmail(email);
     assertStrongPassword(req.body.password);
@@ -186,6 +190,7 @@ export const getProfile = (req, res) => ok(res, toPublicUser(req.user));
 
 // PUT /api/auth/profile — FR-05 (email and role are not editable here)
 export const updateProfile = async (req, res) => {
+    assertTextFields(req.body, USER_TEXT_FIELDS);
     for (const field of ['first_name', 'last_name'])
         if (req.body[field] !== undefined && !String(req.body[field]).trim())
             throw badRequest(`${field} cannot be empty`);

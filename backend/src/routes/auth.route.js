@@ -14,7 +14,7 @@ import {
     resetPassword,
 } from '../controllers/auth.controller.js';
 import { protect } from '../middlewares/authMiddleware.js';
-import { authLimiter } from '../middlewares/rateLimiters.js';
+import { authLimiter, passwordChangeLimiter } from '../middlewares/rateLimiters.js';
 
 const router = express.Router();
 
@@ -28,7 +28,7 @@ router.post('/verify-otp',      protect, authLimiter, verifyOTP);
 router.post('/generate-otp',    protect, authLimiter, generateOTPCode);
 router.get('/profile',          protect, getProfile);
 router.put('/profile',          protect, updateProfile);
-router.put('/change-password',  protect, changePassword);
+router.put('/change-password',  protect, passwordChangeLimiter, changePassword);
 router.delete('/delete-account', protect, deleteAccount);
 
 export default router;

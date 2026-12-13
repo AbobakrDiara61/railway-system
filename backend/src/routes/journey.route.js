@@ -1,4 +1,5 @@
 import express from 'express';
+import { idParam } from '../middlewares/idParam.js';
 import {
     searchJourneysHandler,
     getAllJourneys,
@@ -14,6 +15,7 @@ import { protect } from '../middlewares/authMiddleware.js';
 import { adminOnly, superAdminOnly } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
+router.param('id', idParam);
 
 // FR-20: guests cannot search or view seats — every journey route needs a login.
 router.use(protect);

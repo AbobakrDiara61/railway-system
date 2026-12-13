@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Requirements | SRS v1.3: NFR-S01..S07, C-02, C-03, C-04, C-06, C-07 |
-| Related | `docs/ARCHITECTURE.md` (ADR-06 cookie JWT, ADR-07 server pricing, ADR-08 double booking, ADR-09 error handling), `docs/testing/TEST_CASES.md` (UT-AUTH, UT-ERR, IT-02, IT-08, IT-09) |
+| Requirements | SRS v1.7: NFR-S01..S14, C-02, C-03, C-04, C-06, C-07 |
+| Related | `docs/ARCHITECTURE.md` (ADR-06 cookie JWT, ADR-07 server pricing, ADR-08 double booking, ADR-09 error handling), `docs/testing/TEST_CASES.md` (UT-AUTH, UT-SEC, UT-ERR, IT-02, IT-08, IT-09, ST-01 … 23), `docs/testing/SECURITY_TEST_REPORT.md` (attack suite, OWASP ZAP scan, dependency audit) |
 | Code baseline | branch `dev`, December 2026 |
 | Status | Course project / demo deployment. Not hardened for production — see §11. |
 
@@ -193,7 +193,7 @@ security controls.
 `helmet()` (v8) is the first middleware in `backend/src/index.js`; API responses therefore carry `Content-Security-Policy`
 (restrictive default), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
 `Referrer-Policy: no-referrer`, `Cross-Origin-*` policies, and `X-Powered-By` is removed. The SPA itself is served by nginx
-(`frontend/nginx.conf`) with its own CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy`.
+(`frontend/nginx.conf`) with its own CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, and hides its version (`server_tokens off`). The last four were added after the OWASP ZAP scan (DEF-31).
 
 ### 8.2 CORS
 `cors({ origin: CORS_ORIGIN list (default http://localhost:5173), credentials: true })`. Only listed origins may make credentialed
@@ -213,15 +213,19 @@ needing a CORS pre-flight. Note that "same-site" covers other ports of the same 
 | `globalLimiter` | 15 min | 1000 | every request |
 | `authLimiter` | 60 min | 20 | register, login, forgot-password, reset-password, verify-otp, generate-otp (one shared counter) |
 | `routePlannerLimiter` | 15 min | 600 | `/api/routes/recommend`, `/api/routes/delay-heatmap`, `/api/ai/*` |
+| `passwordChangeLimiter` | 15 min | 10 | `PUT /api/auth/change-password`, keyed by **user** (added after security testing, DEF-29) |
 
 Responses use the standard envelope and `RateLimit-*` headers; the SPA shows a toast on 429.
 
 ### 8.5 Secrets and configuration (NFR-M03)
 - All secrets come from environment variables: `JWT_ACCESS_SECRET`, `DB_*`/`MYSQL_*`, `BREVO_API_KEY`, `SUPER_ADMIN_PASSWORD`.
 - `.env` files are ignored by git (`*.env` in `.gitignore`); only `*.env.example` templates with placeholders are committed.
-- `docker-compose.yml` reads `JWT_SECRET`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `BREVO_API_KEY` from the shell/`.env` with **development
-  defaults** (`change-me-in-production`, `railway123`, `root123`) so the demo starts with zero configuration. These defaults must be
+- `docker-compose.yml` reads `JWT_SECRET`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `BREVO_API_KEY` from the shell/`.env`. The database
+  passwords have **development defaults** (`railway123`, `root123`) so the demo starts with zero configuration; they must be
   overridden for any non-local deployment (§11).
+- `JWT_SECRET` has **no** default. If it is missing, equal to the old public demo value or shorter than 32 characters, the backend
+  signs with a random secret created at start-up (`config/jwtSecret.js`); sessions then end when the backend restarts. Until
+  security testing this was a public default, which let anyone forge tokens (DEF-28).
 - The API connects as the restricted `railway` user, not root.
 - Seeded demo accounts and their passwords are documented in `docker/seed.sql` and `TRACKER.md`, and the login page has one-click
   demo-login buttons (`frontend/src/pages/auth/LoginPage.jsx`) — intentional for the course demonstration; they perform a normal login.
@@ -239,17 +243,19 @@ Responses use the standard envelope and `RateLimit-*` headers; the SPA shows a t
 | ID | Category | What the system does | Gaps |
 |---|---|---|---|
 | A01 | Broken Access Control | Route-level `protect` + role guards (§6); ownership checks with uniform 404 for bookings/tickets; roles re-read from DB each request; no role-assignment endpoint. | SPA guards are UX only (by design). No per-object checks needed elsewhere — admin data is admin-wide. |
-| A02 | Cryptographic Failures | bcrypt cost 10; HS256 JWT; CSPRNG codes; `Secure` cookie in production; no secrets in responses. | Compose serves plain HTTP on localhost (the Secure cookie is still accepted there; put TLS in front for a real deployment); default JWT secret if not overridden; OTP/reset codes stored in plaintext (short-lived). |
+| A02 | Cryptographic Failures | bcrypt cost 10; HS256 JWT; CSPRNG codes; `Secure` cookie in production; no secrets in responses. | Compose serves plain HTTP on localhost (the Secure cookie is still accepted there; put TLS in front for a real deployment); OTP/reset codes stored in plaintext (short-lived). |
 | A03 | Injection | Parameterised SQL in every repository (NFR-S03); dynamic fragments only from fixed allow-lists; React output escaping; Pydantic validation in the AI service. | — (email templates HTML-escape user names since the hardening fix). |
 | A04 | Insecure Design | Server-side pricing (C-04); DB-level double-booking guard; transactional booking/cancel; booking window and seat-ownership rules; generic auth errors. | Payments simulated (C-07); unverified accounts can book (FR-04 choice); no per-account lockout. |
 | A05 | Security Misconfiguration | helmet, CORS allow-list, `trust proxy` hop count, `X-Powered-By` removed, generic 500s, DB user not root. | Demo default DB passwords (ports are bound to `127.0.0.1` only). |
-| A06 | Vulnerable and Outdated Components | Lockfiles committed; `npm ci` in Docker builds; audit run below (§9.1). | Several advisories open in production dependencies (§9.1); no automated dependency scanning in CI. |
+| A06 | Vulnerable and Outdated Components | Lockfiles committed; `npm ci` in Docker builds; audited and updated on 13 Dec 2026 (§9.1). | React Router 6 advisories remain (major upgrade needed, not reachable); no automated dependency scanning in CI. |
 | A07 | Identification and Authentication Failures | Strong password policy (NFR-S06); rate-limited auth endpoints; HttpOnly SameSite=Strict cookie; expiring tokens; generic errors. | No token revocation on logout/password change;  login timing differs for unknown emails; registration reveals existing emails. |
 | A08 | Software and Data Integrity Failures | Server ignores client price/amount/status fields; booking status set by server; images built from lockfiles. | No image signing / SRI (not applicable at this scale); `payment_transaction_id` is client-generated (simulated payment). |
 | A09 | Security Logging and Monitoring Failures | Server-side error logging; health endpoint. | `console` logging only; no audit trail of admin changes, no alerting on repeated auth failures. |
 | A10 | Server-Side Request Forgery | Outbound URLs are fixed configuration (`BREVO_API_URL`, `AI_SERVICE_URL`); no user-supplied URLs are fetched. | — |
 
-### 9.1 Dependency audit (`npm audit --omit=dev`, run 2026-12-12 against the committed lockfiles)
+### 9.1 Dependency audit (`npm audit --omit=dev`)
+
+**Status after 13 Dec 2026 (DEF-30).** `npm audit fix` was applied to both packages. The backend now has **no** advisory in its production dependencies. The frontend still has `react-router` / `@remix-run/router` (React Router 7 needed; see the [Security Test Report](testing/SECURITY_TEST_REPORT.md) §5 for why it is not reachable). The tables below are the audit of 12 Dec 2026, **before** the fix.
 
 **Backend** — 4 advisories (1 critical, 1 high, 2 moderate), all with non-breaking fixes (`npm audit fix`):
 
@@ -279,15 +285,18 @@ uses `>=` ranges).
 
 | Req. | Requirement (short) | Implementation | Verification |
 |---|---|---|---|
-| NFR-S01 / C-02 | bcrypt cost ≥ 10, no plaintext stored/logged | `auth.controller.js` (`BCRYPT_COST = 10`, `hashPassword`), `toPublicUser` strips hash, seed hashes `$2b$10$` | Integration login test asserts `password_hash` is absent from the response; security tests in `backend/tests` check the stored hash format/cost; code review of logging. |
-| NFR-S02 / C-03 | JWT in HttpOnly, SameSite=Strict cookie | `utils/auth.js` (`startSession`, `cookieOptions`) | Integration test "login: … generic 401, no token in the body" (JWT never in the JSON body); security tests check the `Set-Cookie` attributes (`HttpOnly`, `SameSite=Strict`). |
-| NFR-S03 | Parameterised queries | All `queries/*.repository.js` use `?` placeholders; allow-listed dynamic SQL | Code inspection (13 Dec 2026): every value is passed as a `?` parameter; the only text put into SQL is column names from the fixed `PROFILE_FIELDS` list and fixed filter conditions (`users`, `journey`, `chatbot` repositories); see [TRACEABILITY_MATRIX.md](testing/TRACEABILITY_MATRIX.md) |
-| NFR-S04 / C-06 | Role middleware at route level for admin endpoints | `roleMiddleware.js`; `router.use(protect, adminOnly)` / per-route guards | Integration test "rbac: passengers blocked from admin APIs; journey delete is Super-Admin only"; security tests per admin endpoint. |
-| NFR-S05 / C-04 | Server-only prices; client price ignored | `booking.controller.js` + `config/pricing.js` | Integration test "booking: server price, client money fields ignored" (sends `total_amount: 1`; expects `max(10, distance_km × 0.50)`). |
-| NFR-S06 | Strong password rule | `utils/validate.js` (`assertStrongPassword`), client mirror `utils/password.js` | UT-VAL-06 (BVA: 7 vs 8 characters), UT-VAL-07 (EP: one class per missing character type), IT-03 (weak password → 400) |
-| NFR-S07 | No internal details in errors | `middlewares/errorHandler.js` | UT-ERR-01 … 04: client errors keep their message, MySQL errors become 4xx without SQL text, unexpected errors return a generic 500, unknown routes 404 |
+| NFR-S01 / C-02 | bcrypt cost ≥ 10, no plaintext stored/logged | `auth.controller.js` (`BCRYPT_COST = 10`, `hashPassword`), `toPublicUser` strips hash, seed hashes `$2b$10$` UT-AUTH-08, IT-02 and ST-20 (no hash or code in any response, admin user lists included); bcrypt cost by inspection of `auth.controller.js` and the seed hashes. |
+| NFR-S02 / C-03 | JWT in HttpOnly, SameSite=Strict cookie | `utils/auth.js` (`startSession`, `cookieOptions`) | UT-AUTH-06; IT-02 (JWT never in the JSON body); ST-07 (`HttpOnly`, `Secure`, `SameSite=Strict`, `Max-Age` on the live stack); ST-06 (forged, tampered, `alg: none`, expired and public-secret tokens refused); UT-SEC-01 … 03 (signing secret). |
+| NFR-S03 | Parameterised queries | All `queries/*.repository.js` use `?` placeholders; allow-listed dynamic SQL | Code inspection (13 Dec 2026): every value is passed as a `?` parameter; the only text put into SQL is column names from the fixed `PROFILE_FIELDS` list and fixed filter conditions (`users`, `journey`, `chatbot` repositories); plus ST-01 … 03 (SQL injection attempts in the login form, search filters and URL ids); see [TRACEABILITY_MATRIX.md](testing/TRACEABILITY_MATRIX.md) |
+| NFR-S04 / C-06 | Role middleware at route level for admin endpoints | `roleMiddleware.js`; `router.use(protect, adminOnly)` / per-route guards | IT-09; UT-AUTH-09; ST-12 (18 admin actions as a passenger → 403); ST-13 (Super-Admin actions as an admin → 403); ST-05 (13 routes without a session → 401). |
+| NFR-S05 / C-04 | Server-only prices; client price ignored | `booking.controller.js` + `config/pricing.js` | IT-05 (sends `total_amount: 1`; expects `max(10, distance_km × 0.50)`); ST-15 (price, payment status and `user_id` sent by the client are ignored). |
+| NFR-S06 | Strong password rule | `utils/validate.js` (`assertStrongPassword`), client mirror `utils/password.js` | UT-VAL-06 (BVA: 7 vs 8 characters), UT-VAL-07 (EP: one class per missing character type), IT-03 (weak password → 400), ST-10 (register and change password) |
+| NFR-S07 | No internal details in errors | `middlewares/errorHandler.js` | UT-ERR-01 … 04: client errors keep their message, MySQL errors become 4xx without SQL text, unexpected errors return a generic 500, unknown routes 404; ST-19 on the live stack (malformed JSON, oversized body, wrong types, huge ids) |
 | NFR-R02 / C-05 | No double booking | Unique key + row lock (ADR-08) | Integration test "double booking 409"; cancellation test re-books a freed seat. |
-| — | Ownership (IDOR) | `booking.controller.js`, `ticket.controller.js` | Integration test "ownership: a passenger cannot view or cancel someone else's booking". |
+| — | Ownership (IDOR) | `booking.controller.js`, `ticket.controller.js` | IT-08; ST-11 (another passenger's booking, ticket and cancel → 404, booking unchanged). |
+| NFR-S08 | Rate limits | `middlewares/rateLimiters.js` | ST-23 (login blocked after 20 tries an hour, forged `X-Forwarded-For` does not help behind nginx); ST-22 (change password blocked after 10 tries). |
+| NFR-S09 | Security headers | `helmet` in `index.js`; `frontend/nginx.conf` | ST-16 (API), ST-17 (front end), OWASP ZAP baseline scan (0 failures). |
+| NFR-S12 / S13 / S14 | Uniform answers, CORS, one-time codes | `auth.controller.js`, `index.js` | ST-08 (reset answers the same for known and unknown e-mails), ST-18 (foreign origin gets no CORS header), ST-09 (one wrong guess burns the OTP and the reset code). |
 
 Test commands are in `docs/testing/TEST_SUMMARY_REPORT.md` §9.
 
@@ -299,21 +308,21 @@ Ordered by estimated severity for a real deployment. File references point at th
 
 | # | Risk | Detail | Recommendation |
 |---|---|---|---|
-| RR1 | Default JWT secret — **mitigated** (backend refuses to start without a secret and warns on the demo default, `index.js`) | `docker-compose.yml:39` falls back to `change-me-in-production`; anyone who knows it can forge a super-admin token. The backend does not refuse to start with a missing/weak secret (`utils/auth.js:25-29`). | Require `JWT_SECRET` (no default) and fail fast at startup if it is short or missing. |
+| RR1 | Default JWT secret — **fixed** after security testing (DEF-28): a missing, public or short secret is replaced by a random one (`config/jwtSecret.js`); compose has no default. The earlier warning alone had not been enough: the running stack used the public value | `docker-compose.yml:39` falls back to `change-me-in-production`; anyone who knows it can forge a super-admin token. The backend does not refuse to start with a missing/weak secret (`utils/auth.js:25-29`). | Require `JWT_SECRET` (no default) and fail fast at startup if it is short or missing. |
 | RR2 | Rate-limit bypass via direct port — **fixed** (ports bound to `127.0.0.1` in `docker-compose.yml`) | `index.js:27` trusts one proxy hop, but port 5000 is also published (`docker-compose.yml:49`). A client calling `:5000` directly controls `X-Forwarded-For`, so each request can appear to come from a new IP, defeating `authLimiter`. | Do not publish 5000 (keep it on the compose network) or bind it to 127.0.0.1; limit per account too. |
 | RR3 | Reset/OTP brute force — **fixed** (constant-time compare; a wrong guess burns the code, so each code allows one attempt — `auth.controller.js`) | 6-digit code, 10-min window, only per-IP limiting (shared 20/h) and no per-account attempt counter (`auth.controller.js:33-34`, `:144-154`). Combined with RR2, guessing is feasible. Comparison is not constant-time. | Per-account attempt counter (invalidate code after ~5 failures), hash stored codes, `crypto.timingSafeEqual`. |
-| RR4 | Sessions not revocable | Logout only clears the cookie (`auth.controller.js:90-93`); password change/reset (`:151`, `:163`) leave issued tokens valid until expiry (default 30 min). | `token_version` column checked in `protect`, incremented on password change/reset/logout-all. |
+| RR4 | Sessions not revocable (accepted; Security Test Report R2) | Logout only clears the cookie (`auth.controller.js:90-93`); password change/reset (`:151`, `:163`) leave issued tokens valid until expiry (default 30 min). | `token_version` column checked in `protect`, incremented on password change/reset/logout-all. |
 | RR5 | HTML injection in emails — **fixed** (all user names HTML-escaped in `utils/templates.js`) | User-chosen first/last names are interpolated unescaped into email HTML (`utils/templates.js:139, 176, 194, 209`). Because accounts can be created for any email without verification, an attacker can register a victim's address with a crafted name and trigger a password-reset email containing attacker HTML/links. | HTML-escape all template parameters; consider requiring verification before sending non-OTP mail. |
 | RR6 | No security headers on the SPA — **fixed** (CSP, X-Frame-Options DENY, nosniff, Referrer-Policy in `frontend/nginx.conf`) | `frontend/nginx.conf` sets no CSP, `X-Frame-Options`, `X-Content-Type-Options` → clickjacking of the SPA is possible; no CSP backstop against XSS. | Add `add_header` directives (CSP, frame-ancestors 'none', nosniff, Referrer-Policy). |
 | RR7 | Exposed infrastructure ports with default credentials — **partly fixed** (ports bound to `127.0.0.1`; default passwords remain for the demo) | MySQL `3307` with `railway123`/`root123` defaults (`docker-compose.yml:11-15`), AI service `8000` unauthenticated with unbounded batch size (`ai-service/app.py:64`). | Bind to localhost or remove port mappings outside development; strong DB passwords; cap batch size. |
-| RR8 | Plain HTTP in the compose setup | No TLS termination; `Secure` cookie flag only when `NODE_ENV=production` (not set in compose). | TLS at nginx (or a fronting proxy) and `NODE_ENV=production`. |
+| RR8 | Plain HTTP in the compose setup | No TLS termination. Compose sets `NODE_ENV=production` and `COOKIE_SECURE=true`, so the cookie is `Secure` (browsers accept it on `localhost`; ST-07). | TLS at nginx (or a fronting proxy) and `NODE_ENV=production`. |
 | RR9 | No CSRF token | Relies on `SameSite=Strict` + JSON + CORS (§8.3); a sibling app on the same site (e.g. another `localhost` port) is not cross-site. | Acceptable for this scope; add a double-submit token if deployed alongside other apps on the same site. |
-| RR10 | Dependency advisories | §9.1 — critical `proxy-addr`, high `body-parser`, `axios`, `react-router`. | `npm audit fix` in both packages; add `npm audit` to CI. |
+| RR10 | Dependency advisories — **mostly fixed** (DEF-30; only React Router 6 remains, §9.1) | §9.1 — critical `proxy-addr`, high `body-parser`, `axios`, `react-router`. | `npm audit fix` in both packages; add `npm audit` to CI. |
 | RR11 | PII in browser storage | The persisted public profile (incl. national ID, phone, birth date) stays in `localStorage` (`frontend/src/store/authStore.js:42`) until logout or the next failed session check. | Persist only `user_id`, name and role; fetch the rest on demand. |
 | RR12 | Account squatting / enumeration | Accounts are usable without email verification (FR-04 decision), so an email address can be registered by someone else; `register` returns 409 for existing emails (`auth.controller.js:51-52`); login skips bcrypt for unknown emails (timing difference, `:82`). | Require verification before booking; generic registration response; dummy bcrypt compare. |
 | RR13 | Reset code in URL | Link `…/reset-password?email=…&code=…` (`auth.controller.js:137`) can end up in browser history and logs. | Short-lived opaque token in the fragment, or code entry only. |
 | RR14 | Simulated payments | `payment_transaction_id` is generated by the client (`BookingPage.jsx`), card/wallet bookings are marked `paid` immediately (C-07). | Real gateway integration before any production use. |
 | RR15 | Limited audit/monitoring — **partly fixed** (error log now prints the stack only, no SQL parameters) | `console` logs only; admin deletions/updates are not recorded; errors log full error objects, which for failed SQL may include parameter values (`middlewares/errorHandler.js:28`). | Structured audit log for admin actions; redact `err.sql` in logs. |
 | RR16 | Demo credentials | Seeded accounts with known passwords and one-click demo-login buttons (`LoginPage.jsx`) — intentional for the course demo. | Remove `docker/seed.sql` users and the buttons for any real deployment. |
-| RR17 | Minor robustness | Non-string JSON values for names (`auth.controller.js:56-57` `.trim()`) or repeated query keys (arrays) reach code expecting strings and produce a generic 500 instead of a 400. No data exposure (mysql2 3.22 stringifies objects; arrays cause SQL syntax errors). | Type-check inputs in `validate.js` (e.g. `typeof v === 'string'`). |
+| RR17 | Minor robustness — **fixed** for names and other user text fields (DEF-26) and URL ids (DEF-27) | Non-string JSON values for names (`auth.controller.js:56-57` `.trim()`) or repeated query keys (arrays) reach code expecting strings and produce a generic 500 instead of a 400. No data exposure (mysql2 3.22 stringifies objects; arrays cause SQL syntax errors). | Type-check inputs in `validate.js` (e.g. `typeof v === 'string'`). |
 | RR18 | Wrong expiry text in reset email — **fixed** (text generated from the TTL constants) | Template says the link expires in 30 minutes (`utils/templates.js:177`); the code actually expires after 10 (`config/constants.js:20`). | Generate the text from `PASSWORD_RESET_TTL_MS`. |

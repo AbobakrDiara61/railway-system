@@ -1,3 +1,4 @@
+import { idParam } from '../middlewares/idParam.js';
 import { Router } from 'express';
 import {
     getAllRoutes,
@@ -13,6 +14,7 @@ import { adminOnly } from '../middlewares/roleMiddleware.js';
 import { routePlannerLimiter } from '../middlewares/rateLimiters.js';
 
 const router = Router();
+router.param('id', idParam);
 
 router.use(protect);
 

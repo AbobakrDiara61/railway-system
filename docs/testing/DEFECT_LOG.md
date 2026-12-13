@@ -12,6 +12,7 @@ This log lists every defect found by testing, review or audit that has a fix com
   - **Review:** code review of a branch.
   - **Manual/E2E:** browser testing; "Playwright sweep" means a scripted browser walk-through with screenshots.
   - **Integration:** the API suite.
+  - **Security testing:** the security suite (ST cases), the OWASP ZAP baseline scan and `npm audit` (see the [Security Test Report](SECURITY_TEST_REPORT.md)).
 - **Status:** all defects below are **Closed**. A fix is closed when its commit is merged into `dev` and the test case in the last column passes.
 
 ## 1. Defects
@@ -43,15 +44,21 @@ This log lists every defect found by testing, review or audit that has a fix com
 | DEF-23 | 13 Dec | Audit | Major | FR-17 | Restoring a cancelled journey skipped the overlap check | `8cd789e` | UAT-11 |
 | DEF-24 | 13 Dec | Audit | Minor | FR-12 | The ticket QR code held only internal IDs, so it could not be checked at a gate | `53a5a8a` | E2E-05 |
 | DEF-25 | 13 Dec | Audit | Major | FR-17, FR-23 | Journeys never became `completed` after arrival, so the delay history used only seeded runs | `2d2b6fc` | UT-JRN-01, 02 |
+| DEF-26 | 13 Dec | Security testing | Minor | FR-01, FR-05, NFR-S07 | A name sent as a JSON object was saved as the text "[object Object]" (register and profile update accepted any type) | `4b6bbef` | ST-19, UT-VAL-11 |
+| DEF-27 | 13 Dec | Security testing | Minor | NFR-S03, NFR-S07 | A URL id such as `1 OR 1=1` was not rejected: MySQL read the text as the number 1 and answered for record 1. Not an injection (the value was still a `?` parameter), but the input was not validated | `4b6bbef` | ST-03, UT-VAL-12 |
+| DEF-28 | 13 Dec | Security testing | Critical | NFR-S02, NFR-S10 | `docker-compose.yml` fell back to the JWT secret `change-me-in-production`, which is public in the repository, and the running stack used it: anyone could sign a Super-Admin token. The server only printed a warning | `4b6bbef` | ST-06, UT-SEC-01 … 03 |
+| DEF-29 | 13 Dec | Security testing | Major | NFR-S08 | `PUT /auth/change-password` had no rate limit, so a stolen session could be used to guess the current password without limit | `4b6bbef` | ST-22 |
+| DEF-30 | 13 Dec | Security testing | Major | NFR-S08, NFR-S13 | `npm audit` found known vulnerabilities in production dependencies: backend `proxy-addr` (critical), `body-parser` (high), `mysql2`, `qs`; frontend `axios`, `follow-redirects`, `form-data` (high), `@remix-run/router` | `4b6bbef` | `npm audit` after the fix: backend 0 in production dependencies; frontend see the Security Test Report §5 |
+| DEF-31 | 13 Dec | Security testing | Minor | NFR-S09 | The web server sent its nginx version in the `Server` header and had no `Permissions-Policy`, `Cross-Origin-Opener-Policy` or `Cross-Origin-Resource-Policy` header (OWASP ZAP baseline scan) | `4b6bbef` | ZAP re-scan, ST-17 |
 
 ## 2. Summary
 
 | Severity | Found | Closed | Open |
 |---|---|---|---|
-| Critical | 4 | 4 | 0 |
-| Major | 17 | 17 | 0 |
-| Minor | 4 | 4 | 0 |
-| **Total** | **25** | **25** | **0** |
+| Critical | 5 | 5 | 0 |
+| Major | 19 | 19 | 0 |
+| Minor | 7 | 7 | 0 |
+| **Total** | **31** | **31** | **0** |
 
 | Found by | Count |
 |---|---|
@@ -59,8 +66,9 @@ This log lists every defect found by testing, review or audit that has a fix com
 | Audit (SRS against code) | 8 |
 | Manual/E2E testing | 7 |
 | Integration suite | 1 |
+| Security testing | 6 |
 
-Defects were caught mostly by reviews and audits (17 of 25). Running the system found the rest, mostly through the UI (7 of 25). The unit tests added in this cycle found no new defect. They now guard the fixed behaviour of DEF-08, 10, 11, 16, 17, 19 and 22 against regression.
+Defects were caught mostly by reviews and audits (17 of 31). Running the system found 8, mostly through the UI. Security testing found the last 6 (DEF-26 … 31), one of them critical (DEF-28): attacking the running system found what reading the code had not, because the weak secret was in the deployment configuration, not in the code. The unit tests added in this cycle found no new defect. They now guard the fixed behaviour of DEF-08, 10, 11, 16, 17, 19, 22, 26, 27 and 28 against regression.
 
 ## 3. Issues found during this test cycle that are not defects
 
@@ -69,6 +77,7 @@ Defects were caught mostly by reviews and audits (17 of 25). Running the system 
 | OBS-01 | A ticket for a seat in a *First* carriage costs the economy price | Intended: the SRS has one flat rate per km (constraint C-09, Appendix B) |
 | OBS-02 | The third E2E run in an hour stopped at sign-in with 429 | Intended: NFR-S08 allows 20 auth requests per hour per IP. Test plan §7.1 now requires a backend restart before E2E and load runs |
 | OBS-03 | Running the unit tests with no database configured failed in four test files: their clean-up hook closed a connection pool that had never connected | Test fault, fixed in this cycle: the hooks now ignore a pool that never connected, so unit tests need no database |
+| OBS-04 | After the security fixes, E2E-02 failed in every full run: the browser was still signed in when it opened `/login` | Test fault, fixed: the test waited for the URL to match `/login` *or* `/`, and `/` matched at once, before sign-out had finished. It now waits for the sign-in form. Two full runs then passed (9/9). The sign-out code itself was correct |
 
 ## 4. Bug report template
 

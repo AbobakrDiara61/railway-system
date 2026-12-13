@@ -118,7 +118,7 @@ Remaining before submission:
 ## P3 — Before submission
 
 - [x] **P3-1 Clean the repo.** Remove `frontend/skills/` (4,452 junk files, 65 MB) and `frontend/.vite/` from git. Add them to `.gitignore`. Remove stray root `package-lock.json`.
-- [x] **P3-2 Tests.** *(Done 13 Dec 2026: 83 unit, 9 integration, 9 Playwright E2E and 3 load-test cases pass; coverage 86.7 % lines; NFR-P01 … P04 measured. See `docs/testing/`. UAT sign-off still to do.)*
+- [x] **P3-2 Tests.** *(Done 13 Dec 2026: 88 unit, 9 integration, 9 Playwright E2E, 23 security and 3 load-test cases pass; coverage 88.1 % lines; NFR-P01 … P04 measured; OWASP ZAP scan and npm audit, 6 security defects fixed. See `docs/testing/`. UAT sign-off still to do.)*
 - [x] **P3-3 README.** Short setup guide (Docker commands are already in this file).
 - [x] **P3-4 Delete old audit.** Remove or update `docs/audit/code_vs_srs.md` (it describes an old PDF).
 - [x] **P3-5 Remove unused packages.** `react-hook-form`, `zod` installed but never used. Remove console.log spam (82 places).

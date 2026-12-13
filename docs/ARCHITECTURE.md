@@ -70,12 +70,12 @@ backend/src/
 ├── index.js            composition root: security middleware, routers, error handler
 ├── routes/             URL + HTTP verb → middleware chain → controller        (what & who)
 ├── middlewares/        protect (JWT), authorizeRoles/adminOnly/superAdminOnly,
-│                       rate limiters, notFoundHandler, errorHandler           (cross-cutting)
+│                       rate limiters, id checks, notFoundHandler, errorHandler (cross-cutting)
 ├── controllers/        validate input, apply business rules, shape response   (use cases)
 ├── services/           route planner (McRAPTOR), AI delay client/fallback, booking rules,
 │                       journey completion job                                 (domain logic)
 ├── queries/            *.repository.js — all SQL; schema.sql                  (data access)
-├── config/             db pool + transaction helper, constants, pricing, Brevo, planner weights
+├── config/             db pool + transaction helper, constants, pricing, Brevo, planner weights, JWT secret
 └── utils/              validate, httpError, http envelope, auth (cookie/JWT), codes (OTP/reset), emails, templates
 ```
 
@@ -286,7 +286,7 @@ flowchart LR
 | Container | Image / build | Host port → container | Configuration (env) |
 |---|---|---|---|
 | `rail-mysql` | `mysql:8` | 3307 → 3306 | `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` (`DB_PASSWORD`), `MYSQL_ROOT_PASSWORD`, `TZ=Africa/Cairo`. Init scripts: `schema.sql`, `docker/seed.sql`, migrations 004 and 005. Volume `mysql_data`. |
-| `rail-backend` | `backend/Dockerfile` | 5000 → 5000 | `MYSQL_HOST/USER/PASS/DATABASE`, `JWT_ACCESS_SECRET` (from `JWT_SECRET`), `PORT=5000`, `TZ`, `BREVO_API_KEY`, `SMTP_SENDER`, `AI_SERVICE_URL`. Optional: `JWT_EXPIRES_IN`, `CORS_ORIGIN`, `FRONTEND_URL`, `PRICE_*`, `AI_TIMEOUT_MS`, `NODE_ENV`. |
+| `rail-backend` | `backend/Dockerfile` | 5000 → 5000 | `MYSQL_HOST/USER/PASS/DATABASE`, `JWT_ACCESS_SECRET` (from `JWT_SECRET`; random at start-up if unset or weak), `PORT=5000`, `TZ`, `BREVO_API_KEY`, `SMTP_SENDER`, `AI_SERVICE_URL`. Optional: `JWT_EXPIRES_IN`, `CORS_ORIGIN`, `FRONTEND_URL`, `PRICE_*`, `AI_TIMEOUT_MS`, `NODE_ENV`. |
 | `rail-frontend` | `frontend/Dockerfile` (Vite build → nginx) | 5173 → 80 | Build arg `VITE_API_URL=/api` (same-origin calls through nginx). |
 | `rail-ai` | `ai-service/Dockerfile` | 8000 → 8000 | Optional `CORS_ORIGINS`; started only with `--profile ai`. |
 

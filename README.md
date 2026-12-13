@@ -34,7 +34,7 @@ A rule-based assistant (no language model is connected) at `POST /api/chat`, for
 
 | Deliverable | File |
 |---|---|
-| Software Requirements Specification v1.6 (final) | [`docs/SRS_Rail_Egypt.md`](docs/SRS_Rail_Egypt.md) |
+| Software Requirements Specification v1.7 (final) | [`docs/SRS_Rail_Egypt.md`](docs/SRS_Rail_Egypt.md) |
 | Architecture & design decisions (ADRs) | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Security (threat model, OWASP mapping, audit) | [`docs/SECURITY.md`](docs/SECURITY.md) |
 | Testing (plan, cases, traceability, defects, report, UAT) | [`docs/testing/`](docs/testing/README.md) |
@@ -44,15 +44,19 @@ A rule-based assistant (no language model is connected) at `POST /api/chat`, for
 ## Tests
 
 ```bash
-docker compose exec backend npm test                          # unit (83): validators, auth codes, pricing, booking rules, route planner, assistant
+docker compose exec backend npm test                          # unit (88): validators, auth codes, pricing, booking rules, route planner, assistant
 docker compose exec -e API_BASE_URL=http://localhost:5000/api backend npm run test:integration   # API + MySQL (9)
-docker restart rail-backend                                   # resets the auth rate limit before the next two
+docker restart rail-backend                                   # resets the auth rate limit (do this before each of the next three)
+docker compose exec -e API_BASE_URL=http://localhost:5000/api -e FRONTEND_URL=http://frontend \
+  -e JWT_ACCESS_SECRET="$JWT_SECRET" backend npm run test:security   # security attacks (23), OWASP Top 10
 cd e2e && npm install && npx playwright install chromium && npm test   # browser E2E (9), screenshots in docs/testing/evidence/e2e
-cd backend && npm install && npm run load                     # performance NFR-P01, P02, P04
+cd ../backend && npm install && npm run load                  # performance NFR-P01, P02, P04
 npm run test:coverage && npm run test:coverage:system         # HTML coverage in docs/testing/coverage
 ```
 
-Results, coverage and the exit-criteria check are in [`docs/testing/TEST_SUMMARY_REPORT.md`](docs/testing/TEST_SUMMARY_REPORT.md).
+Results, coverage and the exit-criteria check are in [`docs/testing/TEST_SUMMARY_REPORT.md`](docs/testing/TEST_SUMMARY_REPORT.md); the security scan, audit and findings are in [`docs/testing/SECURITY_TEST_REPORT.md`](docs/testing/SECURITY_TEST_REPORT.md).
+
+`JWT_SECRET` (in `.env`, at least 32 characters) keeps sessions valid across backend restarts. Without it the backend picks a random secret at start-up.
 
 ## Structure
 

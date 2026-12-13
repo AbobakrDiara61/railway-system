@@ -46,3 +46,16 @@ export const assertEmail = (email) => {
 export const assertNationalId = (value, field = 'national_id') => {
     if (!/^\d{14}$/.test(String(value ?? '').trim())) throw badRequest(`${field} must be exactly 14 digits`);
 };
+
+// Text fields must arrive as text (a number is accepted for phone or ID fields):
+// an object or array would otherwise be stored as "[object Object]" (found by ST-19).
+export const assertTextFields = (body, fields) => {
+    for (const field of fields) {
+        const value = body[field];
+        if (value != null && typeof value !== 'string' && typeof value !== 'number')
+            throw badRequest(`${field} must be text`);
+    }
+};
+
+// A database id in a URL: a positive whole number with no other characters (found by ST-03).
+export const isId = (value) => /^[1-9]\d{0,9}$/.test(String(value));

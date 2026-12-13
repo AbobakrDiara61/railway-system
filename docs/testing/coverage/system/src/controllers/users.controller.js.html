@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">72.41% </span>
+                <span class="strong">89.65% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>21/29</span>
+                <span class='fraction'>26/29</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">85.71% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>1/1</span>
+                <span class='fraction'>6/7</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">75% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/4</span>
+                <span class='fraction'>3/4</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">72.41% </span>
+                <span class="strong">89.65% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>21/29</span>
+                <span class='fraction'>26/29</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line medium'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -112,11 +112,11 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -132,21 +132,21 @@ import { toPublicUser } from '../utils/auth.js';
 import { ok } from '../utils/http.js';
 import { badRequest, forbidden, orNotFound } from '../utils/httpError.js';
 &nbsp;
-export const getAllUsers = <span class="fstat-no" title="function not covered" >async (req, res) =&gt; ok(res, (await retrieveAllUsers()).map(toPublicUser));</span>
+export const getAllUsers = async (req, res) =&gt; ok(res, (await retrieveAllUsers()).map(toPublicUser));
 export const getReport   = <span class="fstat-no" title="function not covered" >async (req, res) =&gt; ok(res, await retrieveBookingReport());</span>
 &nbsp;
-export const getUserById = <span class="fstat-no" title="function not covered" >async (req, res) =&gt;</span>
+export const getUserById = async (req, res) =&gt;
     ok(res, toPublicUser(orNotFound(await retrieveUser(req.params.id), 'User not found')));
 &nbsp;
 // DELETE /api/users/:id — FR-18. Admins remove accounts (and their bookings),
 // but nobody deletes themselves here and only a Super Admin removes another admin.
-export const deleteUserById = <span class="fstat-no" title="function not covered" >async (req, res) =&gt; {</span>
-<span class="cstat-no" title="statement not covered" >    const target = orNotFound(await retrieveUser(req.params.id), 'User not found');</span>
-<span class="cstat-no" title="statement not covered" >    if (target.user_id === req.user.user_id)</span>
-<span class="cstat-no" title="statement not covered" >        throw badRequest('Use Profile → Delete account to remove your own account');</span>
-<span class="cstat-no" title="statement not covered" >    if (target.role !== ROLES.PASSENGER &amp;&amp; req.user.role !== ROLES.SUPER_ADMIN)</span>
-<span class="cstat-no" title="statement not covered" >        throw forbidden('Only a Super Admin can delete admin accounts');</span>
-<span class="cstat-no" title="statement not covered" ></span>
+export const deleteUserById = async (req, res) =&gt; {
+    const target = orNotFound(await retrieveUser(req.params.id), 'User not found');
+    if (target.user_id === req.user.user_id)
+        throw badRequest('Use Profile → Delete account to remove your own account');
+    if (target.role !== ROLES.PASSENGER &amp;&amp; req.user.role !== ROLES.SUPER_ADMIN)
+        throw forbidden('Only a Super Admin can delete admin accounts');
+<span class="cstat-no" title="statement not covered" ><span class="branch-0 cbranch-no" title="branch not covered" ></span></span>
 <span class="cstat-no" title="statement not covered" >    await deleteUserWithBookings(target.user_id);</span>
 <span class="cstat-no" title="statement not covered" >    return ok(res, null, 'User deleted successfully');</span>
 };
@@ -157,7 +157,7 @@ export const deleteUserById = <span class="fstat-no" title="function not covered
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-13T16:23:57.368Z
+                at 2026-12-13T17:27:28.498Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

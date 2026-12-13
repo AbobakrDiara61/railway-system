@@ -48,7 +48,10 @@ test('E2E-01 Register a new passenger account (FR-01)', async () => {
 test('E2E-02 Sign out, then sign in with the new account (FR-02, FR-03)', async () => {
     await page.getByRole('button', { name: new RegExp(user.first) }).first().click();
     await page.getByRole('button', { name: 'Sign Out' }).click();
-    await expect(page).toHaveURL(/\/login|\/$/);
+    // Sign-out ends on /login. Matching "/" as well let the test move on before
+    // sign-out had finished, which made this case flaky (OBS-04).
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByPlaceholder('you@example.com')).toBeVisible();
 
     await login(page, user.email, user.password);
     await expect(page.getByRole('button', { name: new RegExp(user.first) }).first()).toBeVisible();

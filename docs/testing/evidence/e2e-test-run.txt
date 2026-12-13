@@ -1,14 +1,14 @@
 
 Running 9 tests using 1 worker
 
-  ✓  1 tests/admin.spec.js:5:1 › E2E-07 Admin adds a journey and it is stored (FR-17) (3.4s)
-  ✓  2 tests/admin.spec.js:35:1 › E2E-08 A passenger cannot open the admin panel (FR-20) (1.9s)
-  ✓  3 tests/passenger.spec.js:21:1 › E2E-01 Register a new passenger account (FR-01) (2.9s)
-  ✓  4 tests/passenger.spec.js:48:1 › E2E-02 Sign out, then sign in with the new account (FR-02, FR-03) (5.3s)
-  ✓  5 tests/passenger.spec.js:58:1 › E2E-03 Search Cairo → Alexandria journeys (FR-07) (1.3s)
-  ✓  6 tests/passenger.spec.js:73:1 › E2E-04 Choose a seat and pay by card (FR-08, FR-09) (2.9s)
-  ✓  7 tests/passenger.spec.js:102:1 › E2E-05 Open the ticket and see its QR code (FR-12) (360ms)
-  ✓  8 tests/passenger.spec.js:110:1 › E2E-06 Cancel the booking from My Trips (FR-10, FR-11) (2.3s)
-  ✓  9 tests/performance.spec.js:11:1 › E2E-09 Search results render within 2 s of the data; filters, sort and paging send no requests (NFR-P03) (4.7s)
+  ✓  1 tests/admin.spec.js:5:1 › E2E-07 Admin adds a journey and it is stored (FR-17) (3.1s)
+  ✓  2 tests/admin.spec.js:35:1 › E2E-08 A passenger cannot open the admin panel (FR-20) (1.4s)
+  ✓  3 tests/passenger.spec.js:21:1 › E2E-01 Register a new passenger account (FR-01) (2.8s)
+  ✓  4 tests/passenger.spec.js:48:1 › E2E-02 Sign out, then sign in with the new account (FR-02, FR-03) (5.4s)
+  ✓  5 tests/passenger.spec.js:61:1 › E2E-03 Search Cairo → Alexandria journeys (FR-07) (1.4s)
+  ✓  6 tests/passenger.spec.js:76:1 › E2E-04 Choose a seat and pay by card (FR-08, FR-09) (2.2s)
+  ✓  7 tests/passenger.spec.js:105:1 › E2E-05 Open the ticket and see its QR code (FR-12) (365ms)
+  ✓  8 tests/passenger.spec.js:113:1 › E2E-06 Cancel the booking from My Trips (FR-10, FR-11) (654ms)
+  ✓  9 tests/performance.spec.js:11:1 › E2E-09 Search results render within 2 s of the data; filters, sort and paging send no requests (NFR-P03) (4.1s)
 
-  9 passed (26.9s)
+  9 passed (23.4s)

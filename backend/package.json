@@ -12,6 +12,7 @@
     "bench:charts": "node benchmarks/charts.js",
     "test:coverage": "c8 --temp-directory node_modules/.cache/c8 --all --src src --include 'src/**' --reports-dir ../docs/testing/coverage/unit --reporter=html --reporter=text node --test tests/*.test.js",
     "test:coverage:system": "sh scripts/coverage-system.sh",
+    "test:security": "node --test tests/security.test.js && node --test tests/security-ratelimit.test.js",
     "load": "node benchmarks/nfr-load.js"
   },
   "keywords": [],

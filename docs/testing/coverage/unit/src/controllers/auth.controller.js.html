@@ -25,7 +25,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/197</span>
+                <span class='fraction'>0/202</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/197</span>
+                <span class='fraction'>0/202</span>
             </div>
         
             
@@ -260,7 +260,17 @@
 <a name='L195'></a><a href='#L195'>195</a>
 <a name='L196'></a><a href='#L196'>196</a>
 <a name='L197'></a><a href='#L197'>197</a>
-<a name='L198'></a><a href='#L198'>198</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L198'></a><a href='#L198'>198</a>
+<a name='L199'></a><a href='#L199'>199</a>
+<a name='L200'></a><a href='#L200'>200</a>
+<a name='L201'></a><a href='#L201'>201</a>
+<a name='L202'></a><a href='#L202'>202</a>
+<a name='L203'></a><a href='#L203'>203</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -481,7 +491,7 @@
 <span class="cstat-no" title="statement not covered" >import { ok, created } from '../utils/http.js';</span>
 <span class="cstat-no" title="statement not covered" >import { badRequest, conflict, unauthorized, HttpError } from '../utils/httpError.js';</span>
 <span class="cstat-no" title="statement not covered" >import {</span>
-<span class="cstat-no" title="statement not covered" >    requireFields, assertStrongPassword, assertEmail, normalizeEmail, validDate, assertNationalId,</span>
+<span class="cstat-no" title="statement not covered" >    requireFields, assertStrongPassword, assertEmail, normalizeEmail, validDate, assertNationalId, assertTextFields,</span>
 <span class="cstat-no" title="statement not covered" >} from '../utils/validate.js';</span>
 <span class="cstat-no" title="statement not covered" >import { ROLES, OTP_TTL_MS, PASSWORD_RESET_TTL_MS } from '../config/constants.js';</span>
 <span class="cstat-no" title="statement not covered" ></span>
@@ -503,6 +513,9 @@
 <span class="cstat-no" title="statement not covered" >const burnCode = (user) =&gt; setOTP({ user_id: user.user_id, OTPCode: null, OTPCodeExpiryDate: null });</span>
 <span class="cstat-no" title="statement not covered" >const burnResetCode = (user) =&gt; setResetCode({ user_id: user.user_id, ResetCode: null, ResetCodeExpiryDate: null });</span>
 <span class="cstat-no" title="statement not covered" ></span>
+<span class="cstat-no" title="statement not covered" >const USER_TEXT_FIELDS = ['first_name', 'last_name', 'email', 'password', 'phone', 'birth_date',</span>
+<span class="cstat-no" title="statement not covered" >    'national_id', 'passport_number', 'city', 'street', 'building'];</span>
+<span class="cstat-no" title="statement not covered" ></span>
 <span class="cstat-no" title="statement not covered" >const onDuplicateAccount = (error) =&gt; {</span>
 <span class="cstat-no" title="statement not covered" >    throw error.code === 'ER_DUP_ENTRY'</span>
 <span class="cstat-no" title="statement not covered" >        ? conflict('An account with this email or National ID already exists')</span>
@@ -512,6 +525,7 @@
 <span class="cstat-no" title="statement not covered" >// POST /api/auth/register — FR-01</span>
 <span class="cstat-no" title="statement not covered" >export const register = async (req, res) =&gt; {</span>
 <span class="cstat-no" title="statement not covered" >    requireFields(req.body, ['first_name', 'last_name', 'email', 'password', 'national_id', 'phone', 'birth_date']);</span>
+<span class="cstat-no" title="statement not covered" >    assertTextFields(req.body, USER_TEXT_FIELDS);</span>
 <span class="cstat-no" title="statement not covered" >    const email = normalizeEmail(req.body.email);</span>
 <span class="cstat-no" title="statement not covered" >    assertEmail(email);</span>
 <span class="cstat-no" title="statement not covered" >    assertStrongPassword(req.body.password);</span>
@@ -645,6 +659,7 @@
 <span class="cstat-no" title="statement not covered" ></span>
 <span class="cstat-no" title="statement not covered" >// PUT /api/auth/profile — FR-05 (email and role are not editable here)</span>
 <span class="cstat-no" title="statement not covered" >export const updateProfile = async (req, res) =&gt; {</span>
+<span class="cstat-no" title="statement not covered" >    assertTextFields(req.body, USER_TEXT_FIELDS);</span>
 <span class="cstat-no" title="statement not covered" >    for (const field of ['first_name', 'last_name'])</span>
 <span class="cstat-no" title="statement not covered" >        if (req.body[field] !== undefined &amp;&amp; !String(req.body[field]).trim())</span>
 <span class="cstat-no" title="statement not covered" >            throw badRequest(`${field} cannot be empty`);</span>
@@ -661,7 +676,7 @@
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-13T16:23:44.301Z
+                at 2026-12-13T17:26:39.476Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import {
     requireFields, oneOf, positiveNumber, validDate,
-    assertStrongPassword, assertEmail, normalizeEmail, assertNationalId,
+    assertStrongPassword, assertEmail, normalizeEmail, assertNationalId, assertTextFields, isId,
 } from '../src/utils/validate.js';
 
 // Every validator throws an HttpError with status 400 on bad input.
@@ -81,4 +81,17 @@ test('UT-VAL-10 [EP] national ID content: letters, inner spaces and blanks rejec
     for (const bad of ['2990101123456A', '2990101 234567', '', null]) rejects400(() => assertNationalId(bad));
     assert.doesNotThrow(() => assertNationalId(' 29901011234567 '));
     assert.doesNotThrow(() => assertNationalId(29901011234567), 'a numeric value is accepted');
+});
+
+test('UT-VAL-11 [EP] text fields: strings and numbers accepted; objects and arrays rejected (DEF-26)', () => {
+    assert.doesNotThrow(() => assertTextFields({ first_name: 'Ali', phone: 1012345678, city: null }, ['first_name', 'phone', 'city', 'street']));
+    rejects400(() => assertTextFields({ first_name: { nested: true } }, ['first_name']));
+    rejects400(() => assertTextFields({ last_name: ['a', 'b'] }, ['last_name']));
+    rejects400(() => assertTextFields({ email: true }, ['email']));
+});
+
+test('UT-VAL-12 [EP][BVA] URL ids: positive whole numbers only (DEF-27)', () => {
+    for (const good of ['1', '42', '9999999999', 7]) assert.equal(isId(good), true, String(good));
+    for (const bad of ['0', '-1', '01', '1.5', '1 OR 1=1', "1'", '', 'abc', '99999999999'])
+        assert.equal(isId(bad), false, bad);
 });

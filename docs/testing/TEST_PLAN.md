@@ -5,7 +5,7 @@
 | **Identifier** | RE-TP-2.0 |
 | **Version** | 2.0 (December 2026). Replaces the manual checklist v1.0 |
 | **Follows** | IEEE 829 test plan outline (adapted for a course project) |
-| **Related** | [SRS v1.6](../SRS_Rail_Egypt.md) · [Test cases](TEST_CASES.md) · [Traceability matrix](TRACEABILITY_MATRIX.md) · [Defect log](DEFECT_LOG.md) · [Test summary report](TEST_SUMMARY_REPORT.md) · [UAT checklist](UAT_CHECKLIST.md) |
+| **Related** | [SRS v1.7](../SRS_Rail_Egypt.md) · [Test cases](TEST_CASES.md) · [Traceability matrix](TRACEABILITY_MATRIX.md) · [Defect log](DEFECT_LOG.md) · [Test summary report](TEST_SUMMARY_REPORT.md) · [UAT checklist](UAT_CHECKLIST.md) |
 
 ## 1. Introduction
 
@@ -22,7 +22,9 @@ This plan states how Rail Egypt is tested, at which levels, with which technique
 
 ## 3. Features to be tested
 
-All functional requirements FR-01 … FR-25 and the measurable non-functional requirements (performance NFR-P01 … P04, security NFR-S01 … S07, reliability NFR-R02 … R06, NFR-M04). The [traceability matrix](TRACEABILITY_MATRIX.md) maps each one to its test cases.
+All functional requirements FR-01 … FR-25 and the measurable non-functional requirements (performance NFR-P01 … P04, security NFR-S01 … S14, reliability NFR-R02 … R06, NFR-M04). The [traceability matrix](TRACEABILITY_MATRIX.md) maps each one to its test cases.
+
+**Security testing** attacks every control in [SECURITY.md](../SECURITY.md) on the running stack, grouped by the OWASP Top 10 (2021). It also scans the web front end with OWASP ZAP (baseline, passive) and audits third-party packages with `npm audit`. Out of scope: load-based denial of service, the host and Docker, and the AI container. Method and results: [SECURITY_TEST_REPORT.md](SECURITY_TEST_REPORT.md).
 
 ## 4. Features not to be tested
 
@@ -41,6 +43,7 @@ All functional requirements FR-01 … FR-25 and the measurable non-functional re
 | **Integration** | Architecture: HTTP → route → middleware → controller → repository → MySQL | `node:test` + `fetch` | `backend/tests/api.integration.test.js` | `API_BASE_URL=http://localhost:5000/api npm run test:integration` |
 | **System (E2E)** | SRS functional requirements, through the real browser UI | Playwright 1.66 (Chromium) | `e2e/tests/*.spec.js` | `cd e2e && npm install && npx playwright install chromium && npm test` |
 | **System (performance)** | SRS NFR-P01 … P04 | Load script (`fetch`) + Playwright | `backend/benchmarks/nfr-load.js`, `e2e/tests/performance.spec.js` | `cd backend && npm run load` |
+| **System (security)** | SRS NFR-S01 … S14 and the controls in SECURITY.md, by attacking them | `node:test` + `fetch`, OWASP ZAP, `npm audit` | `backend/tests/security.test.js`, `security-ratelimit.test.js` | `npm run test:security` with `API_BASE_URL`, `FRONTEND_URL` and `JWT_ACCESS_SECRET` set; restart the backend before and after |
 | **Acceptance (UAT)** | User objectives and SRS scenarios, by people | Checklist | [UAT_CHECKLIST.md](UAT_CHECKLIST.md) | Team members, signed |
 | **Regression** | Everything above, after each change | Same suites | — | Run all suites before every merge into `dev` |
 
@@ -113,6 +116,7 @@ Each test name starts with its case ID, and, where a technique was used to choos
 | Requirements traceability matrix | [TRACEABILITY_MATRIX.md](TRACEABILITY_MATRIX.md) |
 | Defect log | [DEFECT_LOG.md](DEFECT_LOG.md) |
 | Test summary report | [TEST_SUMMARY_REPORT.md](TEST_SUMMARY_REPORT.md) |
+| Security test report, scan reports and audit logs | [SECURITY_TEST_REPORT.md](SECURITY_TEST_REPORT.md), [evidence/security/](evidence/security/) |
 | UAT checklist and sign-off | [UAT_CHECKLIST.md](UAT_CHECKLIST.md) |
 | Execution logs | [evidence/unit-test-run.txt](evidence/unit-test-run.txt), [evidence/integration-test-run.txt](evidence/integration-test-run.txt), [evidence/e2e-test-run.txt](evidence/e2e-test-run.txt), [evidence/coverage-system-run.txt](evidence/coverage-system-run.txt) |
 | E2E screenshots | [evidence/e2e/](evidence/e2e/) |
@@ -143,6 +147,7 @@ Each test name starts with its case ID, and, where a technique was used to choos
 | Unit and integration tests written with each feature | May – Dec 2026 |
 | SRS-against-code audits (static testing) | 12–13 Dec 2026 |
 | Unit tests for auth, codes, booking rules and validators; E2E suite; coverage; load test | 13 Dec 2026 |
+| Security testing (attack suite, ZAP scan, dependency audit), fixes and full regression run | 13 Dec 2026 |
 | UAT session | Before the final submission |
 
 ## 13. Risks and contingencies

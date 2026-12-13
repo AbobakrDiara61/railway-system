@@ -37,7 +37,8 @@ services:
       MYSQL_USER: railway
       MYSQL_PASS: ${DB_PASSWORD:-railway123}
       MYSQL_DATABASE: railway
-      JWT_ACCESS_SECRET: ${JWT_SECRET:-change-me-in-production}
+      # Empty = the backend picks a random secret at start-up (sessions end on restart).
+      JWT_ACCESS_SECRET: ${JWT_SECRET:-}
       PORT: 5000
       TZ: ${TZ:-Africa/Cairo}
       # Production mode: the session cookie is Secure (HTTPS only; browsers

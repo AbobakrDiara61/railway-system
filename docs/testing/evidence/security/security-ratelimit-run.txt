@@ -1,0 +1,13 @@
+# Rail Egypt — rate-limit security test run (through the nginx proxy)
+# 2026-12-13T19:28:56+02:00 · docker exec -e FRONTEND_URL=http://frontend rail-backend node --test --test-reporter=spec tests/security-ratelimit.test.js · Node v20.20.2
+# Run last, on a freshly restarted backend; the backend is restarted again afterwards.
+
+✔ ST-23 [A07] Password guessing is stopped after 20 attempts an hour, and a forged X-Forwarded-For does not reset the count (1027.617353ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1073.809638

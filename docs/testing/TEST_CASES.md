@@ -2,14 +2,15 @@
 
 Each row is one test case. The **ID** is also the start of the test name in the code, so a row can be found with a text search. The **Result** column is taken from the recorded run logs in [evidence/](evidence/), not typed by hand. Techniques: **EP** equivalence partitioning, **BVA** boundary value analysis, **Decision table**, **State transition**, **Back-to-back** (two implementations compared); *Functional* means a black-box check of the stated behaviour.
 
-**Totals: 104 test cases, 104 passed, 0 failed.** Runs of 13 Dec 2026, against branch `dev` plus this testing work.
+**Totals: 132 test cases, 132 passed, 0 failed.** Runs of 13 Dec 2026, against branch `dev` plus this testing work.
 
 | Level | Cases | Passed | Log |
 |---|---|---|---|
-| Unit | 83 | 83 | [unit-test-run.txt](evidence/unit-test-run.txt) |
+| Unit | 88 | 88 | [unit-test-run.txt](evidence/unit-test-run.txt) |
 | Integration (API + MySQL) | 9 | 9 | [integration-test-run.txt](evidence/integration-test-run.txt) |
 | System, E2E in the browser | 9 | 9 | [e2e-test-run.txt](evidence/e2e-test-run.txt), [screenshots](evidence/e2e/) |
 | System, performance (PERF-03 is E2E-09, counted above) | 3 | 3 | [nfr-results.md](evidence/performance/nfr-results.md), [nfr-p03-results.json](evidence/performance/nfr-p03-results.json) |
+| System, security (OWASP Top 10) | 23 | 23 | [security-test-run.txt](evidence/security/security-test-run.txt), [security-ratelimit-run.txt](evidence/security/security-ratelimit-run.txt), [report](SECURITY_TEST_REPORT.md) |
 
 ## 1. Unit test cases
 
@@ -31,6 +32,8 @@ Module under test: `utils/validate`
 | UT-VAL-08 | EP | FR-01 | email: valid address accepted after normalising; malformed ones rejected | **Pass** |
 | UT-VAL-09 | BVA | FR-01, FR-09 | national ID length: 13 and 15 digits rejected, 14 accepted | **Pass** |
 | UT-VAL-10 | EP | FR-01, FR-09 | national ID content: letters, inner spaces and blanks rejected; surrounding spaces trimmed | **Pass** |
+| UT-VAL-11 | EP | FR-01, FR-05, NFR-S07 | text fields: strings and numbers accepted; objects and arrays rejected (DEF-26) | **Pass** |
+| UT-VAL-12 | Functional | NFR-S03, NFR-S07 | [EP][BVA] URL ids: positive whole numbers only (DEF-27) | **Pass** |
 
 ### UT-AUTH — Authentication: one-time codes, session cookie, public user view, roles
 
@@ -47,6 +50,16 @@ Module under test: `utils/codes`, `utils/auth`, `roleMiddleware`
 | UT-AUTH-07 | EP | FR-03 | logout clears the same cookie | **Pass** |
 | UT-AUTH-08 | EP | NFR-S01, FR-05 | the public user view never contains the hash or any code (NFR-S01) | **Pass** |
 | UT-AUTH-09 | Decision table | FR-20, NFR-S04 | role checks: decision table of user role × required role (FR-20, NFR-S04) | **Pass** |
+
+### UT-SEC — Session signing secret
+
+Module under test: `config/jwtSecret`
+
+| ID | Technique | Requirement | Test case: input → expected result | Result |
+|---|---|---|---|---|
+| UT-SEC-01 | EP | NFR-S02, NFR-S10 | a strong configured secret is used as it is | **Pass** |
+| UT-SEC-02 | EP | NFR-S02, NFR-S10 | a missing, empty or public demo secret is replaced by a random one, with a warning | **Pass** |
+| UT-SEC-03 | BVA | NFR-S02, NFR-S10 | secret length: 31 characters replaced, 32 kept | **Pass** |
 
 ### UT-PRC — Pricing
 
@@ -190,15 +203,15 @@ Run: `cd e2e && npm test` with the Docker stack up (see [e2e/playwright.config.j
 
 | ID | Requirement | Steps → expected result | Time | Result | Evidence |
 |---|---|---|---|---|---|
-| E2E-01 | FR-01 | Four-step form with a unique e-mail and national ID → home page and "Account created!" message | 2.9s | **Pass** | [a-register-form](evidence/e2e/E2E-01a-register-form.jpg), [b-registered](evidence/e2e/E2E-01b-registered.jpg) |
-| E2E-02 | FR-02, FR-03 | Sign Out from the profile menu, then sign in with the new account → signed in, name in the navigation bar | 5.3s | **Pass** | [signed-in](evidence/e2e/E2E-02-signed-in.jpg) |
-| E2E-03 | FR-07 | Home page: Cairo → Alexandria, tomorrow → results page with "Select Seats" buttons | 1.3s | **Pass** | [search-results](evidence/e2e/E2E-03-search-results.jpg) |
-| E2E-04 | FR-08, FR-09, NFR-U04 | Pick the first free seat (it turns amber), enter the passenger, pay by card → confirmation with booking number | 2.9s | **Pass** | [a-seat-selected](evidence/e2e/E2E-04a-seat-selected.jpg), [b-payment](evidence/e2e/E2E-04b-payment.jpg), [c-booking-confirmed](evidence/e2e/E2E-04c-booking-confirmed.jpg) |
-| E2E-05 | FR-12 | "View Ticket" → ticket page with "Present this QR code at the gate" and a QR code | 360ms | **Pass** | [ticket-qr](evidence/e2e/E2E-05-ticket-qr.jpg) |
-| E2E-06 | FR-10, FR-11, NFR-R03 | My Trips → Cancel → confirm → "Booking cancelled"; the API shows the booking and all its tickets cancelled | 2.3s | **Pass** | [a-my-trips](evidence/e2e/E2E-06a-my-trips.jpg), [b-cancelled](evidence/e2e/E2E-06b-cancelled.jpg) |
-| E2E-07 | FR-17 | Admin → Journeys → ADD JOURNEY (train, route, departure, arrival) → 201, "Journey created", stored as scheduled; then deleted | 3.4s | **Pass** | [a-add-journey-form](evidence/e2e/E2E-07a-add-journey-form.jpg), [b-journey-added](evidence/e2e/E2E-07b-journey-added.jpg) |
-| E2E-08 | FR-20, NFR-S04 | Passenger opens /admin/journeys → access denied page; GET /api/users → 403 | 1.9s | **Pass** | [access-denied](evidence/e2e/E2E-08-access-denied.jpg) |
-| E2E-09 | NFR-P03 | Search page loaded 5 times; time from the API response to the first result; then filters, sort, search box and paging used → no API request | 4.7s | **Pass** | [search-client-side](evidence/e2e/E2E-09-search-client-side.jpg) |
+| E2E-01 | FR-01 | Four-step form with a unique e-mail and national ID → home page and "Account created!" message | 2.8s | **Pass** | [a-register-form](evidence/e2e/E2E-01a-register-form.jpg), [b-registered](evidence/e2e/E2E-01b-registered.jpg) |
+| E2E-02 | FR-02, FR-03 | Sign Out from the profile menu, then sign in with the new account → signed in, name in the navigation bar | 5.4s | **Pass** | [signed-in](evidence/e2e/E2E-02-signed-in.jpg) |
+| E2E-03 | FR-07 | Home page: Cairo → Alexandria, tomorrow → results page with "Select Seats" buttons | 1.4s | **Pass** | [search-results](evidence/e2e/E2E-03-search-results.jpg) |
+| E2E-04 | FR-08, FR-09, NFR-U04 | Pick the first free seat (it turns amber), enter the passenger, pay by card → confirmation with booking number | 2.2s | **Pass** | [a-seat-selected](evidence/e2e/E2E-04a-seat-selected.jpg), [b-payment](evidence/e2e/E2E-04b-payment.jpg), [c-booking-confirmed](evidence/e2e/E2E-04c-booking-confirmed.jpg) |
+| E2E-05 | FR-12 | "View Ticket" → ticket page with "Present this QR code at the gate" and a QR code | 365ms | **Pass** | [ticket-qr](evidence/e2e/E2E-05-ticket-qr.jpg) |
+| E2E-06 | FR-10, FR-11, NFR-R03 | My Trips → Cancel → confirm → "Booking cancelled"; the API shows the booking and all its tickets cancelled | 654ms | **Pass** | [a-my-trips](evidence/e2e/E2E-06a-my-trips.jpg), [b-cancelled](evidence/e2e/E2E-06b-cancelled.jpg) |
+| E2E-07 | FR-17 | Admin → Journeys → ADD JOURNEY (train, route, departure, arrival) → 201, "Journey created", stored as scheduled; then deleted | 3.1s | **Pass** | [a-add-journey-form](evidence/e2e/E2E-07a-add-journey-form.jpg), [b-journey-added](evidence/e2e/E2E-07b-journey-added.jpg) |
+| E2E-08 | FR-20, NFR-S04 | Passenger opens /admin/journeys → access denied page; GET /api/users → 403 | 1.4s | **Pass** | [access-denied](evidence/e2e/E2E-08-access-denied.jpg) |
+| E2E-09 | NFR-P03 | Search page loaded 5 times; time from the API response to the first result; then filters, sort, search box and paging used → no API request | 4.1s | **Pass** | [search-client-side](evidence/e2e/E2E-09-search-client-side.jpg) |
 
 ## 4. Performance test cases
 
@@ -206,7 +219,38 @@ Run: `cd backend && npm run load` (NFR-P01, P02, P04) and E2E-09 (NFR-P03). Full
 
 | ID | Requirement | Test case | Measured | Limit | Result |
 |---|---|---|---|---|---|
-| PERF-01 | NFR-P01 | Seat availability of a 500-seat journey (BVA: the largest journey the SRS names): 30 requests alone, 100 with 10 sessions at once | worst 87.1 ms (median 5.8 ms alone, 26.8 ms under load) | 2,000 ms | **Pass** |
-| PERF-02 | NFR-P02 | Create a booking: 30 × 1 seat, 5 × 10 seats (BVA: maximum per booking) | worst 10.1 ms (median 7.8 ms) | 3,000 ms | **Pass** |
-| PERF-03 | NFR-P03 | = E2E-09: render time after the data arrives; requests while filtering, sorting and paging | worst 43.5 ms; 0 requests | 2,000 ms; 0 requests | **Pass** |
-| PERF-04 | NFR-P04, NFR-R02 | 10 sessions book different seats at the same moment (10 rounds); 10 sessions race for one seat (10 rounds) | 100/100 booked, p95 63.6 ms; race: 10 × 201 and 90 × 409, one winner every round; 0 server errors | no 5xx or deadlock; p95 < 3,000 ms | **Pass** |
+| PERF-01 | NFR-P01 | Seat availability of a 500-seat journey (BVA: the largest journey the SRS names): 30 requests alone, 100 with 10 sessions at once | worst 87.8 ms (median 4.5 ms alone, 20.2 ms under load) | 2,000 ms | **Pass** |
+| PERF-02 | NFR-P02 | Create a booking: 30 × 1 seat, 5 × 10 seats (BVA: maximum per booking) | worst 8.7 ms (median 6.1 ms) | 3,000 ms | **Pass** |
+| PERF-03 | NFR-P03 | = E2E-09: render time after the data arrives; requests while filtering, sorting and paging | worst 19.1 ms; 0 requests | 2,000 ms; 0 requests | **Pass** |
+| PERF-04 | NFR-P04, NFR-R02 | 10 sessions book different seats at the same moment (10 rounds); 10 sessions race for one seat (10 rounds) | 100/100 booked, p95 48.1 ms; race: 10 × 201 and 90 × 409, one winner every round; 0 server errors | no 5xx or deadlock; p95 < 3,000 ms | **Pass** |
+
+
+## 5. Security test cases
+
+Run against the live stack: `API_BASE_URL=… FRONTEND_URL=… JWT_ACCESS_SECRET=… npm run test:security` (the rate-limit case ST-23 runs last, on a freshly restarted backend). Each case is an attack on one control; it passes when the attack fails. The OWASP Top 10 (2021) category is in brackets. Scans (OWASP ZAP baseline, `npm audit`) and the findings are in the [Security Test Report](SECURITY_TEST_REPORT.md).
+
+| ID | Technique | Requirement | Attack → expected result | Result |
+|---|---|---|---|---|
+| ST-01 | EP | NFR-S03, FR-02 | [A03] SQL injection in the login form does not log in | **Pass** |
+| ST-02 | EP | NFR-S03, FR-07 | [A03] SQL injection in search filters returns no extra data and no error | **Pass** |
+| ST-03 | EP | NFR-S03, NFR-S07 | [A03] SQL injection in URL ids is rejected without a server error | **Pass** |
+| ST-04 | Functional | NFR-S02, NFR-S09 | [A03] Stored script in a name is kept as plain text and served as JSON only | **Pass** |
+| ST-05 | Decision table | NFR-S04, FR-20 | [A07] Every protected endpoint refuses a request without a session | **Pass** |
+| ST-06 | EP | NFR-S10 | [A07] Forged, tampered, "none"-algorithm and expired tokens are refused | **Pass** |
+| ST-07 | Functional | NFR-S02 | [A07] Session cookie is HttpOnly, SameSite=Strict and Secure; the token never appears in a body | **Pass** |
+| ST-08 | EP | NFR-S12 | [A07] Login and password reset do not reveal which e-mails exist | **Pass** |
+| ST-09 | State transition | NFR-S14 | [A07] One wrong OTP or reset code burns the code, so 6 digits cannot be brute-forced | **Pass** |
+| ST-10 | EP | NFR-S06 | [A07] Weak passwords are refused on register and on change password (NFR-S06) | **Pass** |
+| ST-11 | Functional | NFR-S12, FR-11 | [A01] A passenger cannot read or cancel another passenger's booking or ticket (IDOR) | **Pass** |
+| ST-12 | Decision table | NFR-S04, FR-20 | [A01] A passenger is refused every administration action (decision table of role × action) | **Pass** |
+| ST-13 | Decision table | NFR-S04, FR-17, FR-20 | [A01] An admin cannot do Super-Admin actions or delete another admin | **Pass** |
+| ST-14 | EP | FR-01, FR-05, NFR-S04 | [A01] Mass assignment: registration and profile updates cannot set role, e-mail, verification or hash | **Pass** |
+| ST-15 | Functional | NFR-S05, FR-09 | [A04] Price and payment status sent by the client are ignored (NFR-S05) | **Pass** |
+| ST-16 | Functional | NFR-S09 | [A05] API responses carry the security headers (NFR-S09) and no framework banner | **Pass** |
+| ST-17 | Functional | NFR-S09 | [A05] The web front end sends CSP, anti-framing and nosniff headers | **Pass** |
+| ST-18 | EP | NFR-S13 | [A05] CORS allows only the configured front-end origin | **Pass** |
+| ST-19 | EP | NFR-S07 | [A05] Bad input never exposes stack traces or SQL (NFR-S07) | **Pass** |
+| ST-20 | Functional | NFR-S01, NFR-S11 | [A02] No endpoint returns password hashes or one-time codes (NFR-S01) | **Pass** |
+| ST-21 | State transition | NFR-S10 | [A07] A deleted account's session stops working at once | **Pass** |
+| ST-22 | BVA | NFR-S08 | [A07] Guessing the current password on change password is stopped after 10 tries (DEF-29) | **Pass** |
+| ST-23 | BVA | NFR-S08 | [A07] Password guessing is stopped after 20 attempts an hour, and a forged X-Forwarded-For does not reset the count | **Pass** |
