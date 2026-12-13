@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { cn } from '../../utils/cn';
-import { formatDate, formatDuration, formatTime } from '../../utils/formatDate';
+import { formatDateLong, formatDuration, formatTime } from '../../utils/formatDate';
 import { formatPrice } from '../../utils/formatPrice';
 import { DelaySourceBadge } from './DelaySourceBadge';
 
@@ -35,7 +35,7 @@ export function RouteCard({ priority, route, delaySource, selected, onSelect }) 
             ))}
           </dl>
 
-          <p className="text-xs text-slate-500">{formatDate(route.segments[0].departure, 'EEE, MMM d')}</p>
+          <p className="text-xs text-slate-500">{formatDateLong(route.segments[0].departure)}</p>
           <ol className="space-y-1.5 text-xs text-slate-300">
             {route.segments.map((s) => (
               <li key={s.journey_id} className="border-l-2 border-[rgba(0,229,255,0.35)] pl-2">
@@ -50,6 +50,9 @@ export function RouteCard({ priority, route, delaySource, selected, onSelect }) 
                 <span className="block text-slate-400">
                   {formatTime(s.departure)}–{formatTime(s.arrival)} · {s.train_number} ({s.train_type}) · ~
                   {s.expected_delay} min delay
+                </span>
+                <span className="block text-slate-500">
+                  {formatPrice(s.price)} · {s.available_seats} seats free
                 </span>
               </li>
             ))}
@@ -68,13 +71,10 @@ export function RouteCard({ priority, route, delaySource, selected, onSelect }) 
         >
           {selected ? 'Shown on map' : 'Show on map'}
         </button>
-        {direct && (
+        {route.found && (
           <Link to={`/journeys/${route.segments[0].journey_id}`} className="btn-gold px-3 py-1.5 text-xs">
-            View journey
+            {direct ? 'Book this journey' : 'Book first leg'}
           </Link>
-        )}
-        {route.found && !direct && (
-          <span className="badge badge-default" aria-disabled="true">Multi-leg booking coming soon</span>
         )}
       </footer>
     </article>

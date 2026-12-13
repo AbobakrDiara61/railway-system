@@ -10,7 +10,7 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { useAuthStore } from '../../store/authStore';
-import { formatDateTime, toDateTimeInput } from '../../utils/formatDate';
+import { formatDateTime, isPast, toDateTimeInput } from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 
 const PAGE_SIZE = 20;
@@ -139,6 +139,10 @@ function JourneyModal({ journey, trains, routes, onSaved, onClose }) {
   );
 }
 
+// A scheduled journey keeps that status after it leaves, so the time decides
+const displayStatus = (journey) =>
+  journey.status === 'scheduled' && isPast(journey.departure_date_time) ? 'departed' : journey.status;
+
 export function JourneysPage() {
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin()); // PDF FR-17: edit/delete are Super Admin only
   const [journeys, setJourneys] = useState([]);
@@ -179,7 +183,7 @@ export function JourneysPage() {
 
   const q = search.toLowerCase();
   const filtered = journeys.filter((j) =>
-    [j.train_number, j.status, j.route_name, j.origin_station_name, j.destination_station_name]
+    [j.train_number, displayStatus(j), j.route_name, j.origin_station_name, j.destination_station_name]
       .some((value) => (value ?? '').toLowerCase().includes(q)));
   const pager = usePagination(filtered, PAGE_SIZE);
 
@@ -262,7 +266,7 @@ export function JourneysPage() {
 
                     <td><span className="text-slate-400 text-sm">{formatDateTime(j.departure_date_time)}</span></td>
                     <td><span className="text-slate-400 text-sm">{formatDateTime(j.arrival_date_time)}</span></td>
-                    <td><StatusBadge status={j.status} /></td>
+                    <td><StatusBadge status={displayStatus(j)} /></td>
 
                     <td>
                       {isSuperAdmin ? (

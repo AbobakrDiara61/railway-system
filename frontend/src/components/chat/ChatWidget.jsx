@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Bot, Send, X } from 'lucide-react';
 import { sendChatMessage } from '../../api/chat.api';
+import { errorMessage } from '../../api/axios';
 import { useAuthStore } from '../../store/authStore';
 import { cn } from '../../utils/cn';
 
@@ -25,7 +26,7 @@ const problemText = (error) => {
   const status = error?.response?.status;
   if (status === 429) return 'Too many messages in a minute. Please wait a moment.';
   if (status === 401) return 'Your session has expired. Sign in again.';
-  return error?.response?.data?.message || 'The assistant could not be reached. Check that the server is running.';
+  return errorMessage(error, 'The assistant could not be reached. Check that the server is running.');
 };
 
 function Message({ message, onFollow }) {
@@ -96,7 +97,7 @@ export function ChatWidget() {
     setMessages((list) => [...list, { id: `m${nextId.current++}`, role: 'user', text }]);
     setSending(true);
     try {
-      const { data } = await sendChatMessage(text);
+      const data = await sendChatMessage(text);
       setMessages((list) => [
         ...list,
         {

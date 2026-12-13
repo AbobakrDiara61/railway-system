@@ -134,11 +134,22 @@ export function MyBookingsPage() {
                         <Clock className="w-3 h-3" />
                         {formatDateLong(b.departure_date_time)} • {formatTime(b.departure_date_time)} – {formatTime(b.arrival_date_time)}
                       </p>
-                      <p className="text-slate-500 text-xs flex items-center gap-1.5 mb-4">
+                      <p className="text-slate-500 text-xs flex items-center gap-1.5 mb-1">
                         <Train className="w-3 h-3" />
                         {b.train_number} • {b.seat_count} {Number(b.seat_count) === 1 ? 'seat' : 'seats'} ({b.seats})
                         <span className="ml-1"><StatusBadge status={b.payment_status} dot={false} /></span>
                       </p>
+                      {/* FR-10: a journey the operator cancelled, or the delay to expect */}
+                      {b.trip === 'upcoming' && b.journey_status === 'cancelled' && (
+                        <p className="text-xs font-semibold text-[#f87171] mb-1">This journey was cancelled by the operator.</p>
+                      )}
+                      {b.trip === 'upcoming' && b.journey_status !== 'cancelled' && b.expected_delay_minutes != null && (
+                        <p className={`text-xs mb-1 ${b.expected_delay_minutes >= 18 ? 'text-[#fbbf24]' : 'text-[#4ade80]'}`}>
+                          Expected delay about {b.expected_delay_minutes} min
+                          {b.expected_delay_minutes >= 18 ? ' — allow extra time' : ''}
+                        </p>
+                      )}
+                      <div className="mb-3" />
 
                       <div className="flex gap-2">
                         <button

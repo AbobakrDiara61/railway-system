@@ -1,9 +1,12 @@
 import { Outlet } from 'react-router-dom';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
+import { ChatWidget } from '../components/chat/ChatWidget';
+import { useAuthStore } from '../store/authStore';
 import { motion } from 'framer-motion';
 
 export function MainLayout() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return (
     <div className="min-h-screen bg-navy flex flex-col">
       <Navbar />
@@ -16,6 +19,8 @@ export function MainLayout() {
         <Outlet />
       </motion.main>
       <Footer />
+      {/* The journey assistant (FR-28) answers signed-in users only */}
+      {isAuthenticated && <ChatWidget />}
     </div>
   );
 }

@@ -33,7 +33,9 @@ export const useAuthStore = create(
       validateAuth: () => {
         validatePromise ??= fetchSession()
           .then((user) => set({ user, isAuthenticated: true }))
-          .catch(() => get().logout())
+          // Only a refused session (401) means signed out. A 429, a timeout or a
+          // server error says nothing about the session, so the user is kept.
+          .catch((error) => { if (error?.response?.status === 401) get().logout(); })
           .finally(() => { validatePromise = null; });
         return validatePromise;
       },

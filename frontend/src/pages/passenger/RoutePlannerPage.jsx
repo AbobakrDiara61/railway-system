@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import { getStations } from '../../api/stations.api';
-import { apiErrorMessage, getDelayHeatmap, getModelInfo, getRecommendations } from '../../api/routePlanner.api';
+import { errorMessage } from '../../api/axios';
+import { getDelayHeatmap, getModelInfo, getRecommendations } from '../../api/routePlanner.api';
 import { useRoutePlannerStore } from '../../store/routePlannerStore';
 import { animationConfig } from '../../config/animationConfig';
-import { formatDate } from '../../utils/formatDate';
+import { addDays, format } from 'date-fns';
+import { todayISO } from '../../utils/formatDate';
 import { PageBackground } from '../../components/ui/PageBackground';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonCard } from '../../components/ui/Skeleton';
@@ -24,12 +26,9 @@ import background from '../../assets/station_network_background.png';
 // Starting slider positions: the backend's "fastest" preset
 const INITIAL_WEIGHTS = { time: 1, price: 0, delay: 0.2, transfers: 15 };
 const PRESET_PRIORITIES = ['fastest', 'cheapest', 'safest'];
+const PLANNER_DOWN = 'Could not reach the server. Check that it is running, or wait a few minutes if you sent many requests.';
 
-const tomorrow = () => {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return formatDate(d, 'yyyy-MM-dd');
-};
+const tomorrow = () => format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
 /** Runs `request(signal)` whenever `key` changes; a null key means "nothing to load". */
 function useRequest(key, request) {
@@ -40,10 +39,10 @@ function useRequest(key, request) {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: null }));
     request(controller.signal)
-      .then((res) => setState({ data: res.data, error: null, loading: false, key }))
+      .then((data) => setState({ data, error: null, loading: false, key }))
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setState({ data: null, error: apiErrorMessage(err), loading: false, key });
+        setState({ data: null, error: errorMessage(err, PLANNER_DOWN), loading: false, key });
       });
     return () => controller.abort();
     // `request` is rebuilt every render; `key` describes everything it depends on.
@@ -93,13 +92,13 @@ export function RoutePlannerPage() {
 
   useEffect(() => {
     getStations()
-      .then((res) => {
-        const list = [...(res.data.stations ?? [])].sort((a, b) => a.city.localeCompare(b.city));
+      .then((all) => {
+        const list = [...all].sort((a, b) => a.city.localeCompare(b.city));
         setStations(list);
         const idOf = (city) => String(list.find((s) => s.city === city)?.station_id ?? '');
         setForm((f) => ({ ...f, from: f.from || idOf('Cairo'), to: f.to || idOf('Aswan') }));
       })
-      .catch((err) => setStationsError(apiErrorMessage(err)));
+      .catch((err) => setStationsError(errorMessage(err, PLANNER_DOWN)));
   }, []);
 
   // ── Recommendations ──
@@ -214,7 +213,7 @@ export function RoutePlannerPage() {
           priority={selectedPriority}
           onPriorityChange={setPriority}
           loading={planLoading}
-          minDate={formatDate(new Date(), 'yyyy-MM-dd')}
+          minDate={todayISO()}
         />
 
         <div aria-live="polite">

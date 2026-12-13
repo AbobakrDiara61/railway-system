@@ -18,7 +18,7 @@ import { BookingPage } from '../pages/passenger/BookingPage';
 import { MyBookingsPage } from '../pages/passenger/MyBookingsPage';
 import { BookingDetailsPage } from '../pages/passenger/BookingDetailsPage';
 import { ProfilePage } from '../pages/passenger/ProfilePage';
-import { SmartRoutePage } from '../pages/passenger/SmartRoutePage';
+import { RoutePlannerPage } from '../pages/passenger/RoutePlannerPage';
 
 // Admin pages
 import { DashboardPage } from '../pages/admin/DashboardPage';
@@ -62,7 +62,7 @@ export const router = createBrowserRouter([
       { path: '/my-bookings', element: <MyBookingsPage /> },
       { path: '/my-bookings/:id', element: <BookingDetailsPage /> },
       { path: '/profile', element: <ProfilePage /> },
-      { path: '/smart-route', element: <SmartRoutePage /> },
+      { path: '/smart-route', element: <RoutePlannerPage /> },
     ],
   },
   // Admin routes

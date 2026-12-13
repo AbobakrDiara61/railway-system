@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { getMyBookingHistory } from '../../api/bookings.api';
-import { apiError } from '../../utils/apiError';
+import { errorMessage } from '../../api/axios';
 
 // A delay worth warning about: the same line the delay heatmap draws between "low" and "medium"
 const NOTICE_DELAY_MINUTES = 18;
@@ -34,8 +34,7 @@ export const noticesOf = (bookings, now = new Date()) =>
 let cache = { at: 0, bookings: [] };
 export const loadNotices = async (force = false) => {
   if (!force && Date.now() - cache.at < CACHE_MS) return cache.bookings;
-  const res = await getMyBookingHistory();
-  cache = { at: Date.now(), bookings: res.data.bookingHistory ?? [] };
+  cache = { at: Date.now(), bookings: (await getMyBookingHistory()) ?? [] };
   return cache.bookings;
 };
 
@@ -94,7 +93,7 @@ export function TripNotifications() {
     try {
       setNotices(noticesOf(await loadNotices(true)));
     } catch (err) {
-      setError(apiError(err, 'Could not load your trip notices.'));
+      setError(errorMessage(err, 'Could not load your trip notices.'));
     }
   };
 

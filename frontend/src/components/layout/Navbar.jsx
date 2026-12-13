@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Train, Menu, X, User, LogOut, Settings, Ticket } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useSignOut } from '../../hooks/useSignOut';
+import { TripNotifications } from './TripNotifications';
 
 const navLinks = [
   { label: 'Home',         path: '/' },
@@ -54,6 +55,8 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           {isAuthenticated ? (
             <>
+              {/* Notices about the signed-in passenger's own trips (FR-10) */}
+              <TripNotifications />
 
               {/* Profile */}
               <div className="relative">

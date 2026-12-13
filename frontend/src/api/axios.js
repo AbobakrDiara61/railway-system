@@ -24,6 +24,8 @@ const AUTH_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/is-authenticated
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // A request the page cancelled itself (a newer search replaced it) is not a failure
+    if (axios.isCancel(error)) return Promise.reject(error);
     const status = error?.response?.status;
     const url = error?.config?.url || '';
 

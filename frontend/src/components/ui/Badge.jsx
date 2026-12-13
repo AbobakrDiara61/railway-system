@@ -31,6 +31,7 @@ export function Badge({ children, variant = 'default', className, dot = false })
 // (journey, train, booking payment, ticket and user role values).
 const STATUS = {
   scheduled:   { label: 'Scheduled',   variant: 'gold' },
+  departed:    { label: 'Departed',    variant: 'info' },
   active:      { label: 'Active',      variant: 'success' },
   completed:   { label: 'Completed',   variant: 'info' },
   cancelled:   { label: 'Cancelled',   variant: 'error' },
