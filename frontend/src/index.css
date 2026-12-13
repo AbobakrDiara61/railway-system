@@ -499,3 +499,10 @@
                 linear-gradient(180deg, #070b14 0%, #0a0e1a 100%);
   }
 }
+
+/* ─── PRINT: ticket page prints cleanly (PDF FR-12) ─── */
+@media print {
+  nav, footer { display: none !important; }
+  body { background: #fff !important; }
+  main { padding-top: 0 !important; }
+}

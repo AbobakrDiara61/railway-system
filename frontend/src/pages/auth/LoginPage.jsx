@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Train, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Train, Eye, EyeOff, AlertCircle, Zap } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { login } from '../../api/auth.api';
+import { errorMessage } from '../../api/axios';
 import toast from 'react-hot-toast';
 
 export function LoginPage() {
-  const navigate = useNavigate();
-  const { setAuth, isAdmin } = useAuthStore();
+  const { setAuth } = useAuthStore();
 
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
@@ -16,24 +16,27 @@ export function LoginPage() {
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const signIn = async (credentials) => {
     setError('');
     setLoading(true);
     try {
-      const res = await login({ email, password });
-      const { token, user } = res.data;
-      setAuth(user, token);
-      toast.success(`Welcome back, ${user.full_name || 'traveller'}!`);
-      navigate(isAdmin() ? '/admin/dashboard' : '/');
-      
+      const user = await login(credentials);
+      setAuth(user);
+      toast.success(`Welcome back, ${user.first_name}!`); // AuthLayout then redirects
     } catch (err) {
-      const msg = err.response?.data?.message || 'Invalid email or password';
-      setError(msg);
+      setError(errorMessage(err, 'Invalid email or password'));
     } finally {
       setLoading(false);
     }
   };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    signIn({ email, password });
+  };
+
+  // One-click demo login with the seeded accounts (docker/seed.sql) — a real login.
+  const handleDemoLogin = (demoEmail, demoPassword) => signIn({ email: demoEmail, password: demoPassword });
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden">
@@ -96,14 +99,10 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
-              <label className="flex items-center gap-2 text-slate-400 cursor-pointer">
-                <input type="checkbox" className="checkbox-cyan" />
-                Remember me
-              </label>
-              <button type="button" className="text-[#00e5ff] hover:opacity-75 transition-opacity">
+            <div className="flex items-center justify-end text-xs">
+              <Link to="/forgot-password" className="text-[#00e5ff] hover:opacity-75 transition-opacity">
                 Forgot password?
-              </button>
+              </Link>
             </div>
 
             <button type="submit" disabled={loading}
@@ -125,6 +124,37 @@ export function LoginPage() {
           </div>
         </div>
 
+        {/* ── DEMO QUICK ACCESS (real login with seeded accounts) ── */}
+        <div className="mt-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="flex-1 h-px bg-white/8" />
+            <span className="text-slate-600 text-xs uppercase tracking-widest">Quick Demo</span>
+            <div className="flex-1 h-px bg-white/8" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemoLogin('passenger@rail.eg', 'Passenger123!')}
+              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all disabled:opacity-50"
+              style={{ background: 'rgba(0,229,255,0.06)', border: '1px solid rgba(0,229,255,0.25)', color: '#00e5ff' }}
+            >
+              <Zap className="w-4 h-4" />
+              <span>Passenger View</span>
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemoLogin('admin@rail.eg', 'Admin123!')}
+              className="py-3 rounded-xl text-sm font-bold flex flex-col items-center gap-1 transition-all disabled:opacity-50"
+              style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.30)', color: '#f59e0b' }}
+            >
+              <Zap className="w-4 h-4" />
+              <span>Admin Dashboard</span>
+            </button>
+          </div>
+          <p className="text-center text-xs text-slate-700 mt-3">Demo login uses seeded accounts (docker/seed.sql)</p>
+        </div>
       </motion.div>
     </div>
   );

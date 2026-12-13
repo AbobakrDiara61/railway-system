@@ -9,6 +9,10 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { register } from '../../api/auth.api';
+import { errorMessage } from '../../api/axios';
+import { isStrongPassword } from '../../utils/password';
+import { todayISO } from '../../utils/formatDate';
+import { PasswordRules } from '../../components/ui/PasswordRules';
 import toast from 'react-hot-toast';
 
 /* ─── step definitions ─────────────────────────────────────── */
@@ -63,10 +67,6 @@ export function RegisterPage() {
 
   const update = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
 
-  const strength = form.password.length > 10 ? 100 : form.password.length * 10;
-  const strengthColor = strength > 70 ? '#4ade80' : strength > 40 ? '#f59e0b' : '#ef4444';
-  const strengthLabel = strength > 70 ? 'Strong' : strength > 40 ? 'Fair' : 'Weak';
-
   /* per-step validation */
   const validateStep = () => {
     setError('');
@@ -77,12 +77,12 @@ export function RegisterPage() {
       if (!form.birth_date) return setError('Birth date is required.'), false;
     }
     if (step === 1) {
-      if (form.password.length < 8) return setError('Password must be at least 8 characters.'), false;
+      if (!isStrongPassword(form.password)) return setError('Password does not meet all the requirements below.'), false;
       if (form.password !== form.confirm) return setError("Passwords don't match."), false;
     }
     if (step === 2) {
-      if (!form.national_id.trim() && !form.passport_number.trim())
-        return setError('Provide at least a National ID or Passport number.'), false;
+      if (!/^\d{14}$/.test(form.national_id.trim()))
+        return setError('National ID must be exactly 14 digits.'), false;
     }
     if (step === 3) {
       if (!form.city.trim() || !form.street.trim()) return setError('City and street are required.'), false;
@@ -98,32 +98,13 @@ export function RegisterPage() {
     if (!validateStep()) return;
     setLoading(true);
     try {
-      const payload = {
-        first_name:      form.first_name,
-        last_name:       form.last_name,
-        email:           form.email,
-        password:   form.password,   // hashing happens server-side
-        phone:           form.phone,
-        birth_date:      form.birth_date,
-        national_id:     form.national_id  || null,
-        passport_number: form.passport_number || null,
-        role:            'passenger',
-        city:            form.city,
-        street:          form.street,
-        building:        form.building     || null,
-      };
-      const res = await register(payload);
-      const { token, user } = res.data;
-      setAuth(user, token);
-      toast.success('Account created! Welcome aboard.');
+      const { confirm, ...payload } = form;
+      const user = await register({ ...payload, national_id: form.national_id.trim() });
+      setAuth(user);
+      toast.success('Account created! We emailed you a code to verify your address (Profile → Verify).');
       navigate('/');
     } catch (err) {
-      // The server sends a message for its own errors; no answer at all means it is
-      // not reachable, which reads differently from a failed registration.
-      setError(
-        err.response?.data?.message ||
-        (err.request ? 'Could not reach the server — is the backend running on port 4000?' : 'Registration failed. Try again.')
-      );
+      setError(errorMessage(err, 'Registration failed. Try again.'));
     } finally {
       setLoading(false);
     }
@@ -154,7 +135,7 @@ export function RegisterPage() {
       <Field label="Date of Birth">
         <IconInput icon={Calendar} type="date" value={form.birth_date}
           onChange={update('birth_date')} required
-          max={new Date().toISOString().split('T')[0]} />
+          max={todayISO()} />
       </Field>
     </div>,
 
@@ -171,15 +152,6 @@ export function RegisterPage() {
             {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
-        {form.password && (
-          <div className="mt-2 space-y-1">
-            <div className="h-1 bg-white/8 rounded-full overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-300"
-                style={{ width: `${Math.min(100, strength)}%`, background: strengthColor }} />
-            </div>
-            <p className="text-[10px]" style={{ color: strengthColor }}>{strengthLabel} password</p>
-          </div>
-        )}
       </Field>
       <Field label="Confirm Password">
         <div className="relative">
@@ -193,40 +165,17 @@ export function RegisterPage() {
           )}
         </div>
       </Field>
-      <div className="p-3 rounded-xl text-xs text-slate-500 space-y-1"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-        <p className="text-slate-400 font-semibold mb-2">Password requirements:</p>
-        {[
-          ['At least 8 characters', form.password.length >= 8],
-          ['Contains a number', /\d/.test(form.password)],
-          ['Contains uppercase letter', /[A-Z]/.test(form.password)],
-        ].map(([txt, ok]) => (
-          <div key={txt} className="flex items-center gap-2">
-            <span style={{ color: ok ? '#4ade80' : 'rgba(255,255,255,0.2)' }}>
-              {ok ? '✓' : '○'}
-            </span>
-            <span style={{ color: ok ? '#4ade80' : undefined }}>{txt}</span>
-          </div>
-        ))}
-      </div>
+      <PasswordRules password={form.password} />
     </div>,
 
     /* 2 – Identity */
     <div key="identity" className="space-y-4">
-      <p className="text-slate-500 text-xs leading-relaxed">
-        Provide at least one identity document. Both can be left optional if the other is filled.
-      </p>
       <Field label="National ID" hint="Egyptian National ID — 14 digits">
         <IconInput icon={CreditCard} type="text" value={form.national_id}
-          onChange={update('national_id')} placeholder="2 XXXXXX X XXXXX X X"
-          maxLength={14} inputMode="numeric" />
+          onChange={update('national_id')} placeholder="29901011234567"
+          maxLength={14} inputMode="numeric" required />
       </Field>
-      <div className="flex items-center gap-3">
-        <div className="flex-1 h-px bg-white/8" />
-        <span className="text-slate-600 text-xs">or</span>
-        <div className="flex-1 h-px bg-white/8" />
-      </div>
-      <Field label="Passport Number">
+      <Field label="Passport Number" hint="Optional">
         <IconInput icon={CreditCard} type="text" value={form.passport_number}
           onChange={update('passport_number')} placeholder="A 1234567"
           style={{ textTransform: 'uppercase' }} />

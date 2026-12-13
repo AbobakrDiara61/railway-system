@@ -3,260 +3,121 @@ import {
     updateBooking,
     deleteBooking,
     retrieveBooking,
-    retrieveAllBookings,
-    retrieveUserBookings,
     retrieveBookingHistory,
     retrieveBookingHistoryForUser,
+    retrieveBookingTickets,
+    retrieveBookingDeparture,
     cancelBooking,
-    retrieveUserBookingById,
 } from '../queries/booking.repository.js';
-import { getBatchExpectedDelays } from '../services/aiDelay.service.js';
-import { clipText, toPositiveInt } from '../utils/validation.js';
+import { retrieveJourneyById } from '../queries/journey.repository.js';
+import { pricePerSeat } from '../config/pricing.js';
+import { PAYMENT_METHODS, PAYMENT_STATUSES, RUNNING_TRAIN_STATUSES } from '../config/constants.js';
+import { isAdmin } from '../middlewares/roleMiddleware.js';
+import { ok, created } from '../utils/http.js';
+import { badRequest, notFound, orNotFound } from '../utils/httpError.js';
+import { requireFields, oneOf, positiveNumber, assertNationalId } from '../utils/validate.js';
 
-// Payment methods accepted by the simulated payment system (S-04)
-const VALID_PAYMENT_METHODS = ['credit_card', 'wallet', 'cash'];
+const MAX_SEATS_PER_BOOKING = 10;
 
-const ADMIN_ROLES = ['admin', 'super_admin'];
+// FR-09 input: seats[] of { seat_id, passenger_name, passenger_national_id }.
+// A seat listed twice would be charged twice, so ids are de-duplicated first.
+const parseSeats = (seats) => {
+    if (!Array.isArray(seats) || seats.length === 0)
+        throw badRequest('At least one seat is required');
 
-// true when a value is missing or an empty string (0 is a valid value)
-const isBlank = (v) => v === undefined || v === null || v === '';
+    const unique = [...new Map(seats.map(s => [Number(s?.seat_id), s])).values()];
+    if (unique.length > MAX_SEATS_PER_BOOKING)
+        throw badRequest(`A booking can hold at most ${MAX_SEATS_PER_BOOKING} seats`);
 
-/**
- * Seats of a booking request. `seats[]` carries a name and national ID per
- * seat; `seat_ids[]` reuses the account holder's details. `seat_id` is a
- * positive integer or null (the handler rejects those).
- */
-export const normalizeSeats = (body, user) => {
-    const { seats, seat_ids, passenger_name, passenger_national_id } = body;
-    const holderName = clipText(passenger_name) || user.full_name;
-    const holderId = clipText(passenger_national_id, 50) || user.national_id;
-
-    if (Array.isArray(seats) && seats.length > 0) {
-        return seats.map((s, idx) => ({
-            seat_id: toPositiveInt(s?.seat_id),
-            passenger_name: clipText(s?.passenger_name) || holderName || `Passenger ${idx + 1}`,
-            passenger_national_id: clipText(s?.passenger_national_id, 50) || holderId || `ID-AUTO-${user.user_id}-${s?.seat_id}`,
-        }));
-    }
-    if (Array.isArray(seat_ids) && seat_ids.length > 0) {
-        return seat_ids.map((seatId, idx) => ({
-            seat_id: toPositiveInt(seatId),
-            passenger_name: holderName || `Passenger ${idx + 1}`,
-            passenger_national_id: holderId || `ID-AUTO-${user.user_id}-${seatId}`,
-        }));
-    }
-    return null;
+    return unique.map((seat, i) => {
+        requireFields(seat, ['seat_id', 'passenger_name', 'passenger_national_id']);
+        assertNationalId(seat.passenger_national_id, `seats[${i}].passenger_national_id`);
+        return {
+            seat_id:               positiveNumber(seat.seat_id, `seats[${i}].seat_id`, { integer: true }),
+            passenger_name:        String(seat.passenger_name).trim(),
+            passenger_national_id: String(seat.passenger_national_id).trim(),
+        };
+    });
 };
 
-const createBookingHandler = async (req, res) => {
-    try {
-        const { journey_id, payment_method, payment_transaction_id } = req.body;
+// POST /api/bookings — FR-09. The price is always computed here (NFR-S05).
+export const createBookingHandler = async (req, res) => {
+    requireFields(req.body, ['journey_id', 'payment_method', 'payment_transaction_id']);
+    const payment_method = oneOf(req.body.payment_method, PAYMENT_METHODS, 'payment_method');
+    const seats = parseSeats(req.body.seats);
 
-        // Validate payment method against the whitelist (S-04)
-        if (!VALID_PAYMENT_METHODS.includes(payment_method))
-            return res.status(400).json({
-                success: false,
-                message: `payment_method must be one of: ${VALID_PAYMENT_METHODS.join(', ')}`,
-            });
+    const journey = orNotFound(await retrieveJourneyById(req.body.journey_id), 'Journey not found');
+    if (journey.status !== 'scheduled' || new Date(journey.departure_date_time) <= new Date())
+        throw badRequest('This journey is no longer open for booking');
+    if (!RUNNING_TRAIN_STATUSES.includes(journey.train_status))
+        throw badRequest('This train is currently out of service');
 
-        if (typeof payment_transaction_id !== 'string' ||
-            payment_transaction_id.trim() === '' || payment_transaction_id.length > 150)
-            return res.status(400).json({
-                success: false,
-                message: 'payment_transaction_id is required (1 to 150 characters)',
-            });
+    const price = pricePerSeat(Number(journey.distance_km), 'economy'); // C-09: flat economy rate
+    const total_amount = Number((price * seats.length).toFixed(2));
 
-        // S-04: the server calculates the total. total_amount, payment_status
-        // and status from the client are ignored, and a booking without seats
-        // is not a booking.
-        const parsedJourneyId = toPositiveInt(journey_id);
-        const seats = normalizeSeats(req.body, req.user);
-        if (!parsedJourneyId || !seats)
-            return res.status(400).json({
-                success: false,
-                message: 'journey_id and seats (or seat_ids) are required',
-            });
-        if (seats.some((s) => s.seat_id === null))
-            return res.status(400).json({ success: false, message: 'Every seat_id must be a positive integer' });
-        if (new Set(seats.map((s) => s.seat_id)).size !== seats.length)
-            return res.status(400).json({ success: false, message: 'The same seat is listed more than once' });
+    const bookingId = await createBookingWithTickets({
+        user_id: req.user.user_id,
+        journey,
+        seats,
+        price_per_seat: price,
+        total_amount,
+        payment_method,
+        payment_transaction_id: String(req.body.payment_transaction_id),
+        payment_status: payment_method === 'cash' ? 'pending' : 'paid', // simulated payment (C-07)
+    });
 
-        const id = await createBookingWithTickets({
-            user_id:               req.user.user_id,
-            journey_id:            parsedJourneyId,
-            seats,
-            payment_method,
-            payment_transaction_id: payment_transaction_id.trim(),
-        });
+    return created(res, await retrieveBooking(bookingId), 'Booking created successfully');
+};
 
-        const newBooking = await retrieveBooking(id);
-        return res.status(201).json({
-            success: true,
-            message: 'Booking created successfully',
-            booking: newBooking,
-            booking_id: id,
-        });
-    } catch (error) {
-        // 409 seat taken / journey not bookable, 404 journey, 400 seat not on the train
-        if (error.code === 'SEAT_ALREADY_BOOKED' || [400, 404, 409].includes(error.statusCode))
-            return res.status(error.statusCode || 409).json({
-                success: false,
-                code: error.code,
-                message: error.message,
-            });
-        console.error({ message: 'Error in createBookingHandler', error });
-        return res.status(500).json({ success: false, message: 'Failed to create booking' }); // no leak
-    }
-}
+// GET /api/bookings/history/user — FR-10 (own bookings)
+export const getBookingHistoryForUser = async (req, res) =>
+    ok(res, await retrieveBookingHistoryForUser(req.user.user_id));
 
-// Admin only (enforced in the route)
-const updateBookingHandler = async (req, res) => {
-    try {
-        const { bookingId, total_amount, payment_status, payment_method } = req.body;
-        if (isBlank(bookingId) || isBlank(total_amount) || isBlank(payment_status) || isBlank(payment_method))
-            return res.status(400).json({ success: false, message: "All fields are required" });
+// GET /api/bookings/history — SF-19 (admin: every booking)
+export const getBookingHistory = async (req, res) =>
+    ok(res, await retrieveBookingHistory());
 
-        const result = await updateBooking({ bookingId, total_amount, payment_status, payment_method });
-        if (result.affectedRows === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
+// GET /api/bookings/:id — FR-12 ticket: owners see their own, admins any booking.
+export const getBookingById = async (req, res) => {
+    const ownerFilter = isAdmin(req.user) ? null : req.user.user_id;
+    const tickets = await retrieveBookingTickets(req.params.id, ownerFilter);
+    return ok(res, orNotFound(tickets, 'Booking not found'));
+};
 
-        const updatedBooking = await retrieveBooking(bookingId);
-        return res.status(200).json({ success: true, message: "Booking updated successfully", booking: updatedBooking });
-    } catch (error) {
-        console.error({ message: "Error happened in updateBookingHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to update booking" });
-    }
-}
+// PUT /api/bookings/:id/cancel — FR-11
+export const cancelBookingHandler = async (req, res) => {
+    const booking = await retrieveBooking(req.params.id);
+    const admin = isAdmin(req.user);
+    // Passengers get the same 404 for "missing" and "not yours" (no id probing).
+    if (!booking || (!admin && booking.user_id !== req.user.user_id))
+        throw notFound('Booking not found');
+    if (booking.status === 'cancelled')
+        throw badRequest('Booking is already cancelled');
 
-const deleteBookingHandler = async (req, res) => {
-    try {
-        const { id } = req.params;
-        if (!id)
-            return res.status(400).json({ success: false, message: "Booking ID is required" });
-        const result = await deleteBooking(id);
-        if (result.affectedRows === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
-        return res.status(200).json({ success: true, message: "Booking deleted successfully" });
-    } catch (error) {
-        console.error({ message: "Error happened in deleteBookingHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to delete booking" });
-    }
-}
+    // UO-10: passengers cancel upcoming trips only; admins may cancel any booking.
+    const departure = await retrieveBookingDeparture(booking.booking_id);
+    if (!admin && departure && new Date(departure) <= new Date())
+        throw badRequest('Cannot cancel a completed journey');
 
-// An empty list is a normal result, so these return 200 + [] instead of 404.
-const getAllBookings = async (req, res) => {
-    try {
-        const bookings = await retrieveAllBookings();
-        return res.status(200).json({ success: true, message: "All bookings retrieved successfully", bookings });
-    } catch (error) {
-        console.error({ message: "Error happened in getAllBookings", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve all bookings" });
-    }
-}
+    await cancelBooking(booking.booking_id);
+    return ok(res, null, 'Booking cancelled successfully');
+};
 
-const getUserBookings = async (req, res) => {
-    try {
-        const bookings = await retrieveUserBookings(req.user.user_id);
-        return res.status(200).json({ success: true, message: "User bookings retrieved successfully", bookings });
-    } catch (error) {
-        console.error({ message: "Error happened in getUserBookings", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve user bookings" });
-    }
-}
+// PUT /api/bookings/:id — admin correction of amount / payment fields.
+export const updateBookingHandler = async (req, res) => {
+    requireFields(req.body, ['total_amount', 'payment_status', 'payment_method']);
+    const changes = {
+        booking_id:     req.params.id,
+        total_amount:   positiveNumber(req.body.total_amount, 'total_amount'),
+        payment_status: oneOf(req.body.payment_status, PAYMENT_STATUSES, 'payment_status'),
+        payment_method: oneOf(req.body.payment_method, PAYMENT_METHODS, 'payment_method'),
+    };
+    orNotFound(await updateBooking(changes), 'Booking not found');
+    return ok(res, await retrieveBooking(req.params.id), 'Booking updated successfully');
+};
 
-const getUserBookingById = async (req, res) => {
-    try {
-        const { user_id } = req.user;
-        const { booking_id } = req.params;
-        if (!booking_id)
-            return res.status(400).json({ success: false, message: "Booking ID is required" });
-        const booking = await retrieveUserBookingById(user_id, booking_id);
-        if (booking.length === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
-        return res.status(200).json({ success: true, message: "Booking retrieved successfully", booking: booking[0] });
-    } catch (error) {
-        console.error({ message: "Error happened in getUserBookingById", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve user's booking" });
-    }
-}
-
-const getBookingHistory = async (req, res) => {
-    try {
-        const bookingHistory = await retrieveBookingHistory();
-        return res.status(200).json({ success: true, message: "Booking history retrieved successfully", bookingHistory });
-    } catch (error) {
-        console.error({ message: "Error happened in getBookingHistory", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve all booking history" });
-    }
-}
-
-const getBookingHistoryForUser = async (req, res) => {
-    try {
-        const rows = await retrieveBookingHistoryForUser(req.user.user_id);
-
-        // Expected delay for the trips that have not left yet, so a delay or a
-        // cancellation is visible before travelling. Null for everything else.
-        const upcoming = rows.filter(
-            (r) => r.journey_status === 'scheduled' && new Date(r.departure_date_time) > new Date()
-        );
-        let delaySource = null;
-        let fallbackReason = null;
-        if (upcoming.length > 0) {
-            const delays = await getBatchExpectedDelays(upcoming);
-            ({ delaySource, fallbackReason } = delays);
-            for (const row of upcoming) {
-                row.expected_delay_minutes = Number(delays.delaysByJourneyId.get(row.journey_id) ?? 0);
-            }
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: 'Booking history retrieved successfully',
-            bookingHistory: rows,
-            delaySource,
-            fallbackReason,
-        });
-    } catch (error) {
-        console.error({ message: "Error happened in getBookingHistoryForUser", error });
-        return res.status(500).json({ success: false, message: "Failed to retrieve booking history" });
-    }
-}
-
-const cancelBookingHandler = async (req, res) => {
-    try {
-        const { id } = req.params;
-        if (!id)
-            return res.status(400).json({ success: false, message: "Booking ID is required" });
-
-        // Ownership check: a passenger can only cancel their OWN booking.
-        // Admins can cancel any booking.
-        const isAdmin = ADMIN_ROLES.includes(req.user.role);
-        if (!isAdmin) {
-            const mine = await retrieveUserBookingById(req.user.user_id, id);
-            if (mine.length === 0)
-                return res.status(404).json({ success: false, message: "Booking not found" });
-            if (mine[0].booking_status === 'cancelled')
-                return res.status(400).json({ success: false, message: "Booking is already cancelled" });
-        }
-
-        const result = await cancelBooking(id);
-        if (result.affectedRows === 0)
-            return res.status(404).json({ success: false, message: "Booking not found" });
-        return res.status(200).json({ success: true, message: "Booking cancelled successfully" });
-    } catch (error) {
-        console.error({ message: "Error happened in cancelBookingHandler", error });
-        return res.status(500).json({ success: false, message: "Failed to cancel booking" });
-    }
-}
-
-export {
-    createBookingHandler,
-    updateBookingHandler,
-    deleteBookingHandler,
-    getAllBookings,
-    getUserBookings,
-    getBookingHistory,
-    getBookingHistoryForUser,
-    cancelBookingHandler,
-    getUserBookingById,
+// DELETE /api/bookings/:id — admin (tickets cascade)
+export const deleteBookingHandler = async (req, res) => {
+    orNotFound(await deleteBooking(req.params.id), 'Booking not found');
+    return ok(res, null, 'Booking deleted successfully');
 };

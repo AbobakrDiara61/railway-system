@@ -1,61 +1,63 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { MapPin, Calendar, ArrowLeftRight, Train, Shield, Ticket, ChevronRight } from 'lucide-react';
-import { formatDate } from '../../utils/formatDate';
+import { todayISO } from '../../utils/formatDate';
+import { estimateSeatPrice, formatPrice } from '../../utils/formatPrice';
 import { PageBackground } from '../../components/ui/PageBackground';
 import homeBg from '../../assets/railway_home_screen.png';
-import { getJourneys } from '../../api/journeys.api.js';
+import { getStations } from '../../api/stations.api';
+import { searchJourneys } from '../../api/journeys.api';
+import { useAuthStore } from '../../store/authStore';
 
- 
 const features = [
   { icon: Train,  title: 'Futuristic Fleet',    desc: 'Experience our high-speed, eco-friendly trains with luxury amenities.',      color: 'text-cyan-400', glow: 'rgba(0,229,255,0.2)' },
   { icon: Ticket, title: 'Seamless Booking',    desc: 'Effortlessly plan and manage your journeys with our intuitive platform.',    color: 'text-yellow-400', glow: 'rgba(245,158,11,0.2)' },
   { icon: Shield, title: 'Premium Service',     desc: 'Enjoy personalized service, dedicated lounges, and onboard comfort.',       color: 'text-purple-400', glow: 'rgba(168,85,247,0.2)' },
 ];
 
+const searchUrl = ({ from = '', to = '', date = '' }) =>
+  `/trains/search?${new URLSearchParams({ from, to, date })}`;
+
+// Up to three routes with the most upcoming departures.
+const topRoutes = (journeys) => {
+  const byRoute = new Map();
+  for (const j of journeys) {
+    const route = byRoute.get(j.route_id) ?? { ...j, departures: 0 };
+    route.departures += 1;
+    byRoute.set(j.route_id, route);
+  }
+  return [...byRoute.values()].sort((a, b) => b.departures - a.departures).slice(0, 3);
+};
+
 export function HomePage() {
   const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [from, setFrom] = useState('');
   const [to, setTo]     = useState('');
-  const [date, setDate] = useState(formatDate(new Date(), 'yyyy-MM-dd'));
-  const [popularRoutes, setPopularRoutes] = useState([]);
+  const [date, setDate] = useState(todayISO());
+  const [cities, setCities] = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
 
   useEffect(() => {
-    getJourneys()
-      .then(res => {
-    // Three different routes that still have a train to come, with its next departure time
-    const now = new Date();
-    const upcoming = (res.data.data || [])
-      .filter(j => j.status === 'scheduled' && new Date(j.departure_date_time) > now)
-      .sort((a, b) => new Date(a.departure_date_time) - new Date(b.departure_date_time));
-    const seen = new Set();
-    const journeys = [];
-    for (const j of upcoming) {
-      const key = `${j.origin_city}|${j.destination_city}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      journeys.push({
-        from: j.origin_city,
-        to: j.destination_city,
-        fromSub: j.origin_station_name,
-        toSub: j.destination_station_name,
-        time: new Date(j.departure_date_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-        img: 'https://images.unsplash.com/photo-1568454537842-d933259bb258?w=400&q=70',
-      });
-      if (journeys.length === 3) break;
-    }
-        setPopularRoutes(journeys);
-      })
-      .catch(err => console.error(err));
+    getStations()
+      .then(stations => setCities([...new Set(stations.map(s => s.city))].sort()))
+      .catch(() => setCities([]));
   }, []);
 
+  // Journeys need a login (FR-20), so guests simply don't see this section.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    searchJourneys().then(setUpcoming).catch(() => setUpcoming([]));
+  }, [isAuthenticated]);
+
+  const popularRoutes = useMemo(() => topRoutes(upcoming), [upcoming]);
 
   const swap = () => { setFrom(to); setTo(from); };
 
   const handleSearch = (e) => {
     e.preventDefault();
-    navigate(`/trains/search?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}`);
+    navigate(searchUrl({ from, to, date }));
   };
 
   return (
@@ -112,11 +114,10 @@ export function HomePage() {
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1 pl-1">From</label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#f59e0b]" />
-                  <input
-                    type="text" placeholder="Cairo Ramses Station"
-                    value={from} onChange={e => setFrom(e.target.value)}
-                    className="input-glass pl-10" required
-                  />
+                  <select value={from} onChange={e => setFrom(e.target.value)} className="input-glass pl-10" aria-label="Origin city">
+                    <option value="">Any city</option>
+                    {cities.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
                 </div>
               </div>
 
@@ -125,11 +126,10 @@ export function HomePage() {
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1 pl-1">To</label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#f59e0b]" />
-                  <input
-                    type="text" placeholder="Aswan Station"
-                    value={to} onChange={e => setTo(e.target.value)}
-                    className="input-glass pl-10" required
-                  />
+                  <select value={to} onChange={e => setTo(e.target.value)} className="input-glass pl-10" aria-label="Destination city">
+                    <option value="">Any city</option>
+                    {cities.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
                   <motion.button
                     type="button" onClick={swap}
                     whileHover={{ rotate: 180 }} transition={{ duration: 0.3 }}
@@ -148,7 +148,7 @@ export function HomePage() {
                   <input
                     type="date" value={date}
                     onChange={e => setDate(e.target.value)}
-                    min={formatDate(new Date(), 'yyyy-MM-dd')}
+                    min={todayISO()}
                     className="input-glass pl-10"
                     style={{ colorScheme: 'dark' }}
                   />
@@ -167,12 +167,13 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ── POPULAR ROUTES ── */}
+      {/* ── POPULAR ROUTES ── (signed-in users only: journeys require login, FR-20) */}
+      {popularRoutes.length > 0 && (
       <section className="max-w-6xl mx-auto px-6 pb-20">
         <div className="flex items-center justify-between mb-8">
           <div>
             <h2 className="text-2xl font-bold text-white">Popular Routes</h2>
-            <p className="text-slate-500 text-sm mt-1">Most booked destinations this season</p>
+            <p className="text-slate-500 text-sm mt-1">Routes with the most upcoming departures</p>
           </div>
           <button
             onClick={() => navigate('/trains/search')}
@@ -185,29 +186,26 @@ export function HomePage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {popularRoutes.map((r, i) => (
             <motion.div
-              key={i}
+              key={r.route_id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.1 }}
               className="ticket-card cursor-pointer group"
-              onClick={() => navigate(`/trains/search?from=${r.from}&to=${r.to}`)}
+              onClick={() => navigate(searchUrl({ from: r.origin_city, to: r.destination_city }))}
             >
-              {/* Route image */}
-              <div className="h-36 overflow-hidden rounded-t-[13px]">
-                <img src={r.img} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-60" />
-              </div>
               {/* Content */}
               <div className="p-5">
-                <div className="text-white font-bold text-lg mb-1">{r.from} to {r.to}</div>
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="text-xs text-slate-500">{r.fromSub}</span>
+                <div className="text-white font-bold text-lg mb-1">{r.origin_city} to {r.destination_city}</div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs text-slate-500">{r.origin_station_name}</span>
                   <span className="text-slate-600">→</span>
-                  <span className="text-xs text-slate-500">{r.toSub}</span>
+                  <span className="text-xs text-slate-500">{r.destination_station_name}</span>
                 </div>
+                <div className="text-xs text-slate-500 mb-4">{r.departures} upcoming departure{r.departures === 1 ? '' : 's'}</div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs text-slate-500 mb-0.5">Next departure</div>
-                    <span className="text-[#f59e0b] font-bold text-xl">{r.time}</span>
+                    <div className="text-xs text-slate-500 mb-0.5">Per seat</div>
+                    <span className="text-[#f59e0b] font-bold text-xl">{formatPrice(estimateSeatPrice(r.distance_km))}</span>
                   </div>
                   <button className="btn-gold px-4 py-2 text-xs rounded-lg font-bold">
                     Book Now
@@ -218,6 +216,7 @@ export function HomePage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* ── WHY CHOOSE US ── */}
       <section className="max-w-6xl mx-auto px-6 pb-24">
@@ -244,26 +243,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ── FOOTER ── */}
-      <footer className="border-t border-white/5 py-10">
-        <div className="max-w-6xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg gradient-gold flex items-center justify-center">
-              <Train className="w-4 h-4 text-black" />
-            </div>
-            <span className="text-white font-black tracking-widest text-sm">RAIL EGYPT</span>
-          </div>
-          <div className="flex gap-6 text-sm text-slate-500">
-            <span>Quick Links</span>
-            <span>Destinations</span>
-            <span>About</span>
-            <span>Contact</span>
-          </div>
-          <div className="text-xs text-slate-600">
-            © 2024 Rail Egypt. +91 26 00 7299 · www.conorailegypt.com
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

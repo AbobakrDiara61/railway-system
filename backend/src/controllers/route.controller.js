@@ -1,83 +1,39 @@
-//Done
 import {
-  retrieveAllRoutes,
-  retrieveRoutesWithStations,
-  retrieveRouteById,
-  createRoute,
-  deleteRoute,
-} from "../queries/route.repository.js";
-import { respondError } from '../utils/errors.js';
+    retrieveAllRoutes,
+    retrieveRoutesWithStations,
+    retrieveRouteById,
+    createRoute,
+    deleteRoute,
+} from '../queries/route.repository.js';
+import { ok, created } from '../utils/http.js';
+import { badRequest, orNotFound, whenInUse } from '../utils/httpError.js';
+import { requireFields, positiveNumber } from '../utils/validate.js';
 
-// GET /api/routes
-export const getAllRoutes = async (req, res) => {
-  try {
-    const routes = await retrieveAllRoutes();
-    res.status(200).json({ success: true, data: routes });
-  } catch (error) {
-        respondError(res, error);
-  }
-};
+export const getAllRoutes          = async (req, res) => ok(res, await retrieveAllRoutes());
+export const getRoutesWithStations = async (req, res) => ok(res, await retrieveRoutesWithStations());
 
-// GET /api/routes/details
-export const getRoutesWithStations = async (req, res) => {
-  try {
-    const routes = await retrieveRoutesWithStations();
-    res.status(200).json({ success: true, data: routes });
-  } catch (error) {
-        respondError(res, error);
-  }
-};
+export const getRouteById = async (req, res) =>
+    ok(res, orNotFound(await retrieveRouteById(req.params.id), 'Route not found'));
 
-// GET /api/routes/:id
-export const getRouteById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const route = await retrieveRouteById(id);
-
-    if (!route) {
-      return res.status(404).json({ success: false, message: "Route not found" });
-    }
-
-    res.status(200).json({ success: true, data: route });
-  } catch (error) {
-        respondError(res, error);
-  }
-};
-
-// POST /api/routes  (admin)
+// POST /api/routes — FR-16 input: route_name, origin/destination station ids, distance_km.
 export const createRouteHandler = async (req, res) => {
-  try {
-    const { route_name, origin_station_id, destination_station_id, distance_km } = req.body;
+    requireFields(req.body, ['route_name', 'origin_station_id', 'destination_station_id', 'distance_km']);
+    const route = {
+        route_name:             String(req.body.route_name).trim(),
+        origin_station_id:      positiveNumber(req.body.origin_station_id, 'origin_station_id', { integer: true }),
+        destination_station_id: positiveNumber(req.body.destination_station_id, 'destination_station_id', { integer: true }),
+        distance_km:            positiveNumber(req.body.distance_km, 'distance_km'),
+    };
+    if (route.origin_station_id === route.destination_station_id)
+        throw badRequest('Origin and destination stations must be different');
 
-    if (!route_name || !origin_station_id || !destination_station_id) {
-      return res.status(400).json({ success: false, message: "All fields are required" });
-    }
-
-    const newId = await createRoute({
-      route_name,
-      origin_station_id,
-      destination_station_id,
-      distance_km,
-    });
-
-    res.status(201).json({ success: true, route_id: newId });
-  } catch (error) {
-        respondError(res, error);
-  }
+    const id = await createRoute(route);
+    return created(res, await retrieveRouteById(id), 'Route created successfully');
 };
 
-// DELETE /api/routes/:id  (superAdmin)
 export const deleteRouteHandler = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const affected = await deleteRoute(id);
-
-    if (!affected) {
-      return res.status(404).json({ success: false, message: "Route not found" });
-    }
-
-    res.status(200).json({ success: true, message: "Route deleted successfully" });
-  } catch (error) {
-        respondError(res, error);
-  }
+    const affected = await deleteRoute(req.params.id)
+        .catch(whenInUse('Cannot delete route: journeys use it'));
+    orNotFound(affected, 'Route not found');
+    return ok(res, null, 'Route deleted successfully');
 };

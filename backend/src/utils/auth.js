@@ -1,35 +1,42 @@
 import jwt from 'jsonwebtoken';
+import { randomInt } from 'node:crypto';
 
-// ASSUMPTION: JWT_EXPIRES_IN env var sets token lifetime (default '30m').
-// Cookie maxAge is derived from the same value so they expire together.
-const parseExpiry = (expiresIn) => {
-    if (!expiresIn) return 30 * 60 * 1000;
-    if (typeof expiresIn === 'number') return expiresIn * 1000;
-    const units = { s: 1000, m: 60 * 1000, h: 3600 * 1000, d: 86400 * 1000 };
+// PDF §8.3: JWT in an HTTP-only, SameSite=Strict cookie named accessToken.
+export const AUTH_COOKIE = 'accessToken';
+
+const DEFAULT_EXPIRY = '30m';
+const UNIT_MS = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+
+// JWT_EXPIRES_IN ("30m", "1h", "7d") drives both the token and the cookie lifetime.
+const expiryToMs = (expiresIn) => {
     const match = String(expiresIn).match(/^(\d+)([smhd])$/);
-    if (match) return parseInt(match[1]) * (units[match[2]] || 1000);
-    return 30 * 60 * 1000;
+    return match ? Number(match[1]) * UNIT_MS[match[2]] : UNIT_MS.m * 30;
 };
 
-const generateToken = (payload) => {
-    const expiresIn = process.env.JWT_EXPIRES_IN || '30m';
-    return jwt.sign(payload, process.env.JWT_ACCESS_SECRET, { expiresIn });
+const cookieOptions = {
+    httpOnly: true,
+    secure:   process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
 };
 
-const createCookie = (res, name, value, maxAge) => {
-    const cookieMaxAge = maxAge ?? parseExpiry(process.env.JWT_EXPIRES_IN || '30m');
-    res.cookie(name, value, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: cookieMaxAge,
-    });
+/** Sign a JWT for `user` and set it as the auth cookie. */
+export const startSession = (res, user) => {
+    const expiresIn = process.env.JWT_EXPIRES_IN || DEFAULT_EXPIRY;
+    const token = jwt.sign(
+        { user_id: user.user_id, email: user.email, role: user.role },
+        process.env.JWT_ACCESS_SECRET,
+        { expiresIn },
+    );
+    res.cookie(AUTH_COOKIE, token, { ...cookieOptions, maxAge: expiryToMs(expiresIn) });
 };
 
-const setupResponse = (res, payload) => {
-    const token = generateToken(payload);
-    createCookie(res, 'token', token);
-    return token; // returned so controllers can include it in the JSON response body
-};
+export const endSession = (res) => res.clearCookie(AUTH_COOKIE, cookieOptions);
 
-export { generateToken, createCookie, setupResponse };
+/** Cryptographically random 6-digit code (FR-04 OTP, password reset). */
+export const generateCode = () => String(randomInt(100000, 1000000));
+
+/** The user as the client may see it: never hashes or OTP secrets (NFR-S01). */
+export const toPublicUser = ({ password_hash, OTPCode, OTPCodeExpiryDate, ...user }) => ({
+    ...user,
+    is_verified: Boolean(user.is_verified),
+});

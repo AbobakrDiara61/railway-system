@@ -121,6 +121,7 @@ export function createRoutePlannerController({
 
             return res.status(200).json({
                 success: true,
+                message: result.found ? 'Routes found' : 'No route found',
                 ...result,
             });
         } catch (err) {
@@ -155,6 +156,7 @@ export function createRoutePlannerController({
 
             return res.status(200).json({
                 success: true,
+                message: 'Delay heatmap generated',
                 ...result,
             });
         } catch (err) {
@@ -180,12 +182,14 @@ export function createRoutePlannerController({
             const status = await aiStatusFn();
             return res.status(200).json({
                 success: true,
+                message: status.available ? 'AI service available' : 'AI service unavailable, using historical averages',
                 ...status,
                 fallback: status.fallback || 'historical_average',
             });
         } catch (err) {
             return res.status(200).json({
                 success: true,
+                message: 'AI service unavailable, using historical averages',
                 available: false,
                 mode: 'historical_average',
                 fallback: 'historical_average',
@@ -199,11 +203,13 @@ export function createRoutePlannerController({
             const info = await aiModelInfoFn();
             return res.status(200).json({
                 success: true,
+                message: 'Model info retrieved',
                 ...info,
             });
         } catch (err) {
             return res.status(200).json({
                 success: true,
+                message: 'AI service unavailable, using historical averages',
                 available: false,
                 fallback: 'historical_average',
                 modelInfo: null,

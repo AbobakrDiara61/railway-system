@@ -4,7 +4,6 @@ import { AdminTopBar } from '../components/layout/AdminTopBar';
 import { useUIStore } from '../store/uiStore';
 import { motion } from 'framer-motion';
 import { PageBackground } from '../components/ui/PageBackground';
-import { ChatWidget } from '../components/chat/ChatWidget';
 import adminBg    from '../assets/admin_dashboard_background.png';
 import systemBg   from '../assets/system_core_background.png';
 import stationBg  from '../assets/station_network_background.png';
@@ -57,7 +56,6 @@ export function AdminLayout() {
           <Outlet />
         </motion.main>
       </div>
-      <ChatWidget />
     </div>
   );
 }

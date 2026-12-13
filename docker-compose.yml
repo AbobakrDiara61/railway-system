@@ -1,0 +1,78 @@
+# Rail Egypt — run everything with:  docker compose up --build
+# Frontend: http://localhost:5173   Backend: http://localhost:5000/api   MySQL: localhost:3307
+services:
+  mysql:
+    image: mysql:8
+    container_name: rail-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: railway
+      MYSQL_USER: railway
+      MYSQL_PASSWORD: ${DB_PASSWORD:-railway123}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root123}
+      TZ: ${TZ:-Africa/Cairo}   # NOW() and stored DATETIMEs use Egypt local time
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Runs automatically only on FIRST start (empty volume)
+      - ./backend/src/queries/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./docker/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      # Smart Route Planner columns (delay_minutes, station lat/lng) — idempotent
+      - ./backend/migrations/004_add_delay_and_coords.sql:/docker-entrypoint-initdb.d/03-migration004.sql:ro
+      - ./backend/migrations/005_ticket_active_seat_unique.sql:/docker-entrypoint-initdb.d/04-migration005.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD:-root123}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: rail-backend
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: railway
+      MYSQL_PASS: ${DB_PASSWORD:-railway123}
+      MYSQL_DATABASE: railway
+      JWT_ACCESS_SECRET: ${JWT_SECRET:-change-me-in-production}
+      PORT: 5000
+      TZ: ${TZ:-Africa/Cairo}
+      # Optional email (OTP / welcome / reset) via the Brevo API. Empty = emails are skipped.
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      SMTP_SENDER: ${SMTP_SENDER:-noreply@rail.eg}
+      # Optional AI delay service (`--profile ai`). When it is not running the
+      # backend falls back to historical delay averages.
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai:8000}
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    container_name: rail-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+  # Optional Python AI delay-prediction service (merged from smart-route branch).
+  # Off by default — backend falls back to historical-delay estimates without it.
+  # Run with: docker compose --profile ai up -d
+  ai:
+    build: ./ai-service
+    container_name: rail-ai
+    restart: unless-stopped
+    profiles: ["ai"]
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  mysql_data:

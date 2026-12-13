@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Train, Menu, X, User, LogOut, Settings, Ticket, Search } from 'lucide-react';
+import { Train, Menu, X, User, LogOut, Settings, Ticket } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { logout as logoutApi } from '../../api/auth.api';
-import { TripNotifications } from './TripNotifications';
-import toast from 'react-hot-toast';
+import { useSignOut } from '../../hooks/useSignOut';
 
 const navLinks = [
   { label: 'Home',         path: '/' },
   { label: 'Search',       path: '/trains/search' },
-  { label: 'Route Planner', path: '/route-planner' },
+  { label: 'Smart Route',  path: '/smart-route' },
   { label: 'My Trips',     path: '/my-bookings' },
   { label: 'Profile',      path: '/profile' },
 ];
@@ -18,17 +16,11 @@ const navLinks = [
 export function Navbar() {
   const navigate   = useNavigate();
   const location   = useLocation();
-  const { user, isAuthenticated, logout, isAdmin } = useAuthStore();
+  const { user, isAuthenticated } = useAuthStore();
   const [menuOpen,    setMenuOpen]    = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  // The session lives in an httpOnly cookie: only the server can end it.
-  const handleLogout = async () => {
-    try { await logoutApi(); } catch { /* the session may already have expired */ }
-    logout();
-    toast.success('Signed out successfully');
-    navigate('/login');
-  };
+  const handleLogout = useSignOut();
 
   return (
     <nav className="navbar fixed top-0 left-0 right-0 z-50">
@@ -62,8 +54,6 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           {isAuthenticated ? (
             <>
-              {/* Notices about the signed-in passenger's own trips */}
-              <TripNotifications />
 
               {/* Profile */}
               <div className="relative">
@@ -71,10 +61,10 @@ export function Navbar() {
                   className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/5 border border-white/10 hover:border-[rgba(0,229,255,0.25)] transition-all">
                   <div className="w-7 h-7 rounded-full gradient-gold flex items-center justify-center">
                     <span className="text-black text-xs font-black">
-                      {user?.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                      {user?.first_name?.charAt(0)?.toUpperCase() || 'U'}
                     </span>
                   </div>
-                  <span className="hidden sm:block text-sm text-white font-medium">{user?.full_name?.split(' ')[0]}</span>
+                  <span className="hidden sm:block text-sm text-white font-medium">{user?.first_name}</span>
                 </button>
 
                 <AnimatePresence>
@@ -98,7 +88,7 @@ export function Navbar() {
                           className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors">
                           <Ticket className="w-4 h-4" /> My Trips
                         </Link>
-                        {isAdmin() && (
+                        {(user?.role === 'admin' || user?.role === 'super_admin') && (
                           <Link to="/admin/dashboard" onClick={() => setProfileOpen(false)}
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#00e5ff] hover:bg-[rgba(0,229,255,0.06)] transition-colors">
                             <Settings className="w-4 h-4" /> Admin Panel
@@ -125,8 +115,6 @@ export function Navbar() {
 
           {/* Mobile menu toggle */}
           <button onClick={() => setMenuOpen(!menuOpen)}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
             className="md:hidden w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-slate-400">
             {menuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>

@@ -9,7 +9,7 @@ CREATE DATABASE IF NOT EXISTS railway CHARACTER SET utf8mb4 COLLATE utf8mb4_unic
 USE railway;
 
 -- ── users ─────────────────────────────────────────────────────
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     user_id          INT UNSIGNED   NOT NULL AUTO_INCREMENT,
     first_name       VARCHAR(100)   NOT NULL,
     last_name        VARCHAR(100)   NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── train ─────────────────────────────────────────────────────
-CREATE TABLE train (
+CREATE TABLE IF NOT EXISTS train (
     train_id     INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     train_number VARCHAR(50)   NOT NULL UNIQUE,
     type         VARCHAR(50)   NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE train (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── carriage ──────────────────────────────────────────────────
-CREATE TABLE carriage (
+CREATE TABLE IF NOT EXISTS carriage (
     carriage_id     INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     train_id        INT UNSIGNED  NOT NULL,
     carriage_number VARCHAR(20)   NOT NULL,
@@ -61,7 +61,7 @@ CREATE TABLE carriage (
 
 -- ── seat ──────────────────────────────────────────────────────
 -- Phase 2: dropped city and state columns (were present but unused/erroneous)
-CREATE TABLE seat (
+CREATE TABLE IF NOT EXISTS seat (
     seat_id      INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     carriage_id  INT UNSIGNED  NOT NULL,
     seat_type    VARCHAR(30)   NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE seat (
 
 -- ── station ───────────────────────────────────────────────────
 -- Phase 2: added ENGINE + CHARSET (was missing), added index on city
-CREATE TABLE station (
+CREATE TABLE IF NOT EXISTS station (
     station_id   INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     station_name VARCHAR(100)  NOT NULL,
     city         VARCHAR(100)  NOT NULL,
@@ -85,7 +85,7 @@ CREATE TABLE station (
 
 -- ── route ─────────────────────────────────────────────────────
 -- Phase 2: added ENGINE + CHARSET (was missing), added indexes on FK cols
-CREATE TABLE route (
+CREATE TABLE IF NOT EXISTS route (
     route_id               INT UNSIGNED    NOT NULL AUTO_INCREMENT,
     route_name             VARCHAR(100)    NOT NULL,
     origin_station_id      INT UNSIGNED    NOT NULL,
@@ -99,7 +99,7 @@ CREATE TABLE route (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── journey_instance ──────────────────────────────────────────
-CREATE TABLE journey_instance (
+CREATE TABLE IF NOT EXISTS journey_instance (
     journey_id          INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     train_id            INT UNSIGNED  NOT NULL,
     route_id            INT UNSIGNED  NOT NULL,
@@ -118,7 +118,7 @@ CREATE TABLE journey_instance (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── booking ───────────────────────────────────────────────────
-CREATE TABLE booking (
+CREATE TABLE IF NOT EXISTS booking (
     booking_id             INT UNSIGNED    NOT NULL AUTO_INCREMENT,
     user_id                INT UNSIGNED    NOT NULL,
     booking_date           TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -134,10 +134,10 @@ CREATE TABLE booking (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── ticket ────────────────────────────────────────────────────
--- Phase 2: removed global UNIQUE on passenger_national_id
---          (one person can now hold multiple tickets on different journeys)
---          Kept UNIQUE(seat_id, journey_id) to prevent double-booking a seat
-CREATE TABLE ticket (
+-- Double-booking guard (NFR-R02): at most ONE live ticket per (seat, journey).
+-- active_flag is 1 for live tickets and NULL for cancelled ones; a unique key
+-- ignores NULLs, so cancelled tickets stay in their booking's history.
+CREATE TABLE IF NOT EXISTS ticket (
     ticket_id            INT UNSIGNED    NOT NULL AUTO_INCREMENT,
     booking_id           INT UNSIGNED    NOT NULL,
     journey_id           INT UNSIGNED    NOT NULL,
@@ -146,6 +146,7 @@ CREATE TABLE ticket (
     passenger_national_id VARCHAR(50)   NOT NULL,
     price_paid           DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
     status               VARCHAR(50)     NOT NULL DEFAULT 'valid', -- 'valid', 'cancelled'
+    active_flag          TINYINT         GENERATED ALWAYS AS (IF(status = 'cancelled', NULL, 1)) VIRTUAL,
     PRIMARY KEY (ticket_id),
     FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
@@ -153,7 +154,7 @@ CREATE TABLE ticket (
         ON DELETE RESTRICT ON UPDATE CASCADE,
     FOREIGN KEY (seat_id) REFERENCES seat(seat_id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
-    UNIQUE KEY uq_seat_journey (seat_id, journey_id),
+    UNIQUE KEY uq_seat_journey (seat_id, journey_id, active_flag),
     INDEX idx_ticket_booking (booking_id),
     INDEX idx_ticket_journey (journey_id),
     INDEX idx_ticket_seat (seat_id)

@@ -1,21 +1,16 @@
 /**
- * Idempotent seed for the Smart Route Planner network and its journeys.
+ * Idempotent seed script for Smart Route Recommendation network & delay data.
  *
- * Adds (never deletes):
+ * Adds:
  *   1. 11 Egyptian stations with coordinates (lat/lng)
  *   2. Connected Delta + Upper Egypt routes (with realistic distance_km)
- *   3. Trains with carriages + seats, and a roster in which no train is on two
- *      trips at once
- *   4. Historical 'completed' journeys with realistic delay patterns, plus a
- *      set of early-morning trips that ran on time
- *   5. Scheduled journeys for the coming days: real connections, tight (<15m)
- *      and impossible connections, transfers that beat direct routes, a few
- *      trips the operator cancels on a given weekday, and a train in maintenance
- *
- * All of it is simulated demo data, not operational railway data. See docs/data-guide.md.
+ *   3. Additional active trains + carriages + seats (so available_seats > 0)
+ *   4. Historical 'completed' journeys across 2026 with realistic delay patterns
+ *   5. Multi-day future 'scheduled' journeys with real connections, tight (<15m)
+ *      and impossible connections, and scenarios where transfers beat direct routes.
  *
  * Usage:
- *   node scripts/seedRouteNetwork.js [--days-ahead 7]
+ *   node scripts/seedRouteNetwork.js
  */
 
 import dotenv from 'dotenv';
@@ -60,67 +55,11 @@ const STATIONS = [
     { station_name: 'Aswan Station',      city: 'Aswan',      state: 'Aswan',       latitude: 24.088900, longitude: 32.899800 },
 ];
 
-// T001, T004, T005, T006 and T007 existed before the roster; the rest were added with it.
 const TRAINS = [
-    { train_number: 'T001', type: 'express', driver_name: 'Samir Abdel-Rahman', status: 'active' },
-    // In maintenance: its trip stays in the timetable, but the planner never offers it
-    { train_number: 'T002', type: 'normal',  driver_name: 'Fatma El-Sayed',     status: 'maintenance' },
-    { train_number: 'T003', type: 'express', driver_name: 'Khaled Mostafa',     status: 'active' },
-    { train_number: 'T004', type: 'express', driver_name: 'Tarek Mansour',      status: 'active' },
-    { train_number: 'T005', type: 'normal',  driver_name: 'Hossam Adel',        status: 'active' },
-    { train_number: 'T006', type: 'express', driver_name: 'Youssef Nabil',      status: 'active' },
-    { train_number: 'T007', type: 'normal',  driver_name: 'Mahmoud Samir',      status: 'active' },
-    { train_number: 'T008', type: 'express', driver_name: 'Amr Hussein',        status: 'active' },
-    { train_number: 'T009', type: 'normal',  driver_name: 'Sherif Lotfy',       status: 'active' },
-    { train_number: 'T010', type: 'express', driver_name: 'Hoda Ibrahim',       status: 'active' },
-    { train_number: 'T011', type: 'normal',  driver_name: 'Mona Salah',         status: 'active' },
-    { train_number: 'T012', type: 'express', driver_name: 'Mostafa Kamel',      status: 'active' },
-    { train_number: 'T013', type: 'normal',  driver_name: 'Hany Gomaa',         status: 'active' },
-    { train_number: 'T014', type: 'express', driver_name: 'Laila Nour',         status: 'active' },
-    { train_number: 'T015', type: 'normal',  driver_name: 'Dalia Farid',        status: 'active' },
-    { train_number: 'T016', type: 'express', driver_name: 'Ahmed Fawzi',        status: 'active' },
-    { train_number: 'T017', type: 'normal',  driver_name: 'Tamer Essam',        status: 'active' },
-    { train_number: 'T018', type: 'express', driver_name: 'Nesrin Adel',        status: 'active' },
-];
-
-/**
- * The trips each train runs every day: [route name, departure hour, minute, ride minutes].
- * A train is never on two trips at once, and its next trip starts where the
- * previous one ended (or leaves time to run there empty).
- */
-const ROSTER = {
-    // ── Express ──
-    T001: [['Cairo - Luxor', 8, 0, 390], ['Luxor - Aswan', 19, 10, 160]],
-    T003: [['Cairo - Minya', 7, 0, 150], ['Minya - Luxor', 10, 0, 285]],
-    // One through train behind the "cheapest" Cairo -> Aswan route
-    T004: [['Cairo - Minya', 7, 20, 140], ['Minya - Luxor', 9, 55, 270], ['Luxor - Aswan', 14, 45, 145]],
-    T006: [['Cairo - Asyut', 8, 0, 240], ['Asyut - Aswan', 12, 30, 300]],
-    T008: [['Alexandria - Cairo', 5, 30, 120], ['Cairo - Alexandria', 8, 0, 150]],
-    T010: [['Alexandria - Cairo', 9, 0, 125], ['Cairo - Luxor', 12, 0, 420]],
-    T012: [['Cairo - Alexandria', 13, 0, 155]],
-    T014: [['Cairo - Giza', 7, 30, 20], ['Beni Suef - Minya', 10, 10, 95], ['Minya - Asyut', 12, 15, 100]],
-    T016: [['Aswan - Luxor', 9, 0, 160], ['Luxor - Cairo', 12, 15, 420]],
-    T018: [['Cairo - Tanta', 8, 0, 60], ['Tanta - Alexandria', 9, 30, 75], ['Tanta - Cairo', 14, 0, 60]],
-
-    // ── Normal ──
-    T002: [['Cairo - Alexandria', 16, 0, 155]],
-    T005: [['Cairo - Aswan', 7, 0, 750]],
-    T007: [['Giza - Beni Suef', 8, 15, 85], ['Asyut - Sohag', 14, 25, 75], ['Sohag - Luxor', 16, 10, 150]],
-    T009: [['Asyut - Aswan', 11, 45, 320]], // leaves before the 12:00 train arrives: an impossible connection
-    T011: [['Asyut - Aswan', 12, 10, 310]], // 10 minutes after that arrival: shorter than the 15-minute minimum
-    T013: [['Tanta - Mansoura', 9, 10, 55]], // 10 minutes after the 09:00 arrival: too short as well
-    T015: [['Tanta - Mansoura', 9, 20, 55], ['Mansoura - Tanta', 12, 30, 55]], // the rush-hour bottleneck link
-    T017: [['Cairo - Mansoura', 11, 0, 165]],
-};
-
-/**
- * Trips the operator cancels on one weekday of each week (0 = Sunday).
- * Any five-day window contains at least two of them.
- */
-const CANCELLATIONS = [
-    { route: 'Cairo - Alexandria', dep: [13, 0], weekday: 2 }, // Tuesday
-    { route: 'Cairo - Mansoura',   dep: [11, 0], weekday: 5 }, // Friday
-    { route: 'Luxor - Cairo',      dep: [12, 15], weekday: 0 }, // Sunday
+    { train_number: 'T004', type: 'express', driver_name: 'Tarek Mansour',  status: 'active' },
+    { train_number: 'T005', type: 'normal',  driver_name: 'Hossam Adel',    status: 'active' },
+    { train_number: 'T006', type: 'express', driver_name: 'Youssef Nabil',  status: 'active' },
+    { train_number: 'T007', type: 'normal',  driver_name: 'Mahmoud Samir',  status: 'active' },
 ];
 
 // [route_name, origin_city, dest_city, distance_km, baseDelayMin, travelMinutesExpress]
@@ -296,186 +235,20 @@ async function ensureRoutes(conn, cityToId) {
     return routeMap;
 }
 
-/**
- * A historical trip is identified by its route and departure, not by its train:
- * the train can change (see ensureHistoricalRoster), the trip stays the same one.
- */
-async function insertHistoricalJourneyIfAbsent(conn, { route_id, depStr, arrStr, delay_minutes, actualArrStr }) {
+async function insertJourneyIfAbsent(conn, { train_id, route_id, depStr, arrStr, status, delay_minutes = 0, actualArrStr = null }) {
     const [existing] = await conn.query(
-        `SELECT journey_id FROM journey_instance
-         WHERE route_id = ? AND departure_date_time = ? AND status = 'completed' LIMIT 1`,
-        [route_id, depStr]
+        'SELECT journey_id FROM journey_instance WHERE train_id = ? AND route_id = ? AND departure_date_time = ? LIMIT 1',
+        [train_id, route_id, depStr]
     );
     if (existing.length > 0) return false;
 
     await conn.query(
         `INSERT INTO journey_instance
             (train_id, route_id, departure_date_time, arrival_date_time, status, delay_minutes, actual_arrival_date_time)
-         VALUES (SELECT train_id FROM train WHERE type = ? ORDER BY train_id LIMIT 1, ?, ?, ?, 'completed', ?, ?)`,
-        ['express', route_id, depStr, arrStr, delay_minutes, actualArrStr]
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [train_id, route_id, depStr, arrStr, status, delay_minutes, actualArrStr]
     );
     return true;
-}
-
-/**
- * The historical trips were generated route by route, so one train could end up
- * on two overlapping trips. Give every overlapping trip the first train of the
- * same type that is free in that window. Delays do not change (they depend on
- * the train type), and a trip that already has tickets keeps its train.
- * Returns how many trips were moved; a second run moves none.
- */
-async function ensureHistoricalRoster(conn, trainMap) {
-    const trainById = new Map([...trainMap.values()].map((t) => [Number(t.train_id), t]));
-    const byType = new Map();
-    for (const train of [...trainMap.values()].sort((a, b) => Number(a.train_id) - Number(b.train_id))) {
-        if (!byType.has(train.type)) byType.set(train.type, []);
-        byType.get(train.type).push(train);
-    }
-
-    const [rows] = await conn.query(
-        `SELECT j.journey_id, j.train_id, j.departure_date_time, j.arrival_date_time,
-                EXISTS(SELECT 1 FROM ticket tk WHERE tk.journey_id = j.journey_id) AS has_tickets
-         FROM journey_instance j
-         WHERE j.status = 'completed'
-         ORDER BY j.departure_date_time, j.journey_id`
-    );
-    const busy = new Map(); // train id -> [[start ms, end ms], …]
-    const overlaps = (train, start, end) =>
-        (busy.get(train.train_id) ?? []).some(([s, e]) => s < end && start < e);
-
-    let moved = 0;
-    for (const row of rows) {
-        const start = new Date(row.departure_date_time).getTime();
-        const end = new Date(row.arrival_date_time).getTime();
-        const current = trainById.get(Number(row.train_id));
-        let target = current;
-        if (!Number(row.has_tickets) && current && overlaps(current, start, end)) {
-            target = (byType.get(current.type) ?? []).find((train) => !overlaps(train, start, end)) ?? current;
-        }
-        if (target && Number(target.train_id) !== Number(row.train_id)) {
-            await conn.query('UPDATE journey_instance SET train_id = ? WHERE journey_id = ?', [target.train_id, row.journey_id]);
-            moved++;
-        }
-        if (target) {
-            if (!busy.has(target.train_id)) busy.set(target.train_id, []);
-            busy.get(target.train_id).push([start, end]);
-        }
-    }
-    return moved;
-}
-
-/** The time-of-day key of a roster trip: "HH:MM" */
-const timeKey = (hour, minute) => `${pad2(hour)}:${pad2(minute)}`;
-
-/** Every roster trip as one record. */
-function rosterTrips(routeMap) {
-    const trips = [];
-    for (const [trainNumber, legs] of Object.entries(ROSTER)) {
-        for (const [routeName, depH, depM, durMin] of legs) {
-            const routeInfo = routeMap.get(routeName);
-            if (!routeInfo) continue;
-            const cancelled = CANCELLATIONS.find((c) => c.route === routeName && timeKey(...c.dep) === timeKey(depH, depM));
-            trips.push({ trainNumber, routeInfo, depH, depM, durMin, cancelledOn: cancelled?.weekday ?? null });
-        }
-    }
-    return trips;
-}
-
-/** What a scheduled trip becomes once it has run: completed, with the delay it "had". */
-async function closePastSeedTrips(conn, routeMap, trainMap, now) {
-    const signatures = new Map();
-    for (const trip of rosterTrips(routeMap)) {
-        signatures.set(`${trip.routeInfo.route_id}|${timeKey(trip.depH, trip.depM)}`, trip);
-    }
-    const [rows] = await conn.query(
-        `SELECT journey_id, route_id, train_id, departure_date_time
-         FROM journey_instance
-         WHERE status = 'scheduled' AND arrival_date_time < ?`,
-        [toMySqlDateTime(now)]
-    );
-    let closed = 0;
-    for (const row of rows) {
-        const depDate = new Date(row.departure_date_time);
-        const trip = signatures.get(`${row.route_id}|${timeKey(depDate.getHours(), depDate.getMinutes())}`);
-        if (!trip) continue; // not a seeded trip: leave it to whoever created it
-        const delay = computeLogicalDelay(trip.routeInfo.meta, depDate, trainMap.get(trip.trainNumber)?.type ?? 'express', createRng(row.journey_id));
-        await conn.query(
-            `UPDATE journey_instance
-             SET status = 'completed', delay_minutes = ?, actual_arrival_date_time = DATE_ADD(arrival_date_time, INTERVAL ? MINUTE)
-             WHERE journey_id = ?`,
-            [delay, delay, row.journey_id]
-        );
-        closed++;
-    }
-    return closed;
-}
-
-/**
- * Make one scheduled trip exist for this route and departure, whichever train an
- * earlier run of the seed gave it. A trip that already has tickets keeps its
- * train, because those tickets hold seats of that train.
- * Returns 'inserted', 'rerouted', 'cancelled', or 'kept'.
- */
-async function syncScheduledTrip(conn, { train, routeInfo, depDate, arrDate, cancelled }) {
-    const depStr = toMySqlDateTime(depDate);
-    const [rows] = await conn.query(
-        `SELECT j.journey_id, j.train_id, j.status,
-                EXISTS(SELECT 1 FROM ticket tk WHERE tk.journey_id = j.journey_id) AS has_tickets
-         FROM journey_instance j
-         WHERE j.route_id = ? AND j.departure_date_time = ?
-         LIMIT 2`,
-        [routeInfo.route_id, depStr]
-    );
-
-    if (rows.length === 0) {
-        await conn.query(
-            `INSERT INTO journey_instance
-                (train_id, route_id, departure_date_time, arrival_date_time, status)
-             VALUES (?, ?, ?, ?, ?)`,
-            [train.train_id, routeInfo.route_id, depStr, toMySqlDateTime(arrDate), cancelled ? 'cancelled' : 'scheduled']
-        );
-        return 'inserted';
-    }
-    const row = rows[0];
-    const changes = [];
-    const params = [];
-    if (cancelled && row.status === 'scheduled') {
-        changes.push('status = ?');
-        params.push('cancelled');
-    }
-    if (Number(row.train_id) !== Number(train.train_id) && !Number(row.has_tickets)) {
-        changes.push('train_id = ?');
-        params.push(train.train_id);
-    }
-    if (changes.length === 0) return 'kept';
-    await conn.query(`UPDATE journey_instance SET ${changes.join(', ')} WHERE journey_id = ?`, [...params, row.journey_id]);
-    return changes.includes('train_id = ?') ? 'rerouted' : 'cancelled';
-}
-
-async function seedFutureScheduledJourneys(conn, routeMap, trainMap, daysAheadCount, now) {
-    const counts = { inserted: 0, rerouted: 0, cancelled: 0, kept: 0 };
-    const daysAhead = Array.from({ length: daysAheadCount }, (_, idx) => idx + 1);
-    const trips = rosterTrips(routeMap);
-
-    for (const offset of daysAhead) {
-        const baseDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 0, 0, 0);
-        for (const trip of trips) {
-            const train = trainMap.get(trip.trainNumber);
-            if (!train) continue; // a train of the roster is missing (should not happen)
-
-            const depDate = new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate(), trip.depH, trip.depM, 0);
-            const arrDate = addMinutes(depDate, trip.durMin);
-            const result = await syncScheduledTrip(conn, {
-                train,
-                routeInfo: trip.routeInfo,
-                depDate,
-                arrDate,
-                cancelled: trip.cancelledOn === depDate.getDay(),
-            });
-            counts[result]++;
-        }
-    }
-    return counts;
 }
 
 async function seedHistoricalJourneys(conn, routeMap, trainMap) {
@@ -506,10 +279,12 @@ async function seedHistoricalJourneys(conn, routeMap, trainMap) {
             const delayMin = computeLogicalDelay(routeInfo.meta, depDate, tr.type, rng);
             const actualArrDate = addMinutes(arrDate, delayMin);
 
-            const didInsert = await insertHistoricalJourneyIfAbsent(conn, {
+            const didInsert = await insertJourneyIfAbsent(conn, {
+                train_id: tr.train_id,
                 route_id: routeInfo.route_id,
                 depStr: toMySqlDateTime(depDate),
                 arrStr: toMySqlDateTime(arrDate),
+                status: 'completed',
                 delay_minutes: delayMin,
                 actualArrStr: toMySqlDateTime(actualArrDate),
             });
@@ -517,28 +292,7 @@ async function seedHistoricalJourneys(conn, routeMap, trainMap) {
         }
         routeIdx++;
     }
-
-    // Early-morning trips on the short links of the Nile valley ran on time.
-    // (None of these routes is on the Cairo -> Luxor or Cairo -> Aswan paths.)
-    const onTimeRoutes = ['Cairo - Giza', 'Giza - Beni Suef', 'Beni Suef - Minya', 'Minya - Asyut', 'Asyut - Sohag', 'Sohag - Luxor'];
-    let onTime = 0;
-    for (const routeName of onTimeRoutes) {
-        const routeInfo = routeMap.get(routeName);
-        if (!routeInfo) continue;
-        for (const dateStr of sampleDates.slice(0, 6)) {
-            const depDate = new Date(`${dateStr}T05:30:00`);
-            const arrDate = addMinutes(depDate, routeInfo.meta[5]);
-            const didInsert = await insertHistoricalJourneyIfAbsent(conn, {
-                route_id: routeInfo.route_id,
-                depStr: toMySqlDateTime(depDate),
-                arrStr: toMySqlDateTime(arrDate),
-                delay_minutes: 0,
-                actualArrStr: toMySqlDateTime(arrDate),
-            });
-            if (didInsert) onTime++;
-        }
-    }
-    return { inserted, onTime };
+    return inserted;
 }
 
 function parseDaysAheadArg(argv = process.argv.slice(2)) {
@@ -558,10 +312,81 @@ function parseDaysAheadArg(argv = process.argv.slice(2)) {
     return 5;
 }
 
+async function seedFutureScheduledJourneys(conn, routeMap, trainMap, daysAheadCount = 5) {
+    const now = new Date();
+    const daysAhead = Array.from({ length: daysAheadCount }, (_, idx) => idx + 1);
+
+    // [routeName, trainNum, depHour, depMin, durationMin]
+    const dailySchedule = [
+        // ── Scenario 1: Cairo -> Aswan (Transfer via Asyut beats Direct on TIME) ──
+        ['Cairo - Aswan',         'T005',  7,  0, 750], // 07:00 -> 19:30 (12h30m direct, normal)
+        ['Cairo - Asyut',         'T004',  8,  0, 240], // 08:00 -> 12:00 (4h)
+        ['Asyut - Aswan',         'T006', 12, 30, 300], // 12:30 -> 17:30 (5h, +30m valid transfer = 9h30m total!)
+        ['Asyut - Aswan',         'T007', 12, 10, 310], // 12:10 -> 17:20 (TIGHT: 10m < 15m MIN_TRANSFER -> rejected!)
+        ['Asyut - Aswan',         'T005', 11, 45, 320], // 11:45 -> 17:05 (IMPOSSIBLE: departs before 12:00 arrival!)
+
+        // ── Scenario 2: Cairo -> Luxor (Fastest vs Cheapest transfer vs Safest off-peak) ──
+        ['Cairo - Luxor',         'T001',  8,  0, 390], // 08:00 -> 14:30 (Fastest, 350 EGP, rush-hour higher delay)
+        ['Cairo - Minya',         'T004',  7,  0, 150], // 07:00 -> 09:30 (122.50 EGP)
+        ['Minya - Luxor',         'T006', 10,  0, 285], // 10:00 -> 14:45 (212.50 EGP -> 335 EGP total = Cheapest!)
+        ['Cairo - Luxor',         'T006', 12,  0, 420], // 12:00 -> 19:00 (Off-peak midday = Safest, 0 transfers)
+
+        // ── Scenario 3: Alexandria -> Aswan (No direct line -> requires transfers) ──
+        ['Alexandria - Cairo',    'T004',  5, 30, 120], // 05:30 -> 07:30 (connects to 08:00 Cairo->Asyut->Aswan!)
+        ['Alexandria - Cairo',    'T006',  9,  0, 125], // 09:00 -> 11:05
+
+        // ── Scenario 4: Cairo -> Mansoura & Delta (Delay bottleneck on Tanta-Mansoura) ──
+        ['Cairo - Mansoura',      'T007', 11,  0, 165], // 11:00 -> 13:45 (off-peak direct)
+        ['Cairo - Tanta',         'T004',  8,  0,  60], // 08:00 -> 09:00
+        ['Tanta - Mansoura',      'T005',  9, 20,  55], // 09:20 -> 10:15 (high bottleneck delay at rush hour)
+        ['Tanta - Mansoura',      'T007',  9, 10,  55], // 09:10 -> 10:05 (TIGHT: 10m < 15m -> rejected)
+        ['Tanta - Alexandria',    'T006',  9, 30,  75], // 09:30 -> 10:45
+        ['Cairo - Alexandria',    'T001',  8,  0, 150], // 08:00 -> 10:30
+        ['Cairo - Alexandria',    'T006', 13,  0, 155], // 13:00 -> 15:35
+
+        // ── Upper Egypt & Delta connecting chain across all 11 stations ──
+        ['Cairo - Giza',          'T004',  7, 30,  20], // 07:30 -> 07:50
+        ['Giza - Beni Suef',      'T005',  8, 15,  85], // 08:15 -> 09:40
+        ['Beni Suef - Minya',     'T006', 10, 10,  95], // 10:10 -> 11:45
+        ['Minya - Asyut',         'T004', 12, 15, 100], // 12:15 -> 13:55
+        ['Asyut - Sohag',         'T007', 14, 25,  75], // 14:25 -> 15:40
+        ['Sohag - Luxor',         'T005', 16, 10, 150], // 16:10 -> 18:40
+        ['Luxor - Aswan',         'T004', 19, 10, 160], // 19:10 -> 21:50
+        ['Tanta - Cairo',         'T004', 14,  0,  60],
+        ['Mansoura - Tanta',      'T005', 12, 30,  55],
+        ['Aswan - Luxor',         'T006',  9,  0, 160],
+        ['Luxor - Cairo',         'T001', 12, 15, 420],
+    ];
+
+    let inserted = 0;
+    for (const offset of daysAhead) {
+        const baseDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 0, 0, 0);
+        for (const [routeName, trainNum, depH, depM, durMin] of dailySchedule) {
+            const routeInfo = routeMap.get(routeName);
+            const train = trainMap.get(trainNum);
+            if (!routeInfo || !train) continue;
+
+            const depDate = new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate(), depH, depM, 0);
+            const arrDate = addMinutes(depDate, durMin);
+
+            const didInsert = await insertJourneyIfAbsent(conn, {
+                train_id: train.train_id,
+                route_id: routeInfo.route_id,
+                depStr: toMySqlDateTime(depDate),
+                arrStr: toMySqlDateTime(arrDate),
+                status: 'scheduled',
+                delay_minutes: 0,
+                actualArrStr: null,
+            });
+            if (didInsert) inserted++;
+        }
+    }
+    return inserted;
+}
+
 async function printSummary(conn) {
     const [[stationRow]] = await conn.query('SELECT COUNT(*) AS cnt FROM station');
     const [[routeRow]] = await conn.query('SELECT COUNT(*) AS cnt FROM route');
-    const [[trainRow]] = await conn.query('SELECT COUNT(*) AS cnt FROM train');
     const [statusCounts] = await conn.query(
         'SELECT status, COUNT(*) AS count FROM journey_instance GROUP BY status ORDER BY status'
     );
@@ -597,28 +422,11 @@ async function printSummary(conn) {
          WHERE status = 'completed'
          GROUP BY season`
     );
-    // A sound roster has none of these: the same train on two trips that overlap in time
-    const conflictsOf = async (status) =>
-        Number((await conn.query(
-            `SELECT COUNT(*) AS cnt
-             FROM journey_instance a
-             JOIN journey_instance b
-               ON a.train_id = b.train_id
-              AND a.journey_id < b.journey_id
-              AND a.departure_date_time < b.arrival_date_time
-              AND b.departure_date_time < a.arrival_date_time
-             WHERE a.status = ? AND b.status = ?`,
-            [status, status]
-        ))[0][0].cnt);
 
-    console.log('\n=== ROUTE NETWORK SEED SUMMARY (simulated demo data) ===');
-    console.log(`Stations: ${stationRow.cnt} | Routes: ${routeRow.cnt} | Trains: ${trainRow.cnt}`);
+    console.log('\n=== ROUTE NETWORK SEED SUMMARY ===');
+    console.log(`Stations: ${stationRow.cnt} | Routes: ${routeRow.cnt}`);
     console.log('\nJourneys by status:');
     console.table(statusCounts);
-    console.log(
-        `Train conflicts (one train on two trips at once): ${await conflictsOf('scheduled')} in the timetable, ` +
-        `${await conflictsOf('completed')} in the history`
-    );
     console.log('Average historical delay per route (completed journeys):');
     console.table(delayByRoute);
     console.log('Delay pattern sanity check — Rush hour vs Off-peak:');
@@ -629,26 +437,17 @@ async function printSummary(conn) {
 
 (async () => {
     const daysAheadCount = parseDaysAheadArg();
-    const now = new Date();
     const conn = await pool.getConnection();
     try {
         await conn.beginTransaction();
         const cityToId = await ensureStations(conn);
         const trainMap = await ensureTrainsAndSeats(conn);
         const routeMap = await ensureRoutes(conn, cityToId);
-        const { inserted: histInserted, onTime } = await seedHistoricalJourneys(conn, routeMap, trainMap);
-        const historyMoved = await ensureHistoricalRoster(conn, trainMap);
-        const closed = await closePastSeedTrips(conn, routeMap, trainMap, now);
-        const scheduled = await seedFutureScheduledJourneys(conn, routeMap, trainMap, daysAheadCount, now);
+        const histInserted = await seedHistoricalJourneys(conn, routeMap, trainMap);
+        const futInserted = await seedFutureScheduledJourneys(conn, routeMap, trainMap, daysAheadCount);
         await conn.commit();
 
-        console.log(
-            `Seed complete (days-ahead=${daysAheadCount}): ` +
-            `+${histInserted} historical journeys (+${onTime} on time), ${historyMoved} historical trips moved to a free train, ` +
-            `${closed} past trips closed as completed, ` +
-            `scheduled trips: ${scheduled.inserted} inserted, ${scheduled.rerouted} moved to their roster train, ` +
-            `${scheduled.cancelled} cancelled, ${scheduled.kept} unchanged.`
-        );
+        console.log(`Seed complete (days-ahead=${daysAheadCount}): +${histInserted} historical journeys, +${futInserted} scheduled journeys.`);
         await printSummary(conn);
         process.exit(0);
     } catch (err) {

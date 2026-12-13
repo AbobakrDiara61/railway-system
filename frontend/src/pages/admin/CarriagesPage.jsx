@@ -1,31 +1,22 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Trash2, Train, X, Armchair } from 'lucide-react';
+import { Plus, Search, Trash2, Train, Armchair } from 'lucide-react';
 import { getCarriages, createCarriage, deleteCarriage } from '../../api/carriages.api';
 import { getTrains } from '../../api/trains.api';
-import { useAuthStore } from '../../store/authStore';
-import { apiError } from '../../utils/apiError';
+import { errorMessage } from '../../api/axios';
+import { Modal } from '../../components/ui/Modal';
+import { Badge } from '../../components/ui/Badge';
 import toast from 'react-hot-toast';
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
+// PDF FR-14 classes (DB values lowercase) and their badge colours.
+const CLASSES = [
+  { value: 'economy',  label: 'Economy',  variant: 'default' },
+  { value: 'business', label: 'Business', variant: 'success' },
+  { value: 'first',    label: 'First',    variant: 'gold' },
+];
+const classInfo = (value) => CLASSES.find((c) => c.value === value) ?? { label: value ?? '—', variant: 'default' };
 
-// Carriage classes the database uses
-const CLASSES = ['Economy', 'Business', 'First'];
-
-// Normalise API class strings (lowercase) → display labels
-const formatClass = (raw = '') =>
-  raw.replace(/\b\w/g, (c) => c.toUpperCase());
-
-// Badge colours — keys are lowercase for easy matching
-const CLASS_BADGE = {
-  'gold class':   'badge-gold',
-  'silver class': 'badge-info',
-  'sleeper':      'badge-purple',
-  'economy':      'badge-default',
-  'business':     'badge-success',
-};
+const MAX_CAPACITY = 500; // backend MAX_CARRIAGE_CAPACITY
 
 const BLANK_FORM = {
   carriage_number: '',
@@ -34,225 +25,141 @@ const BLANK_FORM = {
   capacity: 48,
 };
 
-// ---------------------------------------------------------------------------
-// CarriageModal
-// ---------------------------------------------------------------------------
-
-function CarriageModal({ trains = [], onSave, onClose }) {
+function CarriageModal({ trains, onSaved, onClose }) {
   const [form, setForm]     = useState(BLANK_FORM);
   const [saving, setSaving] = useState(false);
 
-  const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
   const handleSave = async () => {
-    if (!form.carriage_number) { toast.error('Carriage number is required'); return; }
-    if (!form.train_id)        { toast.error('Train is required');            return; }
+    const capacity = Number(form.capacity);
+    if (!form.carriage_number.trim()) { toast.error('Carriage number is required'); return; }
+    if (!form.train_id)               { toast.error('Select a train'); return; }
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
+      toast.error(`Capacity must be a whole number between 1 and ${MAX_CAPACITY}`);
+      return;
+    }
 
     setSaving(true);
     try {
-      const payload = { ...form, capacity: Number(form.capacity) };
-      await createCarriage(payload);
-      onSave();
-      toast.success('Carriage created!');
-    } catch (error) {
-      toast.error(apiError(error, 'Save failed'));
+      await createCarriage({ ...form, train_id: Number(form.train_id), capacity });
+      toast.success('Carriage created');
+      onSaved();
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not create the carriage'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <motion.div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-    >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-
-      <motion.div
-        initial={{ scale: 0.92 }} animate={{ scale: 1 }} exit={{ scale: 0.92 }}
-        className="relative z-10 w-full max-w-sm glass rounded-2xl p-6 border border-[rgba(0,229,255,0.15)]"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="text-white font-bold text-lg">ADD CARRIAGE</h3>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400 hover:text-white"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Fields */}
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-500 text-xs mb-1.5">Carriage No.</label>
-              <input
-                value={form.carriage_number}
-                onChange={(e) => set('carriage_number', e.target.value)}
-                placeholder="e.g. A1"
-                className="input-glass font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-500 text-xs mb-1.5">Capacity</label>
-              <input
-                type="number"
-                min={1}
-                value={form.capacity}
-                onChange={(e) => set('capacity', e.target.value)}
-                className="input-glass"
-              />
-            </div>
-          </div>
-
+    <Modal isOpen onClose={onClose} title="Add Carriage" size="sm">
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-500 text-xs mb-1.5">Train</label>
-            {trains.length > 0 ? (
-              <select
-                value={form.train_id}
-                onChange={(e) => set('train_id', e.target.value)}
-                className="input-glass"
-              >
-                <option value="">Select a train…</option>
-                {trains.map((t) => (
-                  <option key={t.train_id} value={t.train_id}>
-                    {t.train_number ?? `Train #${t.train_id}`}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                type="number"
-                value={form.train_id}
-                onChange={(e) => set('train_id', e.target.value)}
-                placeholder="Train ID"
-                className="input-glass"
-              />
-            )}
+            <label className="block text-slate-500 text-xs mb-1.5">Carriage No.</label>
+            <input
+              value={form.carriage_number}
+              onChange={set('carriage_number')}
+              placeholder="e.g. A1"
+              className="input-glass font-mono"
+            />
           </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-500 text-xs mb-1.5">Class</label>
-              <select
-                value={form.class}
-                onChange={(e) => set('class', e.target.value)}
-                className="input-glass"
-              >
-                {CLASSES.map((c) => (
-                  <option key={c} value={c.toLowerCase()}>{c}</option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label className="block text-slate-500 text-xs mb-1.5">Capacity</label>
+            <input
+              type="number"
+              min={1}
+              max={MAX_CAPACITY}
+              value={form.capacity}
+              onChange={set('capacity')}
+              className="input-glass"
+            />
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-3 mt-6">
-          <button onClick={onClose} className="btn-navy flex-1 py-2.5 text-sm rounded-xl">
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="btn-gold flex-1 py-2.5 text-sm rounded-xl font-bold"
-          >
-            {saving ? 'Saving…' : 'Save Carriage'}
-          </button>
+        <div>
+          <label className="block text-slate-500 text-xs mb-1.5">Train</label>
+          <select value={form.train_id} onChange={set('train_id')} className="input-glass">
+            <option value="">Select a train…</option>
+            {trains.map((t) => (
+              <option key={t.train_id} value={t.train_id}>{t.train_number}</option>
+            ))}
+          </select>
         </div>
-      </motion.div>
-    </motion.div>
+
+        <div>
+          <label className="block text-slate-500 text-xs mb-1.5">Class</label>
+          <select value={form.class} onChange={set('class')} className="input-glass">
+            {CLASSES.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="flex gap-3 mt-6">
+        <button onClick={onClose} className="btn-navy flex-1 py-2.5 text-sm rounded-xl">
+          Cancel
+        </button>
+        <button onClick={handleSave} disabled={saving} className="btn-gold flex-1 py-2.5 text-sm rounded-xl font-bold">
+          {saving ? 'Saving…' : 'Save Carriage'}
+        </button>
+      </div>
+    </Modal>
   );
 }
 
-// ---------------------------------------------------------------------------
-// CarriagesPage
-// ---------------------------------------------------------------------------
-
 export function CarriagesPage() {
   const [carriages, setCarriages] = useState([]);
-  // trainMap: { [train_id]: trainName }
-  const [trainMap,  setTrainMap]  = useState({});
   const [trains,    setTrains]    = useState([]);
   const [search,    setSearch]    = useState('');
-  const [classF,    setClassF]    = useState('All Classes');
+  const [classF,    setClassF]    = useState('all');
   const [modal,     setModal]     = useState(false);
   const [loading,   setLoading]   = useState(true);
 
-  // ── Fetch trains first, then carriages ──────────────────────────────────
-  const load = useCallback(async () => {
-      setLoading(true);
-      try {
-        // 1. Trains — build an id→name lookup
-        const trainRes = await getTrains();
-        const trainList = trainRes?.data?.data ?? trainRes?.data ?? [];
-        setTrains(trainList);
-        const map = Object.fromEntries(
-          trainList.map((t) => [t.train_id, t.train_number ?? `Train #${t.train_id}`])
-        );
-        setTrainMap(map);
+  const loadCarriages = useCallback(() =>
+    getCarriages()
+      .then(setCarriages)
+      .catch((err) => toast.error(errorMessage(err, 'Could not load carriages')))
+      .finally(() => setLoading(false)),
+  []);
 
-        // 2. Carriages
-        const carriageRes = await getCarriages();
-        setCarriages(carriageRes?.data?.data ?? carriageRes?.data ?? []);
-      } catch (err) {
-        console.error('Failed to load data:', err);
-        toast.error(apiError(err, 'Failed to load carriages'));
-      } finally {
-        setLoading(false);
-      }
-    }, []);
+  useEffect(() => {
+    loadCarriages();
+    getTrains().then(setTrains).catch((err) => toast.error(errorMessage(err, 'Could not load trains')));
+  }, [loadCarriages]);
 
-  useEffect(() => { load(); }, [load]);
-
-  // ── Helper: resolve train name from id ──────────────────────────────────
-  const resolveTrainName = useCallback(
-    (train_id) => trainMap[train_id] ?? (train_id ? `Train #${train_id}` : '—'),
-    [trainMap]
-  );
-
-  // ── Filtering ────────────────────────────────────────────────────────────
+  const query = search.toLowerCase();
   const filtered = carriages.filter((c) => {
-    const trainName  = resolveTrainName(c.train_id).toLowerCase();
-    const carNum     = (c.carriage_number ?? '').toLowerCase();
-    const query      = search.toLowerCase();
-    const matchSearch = trainName.includes(query) || carNum.includes(query);
-    const matchClass  =
-      classF === 'All Classes' ||
-      (c.class ?? '').toLowerCase() === classF.toLowerCase();
+    const matchSearch =
+      (c.train_number ?? '').toLowerCase().includes(query) ||
+      (c.carriage_number ?? '').toLowerCase().includes(query);
+    const matchClass = classF === 'all' || c.class === classF;
     return matchSearch && matchClass;
   });
 
-  // ── CRUD handlers ────────────────────────────────────────────────────────
-  // The list is re-read after every change, so ids and values come from the server
-  const handleSave = () => {
-    load();
+  const handleSaved = () => {
     setModal(false);
+    loadCarriages();
   };
 
-  const handleDelete = async (carriage_id) => {
-    if (!confirm('Delete this carriage?')) return;
+  const handleDelete = async (carriage) => {
+    if (!window.confirm(`Delete carriage ${carriage.carriage_number} of train ${carriage.train_number}? Its seats are removed too.`)) return;
     try {
-      await deleteCarriage(carriage_id);
+      await deleteCarriage(carriage.carriage_id);
       toast.success('Carriage deleted');
-      load();
-    } catch (error) {
-      // The server refused (for example a duplicate carriage number): keep the row
-      toast.error(apiError(error, 'Failed to delete carriage'));
+      loadCarriages();
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not delete the carriage'));
     }
   };
 
-  // ── Summary stats ────────────────────────────────────────────────────────
-  const totalSeats  = carriages.reduce((s, c) => s + (Number(c.capacity) || 0), 0);
-  // API has no status field; count carriages with a defined carriage_id as "active"
-  const activeCount = carriages.filter((c) => c.carriage_id != null).length;
+  const totalSeats    = carriages.reduce((s, c) => s + (Number(c.capacity) || 0), 0);
+  const trainsCovered = new Set(carriages.map((c) => c.train_id)).size;
 
-  // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="p-6">
-      {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <div className="text-[#00e5ff] text-xs font-bold uppercase tracking-widest mb-1">
@@ -268,12 +175,11 @@ export function CarriagesPage() {
         </button>
       </div>
 
-      {/* Quick stats */}
       <div className="grid grid-cols-3 gap-4 mb-6">
         {[
-          { label: 'Total Carriages', value: carriages.length, color: '#00e5ff' },
-          { label: 'Total Seats',     value: totalSeats,        color: '#f59e0b' },
-          { label: 'Active',          value: activeCount,       color: '#4ade80' },
+          { label: 'Total Carriages',   value: carriages.length,            color: '#00e5ff' },
+          { label: 'Total Seats',       value: totalSeats.toLocaleString(), color: '#f59e0b' },
+          { label: 'Trains Configured', value: trainsCovered,               color: '#4ade80' },
         ].map((s, i) => (
           <motion.div
             key={s.label}
@@ -291,7 +197,6 @@ export function CarriagesPage() {
         ))}
       </div>
 
-      {/* Filters */}
       <div className="glass rounded-2xl p-4 mb-5 border border-[rgba(0,229,255,0.08)] flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-40">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
@@ -308,12 +213,11 @@ export function CarriagesPage() {
           onChange={(e) => setClassF(e.target.value)}
           className="input-glass h-9 text-sm w-44"
         >
-          <option>All Classes</option>
-          {CLASSES.map((c) => <option key={c}>{c}</option>)}
+          <option value="all">All Classes</option>
+          {CLASSES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
       </div>
 
-      {/* Table */}
       <div className="glass rounded-2xl border border-[rgba(0,229,255,0.08)] overflow-hidden">
         <table className="w-full table-glass">
           <thead>
@@ -332,12 +236,16 @@ export function CarriagesPage() {
                   Loading carriages…
                 </td>
               </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="text-center py-12 text-slate-600">
+                  {carriages.length === 0 ? 'No carriages yet' : 'No carriages match your filters'}
+                </td>
+              </tr>
             ) : (
               <AnimatePresence>
                 {filtered.map((c, i) => {
-                  const classKey   = (c.class ?? '').toLowerCase();
-                  const badgeClass = CLASS_BADGE[classKey] ?? 'badge-default';
-
+                  const cls = classInfo(c.class);
                   return (
                     <motion.tr
                       key={c.carriage_id}
@@ -346,49 +254,34 @@ export function CarriagesPage() {
                       exit={{ opacity: 0 }}
                       transition={{ delay: i * 0.04 }}
                     >
-                      {/* Carriage number */}
                       <td>
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-lg bg-[rgba(168,85,247,0.10)] border border-[rgba(168,85,247,0.20)] flex items-center justify-center">
                             <Armchair className="w-4 h-4 text-[#c084fc]" />
                           </div>
-                          <span className="text-white font-mono font-bold">
-                            {c.carriage_number ?? '—'}
-                          </span>
+                          <span className="text-white font-mono font-bold">{c.carriage_number}</span>
                         </div>
                       </td>
 
-                      {/* Train name resolved from train_id */}
                       <td>
                         <div className="flex items-center gap-1.5 text-slate-300 text-sm">
                           <Train className="w-3.5 h-3.5 text-[#00e5ff]" />
-                          {resolveTrainName(c.train_id)}
+                          {c.train_number}
                         </div>
                       </td>
 
-                      {/* Class */}
-                      <td>
-                        <span className={`badge ${badgeClass}`}>
-                          {formatClass(c.class) || '—'}
-                        </span>
-                      </td>
+                      <td><Badge variant={cls.variant}>{cls.label}</Badge></td>
 
-                      {/* Capacity */}
                       <td>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-white font-bold">
-                            {c.capacity ?? '—'}
-                          </span>
-                          {c.capacity != null && (
-                            <span className="text-slate-600 text-xs">seats</span>
-                          )}
+                          <span className="text-white font-bold">{c.capacity}</span>
+                          <span className="text-slate-600 text-xs">seats</span>
                         </div>
                       </td>
 
-                      {/* Delete */}
                       <td>
                         <button
-                          onClick={() => handleDelete(c.carriage_id)}
+                          onClick={() => handleDelete(c)}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
                           style={{
                             background: 'rgba(239,68,68,0.08)',
@@ -404,28 +297,17 @@ export function CarriagesPage() {
                 })}
               </AnimatePresence>
             )}
-
-            {!loading && filtered.length === 0 && (
-              <tr>
-                <td colSpan={5} className="text-center py-12 text-slate-600">
-                  No carriages found
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
       </div>
 
-      {/* Modal */}
-      <AnimatePresence>
-        {modal && (
-          <CarriageModal
-            trains={trains}
-            onSave={handleSave}
-            onClose={() => setModal(false)}
-          />
-        )}
-      </AnimatePresence>
+      {modal && (
+        <CarriageModal
+          trains={trains}
+          onSaved={handleSaved}
+          onClose={() => setModal(false)}
+        />
+      )}
     </div>
   );
 }

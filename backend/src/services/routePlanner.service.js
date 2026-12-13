@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { RUNNING_TRAIN_STATUSES } from '../config/constants.js';
 import { pricePerSeat } from '../config/pricing.js';
 import {
     MIN_TRANSFER_MINUTES,
@@ -167,7 +168,7 @@ export function resolveStation(stations, input) {
 }
 
 /**
- * Load all stations and bookable future scheduled journeys (active trains + seats > 0).
+ * Load all stations and bookable future scheduled journeys (running trains + seats > 0).
  */
 export async function loadNetworkFromDb({
     queryFn = (...args) => pool.query(...args),
@@ -215,11 +216,11 @@ export async function loadNetworkFromDb({
         JOIN station s1 ON s1.station_id = r.origin_station_id
         JOIN station s2 ON s2.station_id = r.destination_station_id
         WHERE j.status = 'scheduled'
-          AND t.status = 'active'
+          AND t.status IN (?)
           AND j.departure_date_time > ?
         HAVING available_seats > 0
         ORDER BY j.departure_date_time ASC`,
-        [referenceTime]
+        [RUNNING_TRAIN_STATUSES, referenceTime]
     );
 
     return { stations, journeys };
@@ -401,23 +402,12 @@ export function runTimeExpandedDijkstra({
     const traceSteps = [];
     let traceTruncated = false;
 
-    // The final route needs one 'path' step per ride and per transfer. That many
-    // slots are kept free at the end, so a trace that ran out of room for the
-    // exploration still shows the route it ended with.
-    const reservedForPath = 2 * maxTransfers + 1;
-    const explorationLimit = Math.max(0, maxTraceSteps - reservedForPath);
-
-    const pushExploration = (entry) => {
+    const pushTrace = (entry) => {
         if (!recordTrace) return;
-        if (traceSteps.length >= explorationLimit) {
+        if (traceSteps.length >= maxTraceSteps) {
             traceTruncated = true;
             return;
         }
-        traceSteps.push({ step: traceSteps.length + 1, ...entry });
-    };
-
-    const pushPath = (entry) => {
-        if (!recordTrace || traceSteps.length >= maxTraceSteps) return;
         traceSteps.push({ step: traceSteps.length + 1, ...entry });
     };
 
@@ -444,7 +434,7 @@ export function runTimeExpandedDijkstra({
 
         const nodeMeta = nodes.get(curr.nodeId);
         if (curr.nodeId !== 'START' && nodeMeta) {
-            pushExploration({
+            pushTrace({
                 type: 'visit',
                 nodeId: curr.nodeId,
                 stationId: nodeMeta.stationId,
@@ -481,7 +471,7 @@ export function runTimeExpandedDijkstra({
                 bestCost.set(nextKey, newCost);
 
                 if (edge.kind === 'ride' || edge.kind === 'transfer') {
-                    pushExploration({
+                    pushTrace({
                         type: 'relax',
                         fromStationId: edge.fromStationId,
                         fromCity: edge.fromCity,
@@ -556,7 +546,7 @@ export function runTimeExpandedDijkstra({
             });
             pendingWait = 0;
 
-            pushPath({
+            pushTrace({
                 type: 'path',
                 fromStationId: edge.fromStationId,
                 fromCity: edge.fromCity,
@@ -575,7 +565,7 @@ export function runTimeExpandedDijkstra({
                 wait_minutes: edge.waitMinutes,
             });
 
-            pushPath({
+            pushTrace({
                 type: 'path',
                 fromStationId: edge.fromStationId,
                 fromCity: edge.fromCity,
@@ -609,40 +599,7 @@ export function runTimeExpandedDijkstra({
     };
 }
 
-const PRESET_LABELS = new Intl.ListFormat('en', { type: 'conjunction' });
-
-/** Same trains on the same routes at the same clock times, regardless of the date. */
-function itineraryKey(segments) {
-    return segments
-        .map((s) => {
-            const dep = new Date(s.departure);
-            return `${s.route_id}:${s.train_id}:${dep.getHours()}:${dep.getMinutes()}`;
-        })
-        .join('|');
-}
-
-function describeSharedRoutes(priorityKey, routeResult, allResults) {
-    const journeyKey = (r) => r.segments.map((s) => s.journey_id).join('|');
-    const sameJourneys = [];
-    const sameItinerary = [];
-
-    for (const other of VALID_PRIORITIES) {
-        const res = allResults[other];
-        if (other === priorityKey || !res?.found) continue;
-        if (journeyKey(res) === journeyKey(routeResult)) sameJourneys.push(other);
-        else if (itineraryKey(res.segments) === itineraryKey(routeResult.segments)) sameItinerary.push(other);
-    }
-
-    const notes = [];
-    const options = (list) => `${PRESET_LABELS.format(list)} option${list.length > 1 ? 's' : ''}`;
-    if (sameJourneys.length > 0) notes.push(`Same route as the ${options(sameJourneys)}.`);
-    if (sameItinerary.length > 0) {
-        notes.push(`Same route as the ${options(sameItinerary)}, on a different date.`);
-    }
-    return notes;
-}
-
-function buildDataDrivenExplanation(priorityKey, routeResult, allResults, bounds) {
+function buildDataDrivenExplanation(priorityKey, routeResult, allResults) {
     if (!routeResult?.found) return 'No valid route found within transfer and timing constraints.';
 
     const { totals, segments, transfersDetail } = routeResult;
@@ -690,25 +647,7 @@ function buildDataDrivenExplanation(priorityKey, routeResult, allResults, bounds
     const delayNote = `Highest segment delay: ${highestDelaySeg.route_name} (~${highestDelaySeg.expected_delay} min expected).`;
     const compText = comparisonNotes.length > 0 ? ` — ${comparisonNotes.join('; ')}` : '';
 
-    const availabilityNotes = describeSharedRoutes(priorityKey, routeResult, allResults);
-    if (priorityKey === 'fastest' && totals.total_time_minutes <= bounds.minTimeMinutes) {
-        availabilityNotes.push('No faster alternative exists for this search.');
-    }
-    if (priorityKey === 'cheapest' && totals.total_price <= bounds.minPrice) {
-        availabilityNotes.push('No cheaper alternative exists for this search.');
-    }
-
-    return [
-        `Selected for ${priorityKey}: ${formatDurationText(totals.total_time_minutes)}, EGP ${totals.total_price}, ${transferSummary}${compText}.`,
-        ...availabilityNotes,
-        delayNote,
-    ].join(' ');
-}
-
-function isValidCalendarDate(date) {
-    const [y, m, d] = date.split('-').map(Number);
-    const check = new Date(y, m - 1, d);
-    return check.getFullYear() === y && check.getMonth() === m - 1 && check.getDate() === d;
+    return `Selected for ${priorityKey}: ${formatDurationText(totals.total_time_minutes)}, EGP ${totals.total_price}, ${transferSummary}${compText}. ${delayNote}`;
 }
 
 function validateAndBuildWeights(customWeights) {
@@ -770,7 +709,7 @@ export async function planRoutes({
     }
 
     if (date) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isValidCalendarDate(date)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
             throw createHttpError(400, 'Date must be formatted as YYYY-MM-DD', 'INVALID_DATE');
         }
         const todayKey = toDateKey(referenceTime);
@@ -785,7 +724,7 @@ export async function planRoutes({
 
     const candidateJourneys = journeys.filter((j) => {
         if (j.status !== 'scheduled') return false;
-        if ((j.train_status || 'active') !== 'active') return false;
+        if (!RUNNING_TRAIN_STATUSES.includes(j.train_status || 'active')) return false;
         if (j.available_seats !== undefined && Number(j.available_seats) <= 0) return false;
         if (excludeJourneySet.has(Number(j.journey_id))) return false;
         if (excludeTrainSet.has(Number(j.train_id))) return false;
@@ -835,22 +774,6 @@ export async function planRoutes({
         });
     }
 
-    // True minimum time and fare over the same graph, so "no faster/cheaper alternative"
-    // is a checked fact rather than a comparison between the three presets only.
-    const lowestTotal = (weights, field) => {
-        const res = runTimeExpandedDijkstra({
-            graph,
-            destinationStationId: destination.station_id,
-            weights,
-            maxTransfers,
-        });
-        return res.found ? res.totals[field] : null;
-    };
-    const bounds = {
-        minTimeMinutes: lowestTotal({ time: 1, price: 0, delay: 0, transfer: 0 }, 'total_time_minutes'),
-        minPrice: lowestTotal({ time: 0, price: 1, delay: 0, transfer: 0 }, 'total_price'),
-    };
-
     const recommendations = {};
     for (const [k, res] of Object.entries(results))
          {
@@ -862,7 +785,7 @@ export async function planRoutes({
                   totals: res.totals,
                   segments: res.segments,
                   transfersDetail: res.transfersDetail,
-                  explanation: buildDataDrivenExplanation(k, res, results, bounds),
+                  explanation: buildDataDrivenExplanation(k, res, results),
               }
             : {
                   found: false,

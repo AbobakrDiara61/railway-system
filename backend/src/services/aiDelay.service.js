@@ -93,12 +93,9 @@ export function createDelayProvider({
     fetchFn = globalThis.fetch,
     queryFn = (...args) => pool.query(...args),
 } = {}) {
-    const cache = new Map(); // key: `${route_id}:${hour}:${weekday}:${train_type}:${month}:${is_holiday}` -> { delay, source, expiresAt }
+    const cache = new Map(); // key: `${route_id}:${hour}:${weekday}` -> { delay, source, expiresAt }
 
-    // Month and holiday flag are features of the model, so they are part of the key:
-    // without them a heatmap request for another month could reuse this month's value.
-    const getCacheKey = (feat) =>
-        `${feat.route_id}:${feat.hour}:${feat.weekday}:${feat.train_type}:${feat.month}:${feat.is_holiday}`;
+    const getCacheKey = (feat) => `${feat.route_id}:${feat.hour}:${feat.weekday}:${feat.train_type}`;
 
     async function getBatchExpectedDelays(journeys) {
         const delaysByJourneyId = new Map();

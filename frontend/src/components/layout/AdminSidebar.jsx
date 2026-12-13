@@ -1,37 +1,28 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Train, MapPin, Route, Calendar, LayoutDashboard, Users,
-  Layers, ChevronLeft, ChevronRight, LogOut
+  Train, MapPin, CalendarClock, LayoutDashboard, Users, Ticket,
+  Layers, ChevronLeft, ChevronRight, Route, LogOut,
 } from 'lucide-react';
 import { useUIStore } from '../../store/uiStore';
-import { useAuthStore } from '../../store/authStore';
-import { logout as logoutApi } from '../../api/auth.api';
+import { useSignOut } from '../../hooks/useSignOut';
 import { cn } from '../../utils/cn';
-import toast from 'react-hot-toast';
 
 const navItems = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/admin/bookings',  label: 'Bookings',  icon: Ticket },
   { to: '/admin/trains',    label: 'Trains',    icon: Train },
+  { to: '/admin/journeys',  label: 'Journeys',  icon: CalendarClock },
   { to: '/admin/carriages', label: 'Carriages', icon: Layers },
-  { to: '/admin/routes',    label: 'Routes',    icon: Route },
   { to: '/admin/stations',  label: 'Stations',  icon: MapPin },
-  { to: '/admin/journeys',  label: 'Journeys',  icon: Calendar },
+  { to: '/admin/routes',    label: 'Routes',    icon: Route },
   { to: '/admin/users',     label: 'Users',     icon: Users },
 ];
 
 export function AdminSidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
-  const { logout } = useAuthStore();
-  const navigate = useNavigate();
 
-  // The session lives in an httpOnly cookie: only the server can end it.
-  const handleLogout = async () => {
-    try { await logoutApi(); } catch { /* the session may already have expired */ }
-    logout();
-    toast.success('Signed out');
-    navigate('/login');
-  };
+  const handleLogout = useSignOut();
 
   return (
     <motion.aside
@@ -47,15 +38,15 @@ export function AdminSidebar() {
     >
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 h-16 border-b border-[rgba(0,229,255,0.08)] flex-shrink-0">
-        {/* Horus Rail logo */}
+        {/* Logo */}
         <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
           style={{ background:'linear-gradient(135deg,#00e5ff22,#007acc44)', border:'1px solid rgba(0,229,255,0.3)' }}>
           <Train className="w-5 h-5 text-[#00e5ff]" />
         </div>
         {!sidebarCollapsed && (
           <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}>
-            <div className="text-white font-black text-sm tracking-widest">HORUS</div>
-            <div className="text-[#00e5ff] text-xs tracking-widest font-bold">RAIL</div>
+            <div className="text-white font-black text-sm tracking-widest">RAIL</div>
+            <div className="text-[#00e5ff] text-xs tracking-widest font-bold">EGYPT</div>
           </motion.div>
         )}
       </div>

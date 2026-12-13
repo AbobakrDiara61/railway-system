@@ -32,3 +32,14 @@ __pycache__/
 *.pyc
 ai-service/.venv/
 ai-service/data/
+# Local agent/tooling artifacts (not app code)
+frontend/skills/
+frontend/.vite/
+frontend/.stitch/
+docs/Rail_Egypt_SRS_designer_package.zip
+
+# Diagrams and the designed SRS are kept locally, not on GitHub
+docs/diagrams/
+docs/designer-package/
+docs/tools/
+docs/SRS_Rail_Egypt.pdf
