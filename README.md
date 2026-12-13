@@ -3,6 +3,10 @@
 Web platform to search journeys, pick seats, and book train tickets across Egypt.
 Stack: React 18 + Vite (frontend) · Node/Express 5 + MySQL 8 (backend) · optional Python FastAPI AI delay service.
 
+Beyond booking, the **Smart Route Planner** (`/smart-route`) recommends direct and connecting trips with Dijkstra on a time-expanded graph, using expected delays, and can replay its search or re-plan around a missed leg. The **journey assistant** (the "Ask" button) answers questions about routes, departures, delays and the signed-in user's bookings.
+
+> **All data is simulated**, including every delay. The model's metrics show that it learned the seeded patterns, not how accurate it would be on real trains.
+
 ## Run with Docker (recommended)
 
 ```bash
@@ -20,24 +24,27 @@ Demo accounts (seeded): `admin@rail.eg` / `Admin123!` (Super Admin) · `manager@
 2. Backend: `cd backend && cp ../.env.example .env` (fill in values) `&& npm install && npm run dev` (port from `PORT`, default 4000 in code / 5000 in compose).
 3. Frontend: `cd frontend && npm install && npm run dev` → http://localhost:5173 (set `VITE_API_URL` if backend port differs).
 
+Or, after step 1, from the project root: `npm run install:all` once, then `npm run dev` starts the backend, the frontend and (when `ai-service/.venv` exists) the AI service together; Ctrl+C stops all three. The AI service needs `scikit-learn==1.10.0`, the version the committed model was trained with (`ai-service/requirements.txt`).
+
+## Journey assistant
+
+A rule-based assistant (no language model is connected) at `POST /api/chat`, for signed-in users, 30 messages a minute per user. It answers from the live timetable, the route planner and the user's own bookings: route alternatives and why they are ranked, next departures with status and expected delay, bookings and their delays or cancellations; administrators can also ask for a system overview. It cannot book, cancel or change anything, and it reads data only through `backend/src/queries/chatbot.repository.js`.
+
 ## Project documents (course deliverables)
 
 | Deliverable | File |
 |---|---|
-| Software Requirements Specification v1.4 (final) | [`docs/SRS_Rail_Egypt.md`](docs/SRS_Rail_Egypt.md) · PDF: [`docs/SRS_Rail_Egypt.pdf`](docs/SRS_Rail_Egypt.pdf) |
+| Software Requirements Specification v1.5 (final) | [`docs/SRS_Rail_Egypt.md`](docs/SRS_Rail_Egypt.md) |
 | Architecture & design decisions (ADRs) | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Security (threat model, OWASP mapping, audit) | [`docs/SECURITY.md`](docs/SECURITY.md) |
-| Diagrams (UML, ER, deployment — Mermaid sources + SVG/PNG) | [`docs/diagrams/`](docs/diagrams/README.md) |
 | Test plan | [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) |
 | Smart Route Planner API contracts | [`docs/contracts.md`](docs/contracts.md) |
 | Team progress tracker | [`TRACKER.md`](TRACKER.md) |
 
-The PDF of the SRS is generated from the Markdown: `cd docs/tools && npm install && CHROME_PATH=/path/to/chrome npm run srs-pdf`.
-
 ## Tests
 
 ```bash
-docker compose exec backend npm test                          # unit: route planner (16 tests)
+docker compose exec backend npm test                          # unit: route planner and journey assistant
 API_BASE_URL=http://localhost:5000/api docker compose exec -e API_BASE_URL backend npm run test:integration
 ```
 
@@ -45,7 +52,7 @@ API_BASE_URL=http://localhost:5000/api docker compose exec -e API_BASE_URL backe
 
 ```
 frontend/src   pages (passenger/admin/auth), router, store (zustand), api modules, components, layouts
-backend/src    routes → controllers → queries (repositories), config (db, pricing, brevo), services (route planner, AI delay)
+backend/src    routes → controllers → queries (repositories), config (db, pricing, brevo), services (route planner, AI delay, chatbot)
 backend/migrations, backend/tests, backend/scripts (seed helpers)
 ai-service/    FastAPI delay-prediction model (train.py / app.py)
 docker/seed.sql, docker-compose.yml

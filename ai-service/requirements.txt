@@ -1,7 +1,8 @@
 fastapi>=0.115.0
 uvicorn>=0.32.0
 pydantic>=2.9.0
-scikit-learn>=1.5.0
+# Must match the version that trained models/delay_model.joblib (retrain and update together)
+scikit-learn==1.10.0
 pandas>=2.2.0
 joblib>=1.4.0
 mysql-connector-python>=9.0.0

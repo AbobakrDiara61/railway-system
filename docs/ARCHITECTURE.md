@@ -168,7 +168,7 @@ Each ADR: **Context → Decision → Alternatives considered → Consequences**.
 - **Context**: NFR-M04 (one JSON shape), NFR-S07 (no internal details), NFR-U03 (helpful messages).
 - **Decision**: Success via `ok()/created()` (`utils/http.js`) → `{ success: true, message, data }`. Errors are thrown as `HttpError` (`utils/httpError.js`: `badRequest`, `unauthorized`, `forbidden`, `notFound`, `conflict`); `middlewares/errorHandler.js` sends `{ success: false, message }`, maps known MySQL codes (duplicate, FK, check, truncation) to 4xx, logs everything else and returns a generic `500`.
 - **Alternatives**: Per-controller try/catch and ad-hoc shapes (the original state of the code).
-- **Consequences**: + Frontend has one unwrap function and one error-message function (`api/axios.js`). − The route-planner endpoints keep their result fields at top level next to `success`/`message` (documented exception, older contract consumed by `SmartRoutePage`).
+- **Consequences**: + Frontend has one unwrap function and one error-message function (`api/axios.js`). − The route-planner endpoints keep their result fields at top level next to `success`/`message` (documented exception, older contract consumed by `RoutePlannerPage`).
 
 ### ADR-10 — Delay prediction as a separate Python service with graceful fallback
 - **Context**: The Smart Route Planner ranks itineraries by expected delay. The ML ecosystem (scikit-learn, pandas) is Python; the core booking system must not depend on it.
