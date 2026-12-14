@@ -122,6 +122,26 @@ export function dijkstraTrace({
             newCost: round2(entry.cost),
             text,
         });
+    // The map draws one line per pair of cities, so the trains just queued
+    // are recorded one step per line: "add 3 trains Cairo → Tanta ...".
+    const recordAdded = (entries) => {
+        const lines = new Map();
+        for (const e of entries) {
+            const k = `${e.trip.origin_station_id}>${e.trip.destination_station_id}`;
+            if (!lines.has(k)) lines.set(k, []);
+            lines.get(k).push(e);
+        }
+        for (const group of lines.values()) {
+            group.sort((a, b) => a.trip.depMs - b.trip.depMs);
+            const top = group.reduce((m, e) => (before(e, m) < 0 ? e : m));
+            const { origin_city: from, destination_city: to } = top.trip;
+            const times = group.slice(0, 4).map((e) => clock(e.trip.depMs)).join(', ') + (group.length > 4 ? ', …' : '');
+            const text = group.length === 1
+                ? `Add to the queue: ${trainName(top.trip)} ${from} → ${to}, leaves ${clock(top.trip.depMs)}, score ${round2(top.cost)}.`
+                : `Add to the queue: ${group.length} trains ${from} → ${to} (leaving ${times}); the best, ${trainName(top.trip)}, scores ${round2(top.cost)}.`;
+            rideStep(top, text);
+        }
+    };
 
     const ride = (t) => weights.time * t.rideMinutes + weights.price * t.price + weights.delay * t.expectedDelay;
     const startTrips = (timetable.departures.get(origin.station_id)?.trips ?? []).filter(
@@ -142,6 +162,7 @@ export function dijkstraTrace({
         transfers: 0,
         text: `Start at ${origin.city}. Every train leaving ${origin.city}${date ? ` on ${date}` : ''} goes into the queue with its score (${startTrips.length} trains). The lowest score is always taken out next.`,
     });
+    const started = [];
     for (const trip of startTrips) {
         const entry = {
             trip,
@@ -152,13 +173,9 @@ export function dijkstraTrace({
             price: trip.price,
             delay: trip.expectedDelay,
         };
-        if (enqueue(entry)) {
-            rideStep(
-                entry,
-                `Add to the queue: ${trainName(trip)} ${trip.origin_city} → ${trip.destination_city}, leaves ${clock(trip.depMs)}, score ${round2(entry.cost)}.`
-            );
-        }
+        if (enqueue(entry)) started.push(entry);
     }
+    recordAdded(started);
 
     let reached = null;
     while (queue.size) {
@@ -193,6 +210,7 @@ export function dijkstraTrace({
         }
         if (atLimit) continue;
 
+        const added = [];
         for (const { trip, waitMinutes } of transferTargets(timetable, t, minTransferMinutes, maxWaitMinutes)) {
             const entry = {
                 trip,
@@ -202,25 +220,29 @@ export function dijkstraTrace({
                 time: cur.time + waitMinutes + trip.rideMinutes,
                 price: cur.price + trip.price,
                 delay: cur.delay + trip.expectedDelay,
+                waitMinutes,
             };
-            if (!enqueue(entry)) continue;
+            if (enqueue(entry)) added.push(entry);
+        }
+        if (added.length) {
+            const waitsMin = Math.min(...added.map((e) => e.waitMinutes));
+            const waitsMax = Math.max(...added.map((e) => e.waitMinutes));
             push({
                 type: 'relax',
                 kind: 'transfer',
-                fromStationId: trip.origin_station_id,
-                fromCity: trip.origin_city,
-                toStationId: trip.origin_station_id,
-                toCity: trip.origin_city,
+                fromStationId: t.destination_station_id,
+                fromCity: t.destination_city,
+                toStationId: t.destination_station_id,
+                toCity: t.destination_city,
                 journeyId: null,
-                waitMinutes,
-                edgeCost: round2(weights.time * waitMinutes + weights.transfer),
-                newCost: round2(cur.cost + weights.time * waitMinutes + weights.transfer),
-                text: `Change trains at ${trip.origin_city}: wait ${waitMinutes} min.`,
+                waitMinutes: waitsMin,
+                edgeCost: round2(weights.time * waitsMin + weights.transfer),
+                newCost: round2(cur.cost + weights.time * waitsMin + weights.transfer),
+                text: added.length === 1
+                    ? `Change trains at ${t.destination_city}: wait ${waitsMin} min.`
+                    : `Change trains at ${t.destination_city}: ${added.length} trains leave ${waitsMin} to ${waitsMax} min later.`,
             });
-            rideStep(
-                entry,
-                `Add to the queue: ${trainName(trip)} ${trip.origin_city} → ${trip.destination_city}, leaves ${clock(trip.depMs)}, score ${round2(entry.cost)}.`
-            );
+            recordAdded(added);
         }
     }
 

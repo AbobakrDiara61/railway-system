@@ -100,7 +100,7 @@ Computes the optimal routes between two stations with one McRAPTOR Pareto search
     }
   ],
   "trace": {
-    "maxSteps": 300,
+    "maxSteps": 450,
     "truncated": false,
     "steps": [
       {

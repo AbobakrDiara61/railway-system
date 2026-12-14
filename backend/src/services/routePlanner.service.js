@@ -28,7 +28,7 @@ export { MinHeap, buildTimeExpandedGraph, runTimeExpandedDijkstra } from './rout
  * ─────────────────────────────────────────────────────────────────────────────
  * TRACE FORMAT (consumed by the Frontend SVG Algorithm Replay)
  * ─────────────────────────────────────────────────────────────────────────────
- * Returned ONLY for the selected/primary priority, capped at MAX_TRACE_STEPS (300).
+ * Returned ONLY for the selected/primary priority, capped at MAX_TRACE_STEPS (450).
  *
  * Each entry in `trace.steps` has `step` (1-based integer) and `type`:
  *

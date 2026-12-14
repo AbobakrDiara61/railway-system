@@ -2,10 +2,15 @@
 export const LAYOUT_VIEWBOX = { width: 600, height: 920 };
 
 export const egyptStationsLayout = {
+  'Marsa Matrouh': { x: 40, y: 150, labelSide: 'right' },
   Alexandria: { x: 150, y: 60, labelSide: 'left' },
-  Mansoura: { x: 450, y: 60, labelSide: 'right' },
+  Damanhour: { x: 200, y: 120, labelSide: 'left' },
+  'Kafr El-Sheikh': { x: 330, y: 70, labelSide: 'left' },
+  Mansoura: { x: 450, y: 70, labelSide: 'right' },
+  Damietta: { x: 560, y: 35, labelSide: 'left' },
   'Port Said': { x: 555, y: 110, labelSide: 'left' },
   Tanta: { x: 300, y: 140, labelSide: 'right' },
+  Benha: { x: 350, y: 195, labelSide: 'left' },
   Zagazig: { x: 400, y: 175, labelSide: 'right' },
   Ismailia: { x: 545, y: 215, labelSide: 'left' },
   Cairo: { x: 330, y: 250, labelSide: 'right' },

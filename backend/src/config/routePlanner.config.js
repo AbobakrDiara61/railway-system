@@ -7,7 +7,7 @@
 export const MIN_TRANSFER_MINUTES = 15;
 export const MAX_WAIT_MINUTES = 240; // 4 hours max layover between legs
 export const MAX_TRANSFERS = 2;
-export const MAX_TRACE_STEPS = 300;
+export const MAX_TRACE_STEPS = 450;
 
 export const DEFAULT_PRIORITY = 'fastest';
 export const VALID_PRIORITIES = ['fastest', 'cheapest', 'safest'];

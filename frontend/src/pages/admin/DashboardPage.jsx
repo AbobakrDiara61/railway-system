@@ -170,7 +170,7 @@ export function DashboardPage() {
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={bookingTrend} margin={{ top:5, right:10, bottom:5, left:0 }}>
                 <XAxis dataKey="month" tick={{ fill:'#4a6080', fontSize:11 }} axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fill:'#4a6080', fontSize:11 }} axisLine={false} tickLine={false} width={30} />
+                <YAxis allowDecimals={false} tick={{ fill:'#4a6080', fontSize:11 }} axisLine={false} tickLine={false} width={44} />
                 <Tooltip
                   contentStyle={{ background:'rgba(10,18,35,0.95)', border:'1px solid rgba(0,229,255,0.2)', borderRadius:'10px', fontSize:'12px' }}
                   labelStyle={{ color:'#00e5ff' }} itemStyle={{ color:'#e2eaf4' }} />
