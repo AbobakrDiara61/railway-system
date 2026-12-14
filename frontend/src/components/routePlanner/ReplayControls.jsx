@@ -18,6 +18,8 @@ export function ReplayControls() {
   useEffect(() => pause, [pause]);
 
   const empty = steps.length === 0;
+  const current = steps[stepIndex - 1];
+  const { colors } = animationConfig;
   const buttonClass = 'btn-navy px-3 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40';
 
   return (
@@ -58,9 +60,23 @@ export function ReplayControls() {
         </span>
         {truncated && <span className="badge badge-warning">Trace truncated</span>}
       </div>
+      <p className="text-xs text-slate-500">
+        The replay is a Dijkstra search for this priority: a queue ordered by score (lower is better); the lowest
+        entry is taken out, the trains you can change to from there are added, and the search stops when the
+        destination comes out first. The planner gets the same best route with McRAPTOR.
+      </p>
+      <div className="flex flex-wrap gap-3 text-[11px] text-slate-400" aria-hidden="true">
+        <span><i className="inline-block w-2.5 h-2.5 rounded-full align-middle mr-1" style={{ background: colors.cyan }} />reached / train added</span>
+        <span><i className="inline-block w-2.5 h-2.5 rounded-full align-middle mr-1" style={{ background: colors.purple }} />change of train</span>
+        <span><i className="inline-block w-2.5 h-2.5 rounded-full align-middle mr-1" style={{ background: colors.gold }} />best route</span>
+        <span><i className="inline-block w-2.5 h-2.5 rounded-full align-middle mr-1 border border-white" />current step</span>
+      </div>
       {/* Announced only when paused, so playback does not flood screen readers */}
-      <p className="text-xs text-slate-400 min-h-[1rem]" aria-live={isPlaying ? 'off' : 'polite'}>
-        {describeStep(steps[stepIndex - 1])}
+      <p className="text-sm text-slate-200 min-h-[2.5rem] glass px-3 py-2" aria-live={isPlaying ? 'off' : 'polite'}>
+        {describeStep(current)}
+        {current && Number.isInteger(current.queueSize) && (
+          <span className="block text-xs text-slate-500 mt-0.5">Entries waiting in the queue: {current.queueSize}</span>
+        )}
       </p>
     </div>
   );

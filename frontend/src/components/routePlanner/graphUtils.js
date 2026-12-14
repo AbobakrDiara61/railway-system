@@ -45,6 +45,7 @@ export function deriveReplay(steps, stepIndex) {
 
 export function describeStep(step) {
   if (!step) return 'Press Play or Step to replay the search.';
+  if (step.text) return step.text; // the server says what the search did
   if (step.type === 'visit') return `Reached ${step.city} (cost ${step.cost})`;
   const move =
     step.kind === 'transfer'

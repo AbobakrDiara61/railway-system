@@ -16,9 +16,9 @@
 --   passenger   : <name>@demo.rail.eg  / Passenger123!   (10 more, see section 1)
 --
 -- Contents (journey/booking counts vary slightly with the time it is loaded):
---   17 stations, 40 routes (20 corridors, both directions), 13 trains,
---   45 carriages, 1,928 seats, ~770 journeys (~410 upcoming, ~355 completed
---   with delay history, 3 cancelled), ~270 bookings with ~450 tickets.
+--   17 stations, 56 routes (28 corridors, both directions), 30 trains,
+--   106 carriages, 4,560 seats, ~1,930 journeys (~1,050 upcoming, ~870
+--   completed with delay history, 3 cancelled), ~620 bookings with ~1,000 tickets.
 --
 -- Helper tables are named _seed_* and dropped at the end.
 -- ============================================================
@@ -138,6 +138,8 @@ INSERT INTO station (station_id, station_name, city, state, latitude, longitude)
 
 -- ============================================================
 -- 3. Routes — every corridor in both directions (odd id = outbound).
+-- Routes 41-56 link the remaining stations straight to Cairo Ramses, so every
+-- station has a direct line to Cairo (the hub of the daily wave in section 6).
 -- Distances are approximate rail kilometres. Route 1 stays Cairo -> Alexandria.
 -- The Smart Route planner can chain these, e.g. Cairo -> Tanta -> Alexandria,
 -- Cairo -> Tanta -> Mansoura, Cairo -> Zagazig -> Ismailia -> Port Said,
@@ -183,7 +185,24 @@ INSERT INTO route (route_id, route_name, origin_station_id, destination_station_
   (37, 'Cairo - Asyut',           1,  13, 375.00),
   (38, 'Asyut - Cairo',           13, 1,  375.00),
   (39, 'Ismailia - Suez',         8,  10,  88.00),
-  (40, 'Suez - Ismailia',         10, 8,   88.00);
+  (40, 'Suez - Ismailia',         10, 8,   88.00),
+  -- Cairo hub corridors (direct trains to every station, see section 6)
+  (41, 'Cairo - Alexandria Misr', 1,  3,  208.00),
+  (42, 'Alexandria Misr - Cairo', 3,  1,  208.00),
+  (43, 'Cairo - Giza',            1,  4,   12.00),
+  (44, 'Giza - Cairo',            4,  1,   12.00),
+  (45, 'Cairo - Ismailia',        1,  8,  125.00),
+  (46, 'Ismailia - Cairo',        8,  1,  125.00),
+  (47, 'Cairo - Port Said',       1,  9,  205.00),
+  (48, 'Port Said - Cairo',       9,  1,  205.00),
+  (49, 'Cairo - Beni Suef',       1,  11, 124.00),
+  (50, 'Beni Suef - Cairo',       11, 1,  124.00),
+  (51, 'Cairo - Minya',           1,  12, 247.00),
+  (52, 'Minya - Cairo',           12, 1,  247.00),
+  (53, 'Cairo - Sohag',           1,  14, 467.00),
+  (54, 'Sohag - Cairo',           14, 1,  467.00),
+  (55, 'Cairo - Qena',            1,  15, 609.00),
+  (56, 'Qena - Cairo',            15, 1,  609.00);
 
 -- ============================================================
 -- 4. Trains (one in maintenance, one delayed)
@@ -203,7 +222,25 @@ INSERT INTO train (train_id, train_number, type, driver_name, status) VALUES
   (10, 'RG-1902', 'normal',  'Ragab El-Sherbiny',  'active'),       -- Luxor <-> Aswan
   (11, 'RG-751',  'normal',  'Nabil Hegazy',       'active'),       -- Suez lines
   (12, 'RG-1004', 'normal',  'Adel Abdelmoneim',   'active'),       -- Upper Egypt local
-  (13, 'EX-905',  'express', 'Karim Samy',         'maintenance');  -- out of service
+  (13, 'EX-905',  'express', 'Karim Samy',         'maintenance'),  -- out of service
+  -- Cairo hub wave (section 6): one train per station, two for Aswan
+  (14, 'EX-3004', 'express', 'Hany Fouad', 'active'),
+  (15, 'EX-3006', 'express', 'Samir Lotfy', 'active'),
+  (16, 'RG-3008', 'normal', 'Wael Mansour', 'active'),
+  (17, 'RG-3010', 'normal', 'Ayman Kamal', 'active'),
+  (18, 'RG-3012', 'normal', 'Sherif Adel', 'active'),
+  (19, 'RG-3014', 'normal', 'Khaled Mostafa', 'active'),
+  (20, 'RG-3016', 'normal', 'Yasser Hamed', 'active'),
+  (21, 'EX-3018', 'express', 'Osama Zaki', 'active'),
+  (22, 'RG-3020', 'normal', 'Reda Ibrahim', 'active'),
+  (23, 'RG-3022', 'normal', 'Hesham Anwar', 'active'),
+  (24, 'EX-3024', 'express', 'Ibrahim Saad', 'active'),
+  (25, 'EX-3026', 'express', 'Emad Hosny', 'active'),
+  (26, 'EX-3028', 'express', 'Mostafa Rashad', 'active'),
+  (27, 'EX-3030', 'express', 'Alaa Fawzy', 'active'),
+  (28, 'EX-3032', 'express', 'Magdy Tawfik', 'active'),
+  (29, 'EX-3034', 'express', 'Hassan Shawky', 'active'),
+  (30, 'EX-3036', 'express', 'Walid Sabry', 'active');
 
 -- ============================================================
 -- 5. Carriages and seats
@@ -314,7 +351,46 @@ INSERT INTO _seed_legs VALUES
   (44, 12, 26, '17:15', 105, 4, 3, 'main'),
   -- EX-905 ran Cairo <-> Alexandria before going into maintenance (history only)
   (45, 13, 1,  '09:00', 150, 1, 0, 'past'),
-  (46, 13, 2,  '13:00', 150, 1, 0, 'past');
+  (46, 13, 2,  '13:00', 150, 1, 0, 'past'),
+  -- Cairo hub wave, every day: a train from every station arrives at Cairo
+  -- Ramses at 10:30 and one leaves for every station at 11:15, so any station
+  -- reaches any other with at most one change (45 min at Cairo). One train per
+  -- station turns round at Cairo; Aswan (12.5 h each way) needs two trains on
+  -- alternate days. Times before 10:30 - duration wrap to the previous day.
+  (47, 14, 2, '08:00', 150, 1, 0, 'core'),  -- Alexandria Sidi Gaber -> Cairo
+  (48, 14, 1, '11:15', 150, 1, 0, 'core'),  -- Cairo -> Alexandria Sidi Gaber
+  (49, 15, 42, '07:50', 160, 1, 0, 'core'),  -- Alexandria Misr -> Cairo
+  (50, 15, 41, '11:15', 160, 1, 0, 'core'),  -- Cairo -> Alexandria Misr
+  (51, 16, 44, '10:10', 20, 1, 0, 'core'),  -- Giza -> Cairo
+  (52, 16, 43, '11:15', 20, 1, 0, 'core'),  -- Cairo -> Giza
+  (53, 17, 4, '09:00', 90, 1, 0, 'core'),  -- Tanta -> Cairo
+  (54, 17, 3, '11:15', 90, 1, 0, 'core'),  -- Cairo -> Tanta
+  (55, 18, 10, '08:15', 135, 1, 0, 'core'),  -- Mansoura -> Cairo
+  (56, 18, 9, '11:15', 135, 1, 0, 'core'),  -- Cairo -> Mansoura
+  (57, 19, 12, '09:15', 75, 1, 0, 'core'),  -- Zagazig -> Cairo
+  (58, 19, 11, '11:15', 75, 1, 0, 'core'),  -- Cairo -> Zagazig
+  (59, 20, 46, '08:30', 120, 1, 0, 'core'),  -- Ismailia -> Cairo
+  (60, 20, 45, '11:15', 120, 1, 0, 'core'),  -- Cairo -> Ismailia
+  (61, 21, 48, '07:30', 180, 1, 0, 'core'),  -- Port Said -> Cairo
+  (62, 21, 47, '11:15', 180, 1, 0, 'core'),  -- Cairo -> Port Said
+  (63, 22, 18, '08:15', 135, 1, 0, 'core'),  -- Suez -> Cairo
+  (64, 22, 17, '11:15', 135, 1, 0, 'core'),  -- Cairo -> Suez
+  (65, 23, 50, '08:45', 105, 1, 0, 'core'),  -- Beni Suef -> Cairo
+  (66, 23, 49, '11:15', 105, 1, 0, 'core'),  -- Cairo -> Beni Suef
+  (67, 24, 52, '07:10', 200, 1, 0, 'core'),  -- Minya -> Cairo
+  (68, 24, 51, '11:15', 200, 1, 0, 'core'),  -- Cairo -> Minya
+  (69, 25, 38, '05:00', 330, 1, 0, 'core'),  -- Asyut -> Cairo
+  (70, 25, 37, '11:15', 330, 1, 0, 'core'),  -- Cairo -> Asyut
+  (71, 26, 54, '03:50', 400, 1, 0, 'core'),  -- Sohag -> Cairo
+  (72, 26, 53, '11:15', 400, 1, 0, 'core'),  -- Cairo -> Sohag
+  (73, 27, 56, '02:00', 510, 1, 0, 'core'),  -- Qena -> Cairo
+  (74, 27, 55, '11:15', 510, 1, 0, 'core'),  -- Cairo -> Qena
+  (75, 28, 20, '01:30', 540, 1, 0, 'core'),  -- Luxor -> Cairo
+  (76, 28, 19, '11:15', 540, 1, 0, 'core'),  -- Cairo -> Luxor
+  (77, 29, 22, '22:00', 750, 2, 0, 'core'),
+  (78, 29, 21, '11:15', 750, 2, 1, 'core'),
+  (79, 30, 22, '22:00', 750, 2, 1, 'core'),
+  (80, 30, 21, '11:15', 750, 2, 0, 'core');
 
 DROP TABLE IF EXISTS _seed_days;
 CREATE TABLE _seed_days (d INT PRIMARY KEY, period VARCHAR(10));

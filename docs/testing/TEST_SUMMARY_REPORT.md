@@ -9,7 +9,7 @@
 
 ## 1. Summary
 
-All **132** automated test cases passed: 88 unit, 9 integration, 9 end-to-end in the browser, 23 security and 3 performance cases. All four performance requirements (NFR-P01 … P04) are met with a wide margin. The unit, integration and security suites together cover **88.1 %** of the backend lines and **83.1 %** of its branches. The defect log records **31** defects, all closed. None is open.
+All **134** automated test cases passed: 90 unit, 9 integration, 9 end-to-end in the browser, 23 security and 3 performance cases. All four performance requirements (NFR-P01 … P04) are met with a wide margin. The unit, integration and security suites together cover **88.1 %** of the backend lines and **83.1 %** of its branches. The defect log records **32** defects, all closed. None is open.
 
 **Security testing** (attack suite, OWASP ZAP scan, `npm audit`) found 6 of these defects. One was critical: the Docker stack signed sessions with a secret that is public in the repository. All six are fixed and re-tested. Details: [SECURITY_TEST_REPORT.md](SECURITY_TEST_REPORT.md).
 
@@ -19,12 +19,12 @@ Six of the seven exit criteria are met. The seventh, UAT sign-off, is waiting fo
 
 | Level | Cases | Passed | Failed | Log |
 |---|---|---|---|---|
-| Unit (`backend/tests`, `node:test`) | 88 | 88 | 0 | [unit-test-run.txt](evidence/unit-test-run.txt) |
+| Unit (`backend/tests`, `node:test`) | 90 | 90 | 0 | [unit-test-run.txt](evidence/unit-test-run.txt) |
 | Integration (live API + MySQL) | 9 | 9 | 0 | [integration-test-run.txt](evidence/integration-test-run.txt) |
 | System: E2E (Playwright, Chromium) | 9 | 9 | 0 | [e2e-test-run.txt](evidence/e2e-test-run.txt), [screenshots](evidence/e2e/) |
 | System: security (OWASP Top 10 attacks) | 23 | 23 | 0 | [security-test-run.txt](evidence/security/security-test-run.txt), [security-ratelimit-run.txt](evidence/security/security-ratelimit-run.txt) |
 | System: performance (load script; PERF-03 is E2E-09) | 3 | 3 | 0 | [nfr-results.md](evidence/performance/nfr-results.md) |
-| **Total** | **132** | **132** | **0** | |
+| **Total** | **134** | **134** | **0** | |
 
 Every case, with its technique and requirement, is listed in [TEST_CASES.md](TEST_CASES.md).
 
@@ -47,12 +47,12 @@ Every case, with its technique and requirement, is listed in [TEST_CASES.md](TES
 
 ## 3. Coverage (white-box)
 
-Measured with c8 (V8 coverage) over all 64 files in `backend/src`; files that no test loads count as 0 %.
+Measured with c8 (V8 coverage) over all 65 files in `backend/src`; files that no test loads count as 0 %.
 
 | Run | Lines | Branches | Functions | Report |
 |---|---|---|---|---|
-| Unit tests only (`npm run test:coverage`) | 58.0 % (3,244 / 5,596) | 79.4 % (768 / 967) | 68.6 % | [coverage/unit/index.html](coverage/unit/index.html) |
-| Unit + integration + security, with the server under c8 (`npm run test:coverage:system`) | **88.1 %** (4,932 / 5,596) | **83.1 %** (983 / 1,183) | 68.3 % | [coverage/system/index.html](coverage/system/index.html) |
+| Unit tests only (`npm run test:coverage`) | 59.2 % (3,416 / 5,768) | 80.5 % (823 / 1,022) | 69.4 % | [coverage/unit/index.html](coverage/unit/index.html) |
+| Unit + integration + security, with the server under c8 (`npm run test:coverage:system`) | **88.7 %** (5,114 / 5,768) | **83.7 %** (1,035 / 1,236) | 68.6 % | [coverage/system/index.html](coverage/system/index.html) |
 
 ![Coverage report, unit + integration + security](evidence/coverage-system.png)
 
@@ -103,10 +103,10 @@ The function percentage is lower than the line percentage for two reasons:
 | Severity | Found | Closed | Open |
 |---|---|---|---|
 | Critical | 5 | 5 | 0 |
-| Major | 19 | 19 | 0 |
+| Major | 20 | 20 | 0 |
 | Minor | 7 | 7 | 0 |
 
-- **Who found them:** code reviews and SRS audits found 17 of the 31 defects; running the system found 7, the integration suite 1, and security testing 6 (DEF-26 … 31).
+- **Who found them:** code reviews and SRS audits found 17 of the 32 defects; running the system found 8, the integration suite 1, and security testing 6 (DEF-26 … 31). DEF-32 (14 Dec) was a regression from the DEF-30 dependency upgrade: after a database restart the backend could not log in to MySQL.
 - **Regression guard:** each closed defect names the test case that now guards it.
 - **Not defects:** four observations from this cycle are recorded as such (OBS-01 … 04).
 - Details: [DEFECT_LOG.md](DEFECT_LOG.md).
@@ -126,12 +126,12 @@ The function percentage is lower than the line percentage for two reasons:
 
 | # | Criterion (Test plan §7.2) | Target | Actual | Met |
 |---|---|---|---|---|
-| X1 | Automated cases passed | 100 % | 132 / 132 | Yes |
+| X1 | Automated cases passed | 100 % | 134 / 134 | Yes |
 | X2 | Every *Must* FR has a passing test or UAT item | 100 % | 25 / 25 FRs traced | Yes |
 | X3 | NFR-P01 … P04 measured and within limits | 4 / 4 | 4 / 4 | Yes |
 | X4 | Open Critical or Major defects | 0 | 0 | Yes |
 | X5 | Business-rule modules, line coverage | 100 % | 100 % (six modules) | Yes |
-| X6 | Backend line coverage, unit + integration | ≥ 80 % | 88.1 % (unit + integration + security) | Yes |
+| X6 | Backend line coverage, unit + integration | ≥ 80 % | 88.7 % (unit + integration + security) | Yes |
 | X7 | UAT checklist signed by two or more members | Signed | Pending | **No** (scheduled) |
 
 ## 8. Residual risks

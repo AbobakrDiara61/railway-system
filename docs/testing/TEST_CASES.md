@@ -2,11 +2,11 @@
 
 Each row is one test case. The **ID** is also the start of the test name in the code, so a row can be found with a text search. The **Result** column is taken from the recorded run logs in [evidence/](evidence/), not typed by hand. Techniques: **EP** equivalence partitioning, **BVA** boundary value analysis, **Decision table**, **State transition**, **Back-to-back** (two implementations compared); *Functional* means a black-box check of the stated behaviour.
 
-**Totals: 132 test cases, 132 passed, 0 failed.** Runs of 13 Dec 2026, against branch `dev` plus this testing work.
+**Totals: 134 test cases, 134 passed, 0 failed.** Runs of 13–14 Dec 2026, against branch `dev` plus this testing work.
 
 | Level | Cases | Passed | Log |
 |---|---|---|---|
-| Unit | 88 | 88 | [unit-test-run.txt](evidence/unit-test-run.txt) |
+| Unit | 90 | 90 | [unit-test-run.txt](evidence/unit-test-run.txt) |
 | Integration (API + MySQL) | 9 | 9 | [integration-test-run.txt](evidence/integration-test-run.txt) |
 | System, E2E in the browser | 9 | 9 | [e2e-test-run.txt](evidence/e2e-test-run.txt), [screenshots](evidence/e2e/) |
 | System, performance (PERF-03 is E2E-09, counted above) | 3 | 3 | [nfr-results.md](evidence/performance/nfr-results.md), [nfr-p03-results.json](evidence/performance/nfr-p03-results.json) |
@@ -156,6 +156,8 @@ Module under test: `services/routing/paretoRaptor`
 | UT-RAP-03 | Functional | FR-22 | Changes of train respect the wait window, the transfer limit and the no-U-turn rule | **Pass** |
 | UT-RAP-04 | Functional | FR-22 | Target pruning changes the work, not the answer | **Pass** |
 | UT-RAP-05 | Functional | FR-22 | weightedCost scores the four criteria linearly | **Pass** |
+| UT-RAP-06 | Back-to-back | FR-22 | The replay Dijkstra stops at the same best score as McRAPTOR, and ends on its route | **Pass** |
+| UT-RAP-07 | Functional | FR-22 | Every replay step explains itself, and the search stops at the destination | **Pass** |
 
 ### UT-CHAT — Journey assistant
 

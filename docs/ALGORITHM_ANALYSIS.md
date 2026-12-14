@@ -172,7 +172,8 @@ The slider coverage was measured with 6,236 slider settings on the page's own ra
 
 | File | Change |
 |------|--------|
-| `backend/src/services/routing/paretoRaptor.js` | **New.** McRAPTOR search, the Pareto bag, `pickBest` re-ranking and the trace recorder for the replay animation |
+| `backend/src/services/routing/paretoRaptor.js` | **New.** McRAPTOR search, the Pareto bag, `pickBest` re-ranking |
+| `backend/src/services/routing/dijkstraTrace.js` | **New (later).** The replay animation: a time-dependent Dijkstra for the selected weighting, easier to follow than McRAPTOR's rounds; it stops at the same best score (UT-RAP-06) |
 | `backend/src/services/routing/timetable.js` | **New.** Journey rows to trips, departures indexed by station; ISO strings built only for trips in an answer (this halved preparation time) |
 | `backend/src/services/routing/timeExpandedDijkstra.js` | The previous engine, moved unchanged; kept as the reference the tests and the benchmark compare against |
 | `backend/src/services/routePlanner.service.js` | `planRoutes` runs one Pareto search; responses gain `alternatives` (the Pareto set) and `meta.algorithm` / `meta.paretoOptionCount`; the response format is otherwise unchanged |

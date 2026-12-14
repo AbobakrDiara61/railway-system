@@ -1,15 +1,15 @@
 # Rail Egypt — API integration test run
-# 2026-12-13T19:28:33+02:00 · docker exec -e API_BASE_URL=http://localhost:5000/api rail-backend node --test --test-reporter=spec tests/api.integration.test.js · Node v20.20.2
+# 2026-12-14T17:41:49+02:00 · docker exec -e API_BASE_URL=http://localhost:5000/api rail-backend node --test --test-reporter=spec tests/api.integration.test.js · Node v20.20.2
 
-✔ IT-01 every response uses the { success, message, data } envelope (NFR-M04) (207.224799ms)
-✔ IT-02 login: wrong email and wrong password give the same generic 401, no token in the body (102.150532ms)
-✔ IT-03 register: validates input, stores names, account unverified but usable (FR-01/FR-04) (78.162638ms)
-✔ IT-04 search: guests are rejected, filters are optional, only future journeys (FR-07) (23.443004ms)
-✔ IT-05 booking: server price, client money fields ignored, double booking 409 (FR-09) (35.524617ms)
-✔ IT-06 booking: rejects seats from another train and missing passenger details (24.09762ms)
-✔ IT-07 cancel: cancelled booking stays in history after its seat is re-booked (FR-10/FR-11) (1544.462752ms)
-✔ IT-08 ownership: a passenger cannot view or cancel someone else's booking (25.632985ms)
-✔ IT-09 rbac: passengers blocked from admin APIs; journey delete is Super-Admin only (FR-17/FR-20) (28.371192ms)
+✔ IT-01 every response uses the { success, message, data } envelope (NFR-M04) (231.410526ms)
+✔ IT-02 login: wrong email and wrong password give the same generic 401, no token in the body (100.711463ms)
+✔ IT-03 register: validates input, stores names, account unverified but usable (FR-01/FR-04) (76.173994ms)
+✔ IT-04 search: guests are rejected, filters are optional, only future journeys (FR-07) (30.474759ms)
+✔ IT-05 booking: server price, client money fields ignored, double booking 409 (FR-09) (33.367874ms)
+✔ IT-06 booking: rejects seats from another train and missing passenger details (38.926941ms)
+✔ IT-07 cancel: cancelled booking stays in history after its seat is re-booked (FR-10/FR-11) (127.913366ms)
+✔ IT-08 ownership: a passenger cannot view or cancel someone else's booking (23.737655ms)
+✔ IT-09 rbac: passengers blocked from admin APIs; journey delete is Super-Admin only (FR-17/FR-20) (35.761092ms)
 ℹ tests 9
 ℹ suites 0
 ℹ pass 9
@@ -17,4 +17,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2139.955992
+ℹ duration_ms 774.164861

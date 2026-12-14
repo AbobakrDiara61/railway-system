@@ -1,6 +1,6 @@
 # Rail Egypt — Defect Log
 
-This log lists every defect found by testing, review or audit that has a fix commit in the repository, from the first integrated build (11 Dec 2026) to the end of the test cycle (13 Dec 2026).
+This log lists every defect found by testing, review or audit that has a fix commit in the repository, from the first integrated build (11 Dec 2026) to the end of the test cycle (13 Dec 2026), plus one regression found on 14 Dec (DEF-32).
 
 - **Severity:**
   - **Critical:** security hole or data corruption.
@@ -50,25 +50,28 @@ This log lists every defect found by testing, review or audit that has a fix com
 | DEF-29 | 13 Dec | Security testing | Major | NFR-S08 | `PUT /auth/change-password` had no rate limit, so a stolen session could be used to guess the current password without limit | `4b6bbef` | ST-22 |
 | DEF-30 | 13 Dec | Security testing | Major | NFR-S08, NFR-S13 | `npm audit` found known vulnerabilities in production dependencies: backend `proxy-addr` (critical), `body-parser` (high), `mysql2`, `qs`; frontend `axios`, `follow-redirects`, `form-data` (high), `@remix-run/router` | `4b6bbef` | `npm audit` after the fix: backend 0 in production dependencies; frontend see the Security Test Report §5 |
 | DEF-31 | 13 Dec | Security testing | Minor | NFR-S09 | The web server sent its nginx version in the `Server` header and had no `Permissions-Policy`, `Cross-Origin-Opener-Policy` or `Cross-Origin-Resource-Policy` header (OWASP ZAP baseline scan) | `4b6bbef` | ZAP re-scan, ST-17 |
+| DEF-32 | 14 Dec | Manual/E2E | Major | NFR-A02, NFR-R05 | Regression from DEF-30: the newer `mysql2` driver no longer fetched MySQL 8's public key over plain TCP. After the MySQL container restarted, every login and every query answered 500 "Internal server error" (the demo-login buttons stopped working) | `37856dc` | Manual: sign-in works after `docker restart rail-mysql`; IT-01 … 09 and ST-01 … 23 pass |
 
 ## 2. Summary
 
 | Severity | Found | Closed | Open |
 |---|---|---|---|
 | Critical | 5 | 5 | 0 |
-| Major | 19 | 19 | 0 |
+| Major | 20 | 20 | 0 |
 | Minor | 7 | 7 | 0 |
-| **Total** | **31** | **31** | **0** |
+| **Total** | **32** | **32** | **0** |
 
 | Found by | Count |
 |---|---|
 | Review (code review) | 9 |
 | Audit (SRS against code) | 8 |
-| Manual/E2E testing | 7 |
+| Manual/E2E testing | 8 |
 | Integration suite | 1 |
 | Security testing | 6 |
 
-Defects were caught mostly by reviews and audits (17 of 31). Running the system found 8, mostly through the UI. Security testing found the last 6 (DEF-26 … 31), one of them critical (DEF-28): attacking the running system found what reading the code had not, because the weak secret was in the deployment configuration, not in the code. The unit tests added in this cycle found no new defect. They now guard the fixed behaviour of DEF-08, 10, 11, 16, 17, 19, 22, 26, 27 and 28 against regression.
+Defects were caught mostly by reviews and audits (17 of 32). Running the system found 9, mostly through the UI. Security testing found 6 (DEF-26 … 31), one of them critical (DEF-28): attacking the running system found what reading the code had not, because the weak secret was in the deployment configuration, not in the code. The unit tests added in this cycle found no new defect. They now guard the fixed behaviour of DEF-08, 10, 11, 16, 17, 19, 22, 26, 27 and 28 against regression.
+
+DEF-32 is a regression caused by a fix: the dependency upgrade for DEF-30 changed how the database driver logs in. It only appeared after the database restarted, which no test run did. Lesson: after a dependency upgrade, restart the whole stack before re-testing.
 
 ## 3. Issues found during this test cycle that are not defects
 

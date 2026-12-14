@@ -20,6 +20,11 @@ const pool = mysql.createPool({
     // DATE columns (birth_date) stay 'YYYY-MM-DD' strings: as JS Dates they
     // become local midnight and shift a day when serialised to UTC JSON.
     dateStrings:        ['DATE'],
+    // MySQL 8 (caching_sha2_password) needs its RSA public key on the first login after
+    // it starts; mysql2 3.26 no longer fetches it over plain TCP unless allowed. The
+    // backend reaches MySQL only on the private Docker network or localhost, so fetching
+    // it is safe here; a remote database would use TLS (`ssl`) instead (DEF-32).
+    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== 'false',
     enableKeepAlive:    true,
     keepAliveInitialDelay: 30000,
 });

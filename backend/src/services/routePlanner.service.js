@@ -11,7 +11,8 @@ import {
 } from '../config/routePlanner.config.js';
 import { getBatchExpectedDelays } from './aiDelay.service.js';
 import { buildTimetable, toDateKey } from './routing/timetable.js';
-import { paretoSearch, pickBest, legsOf, createTraceRecorder } from './routing/paretoRaptor.js';
+import { paretoSearch, pickBest, legsOf } from './routing/paretoRaptor.js';
+import { dijkstraTrace } from './routing/dijkstraTrace.js';
 
 // The earlier engine stays importable from here (the tests and the benchmark use it).
 export { MinHeap, buildTimeExpandedGraph, runTimeExpandedDijkstra } from './routing/timeExpandedDijkstra.js';
@@ -376,7 +377,7 @@ function describeAlternatives(options, picks) {
 /**
  * Pure, injectable route planner entry point.
  * One McRAPTOR Pareto search answers fastest, cheapest, safest (plus optional custom weights);
- * the search trace is scored with, and attached for, the primary/selected priority only.
+ * the replay trace (a Dijkstra, routing/dijkstraTrace.js) is made for the primary/selected priority only.
  */
 export async function planRoutes({
     stations,
@@ -450,8 +451,6 @@ export async function planRoutes({
     const primaryKey = parsedCustomWeights ? 'custom' : normalizedPriority;
     const primaryWeights = parsedCustomWeights ?? PRIORITY_WEIGHTS[primaryKey];
 
-    const recorder = createTraceRecorder({ weights: primaryWeights, maxTransfers, maxSteps: maxTraceSteps });
-    recorder.visitOrigin(origin);
     const { options } = paretoSearch({
         timetable,
         originStationId: origin.station_id,
@@ -460,7 +459,6 @@ export async function planRoutes({
         minTransferMinutes,
         maxWaitMinutes,
         maxTransfers,
-        trace: recorder,
     });
 
     // Every weighting's best journey is in the Pareto set: each answer is a pick.
@@ -471,7 +469,20 @@ export async function planRoutes({
         picks[pKey] = pickBest(options, weightsFor[pKey]);
         results[pKey] = toRouteResult(picks[pKey]);
     }
-    const primaryTrace = recorder.finish(picks[primaryKey]?.option ?? null);
+    // The replay is a Dijkstra for the selected weights: easier to follow than
+    // McRAPTOR's rounds, with the same best score; it ends on the card's route.
+    const primaryTrace = dijkstraTrace({
+        timetable,
+        origin,
+        destination,
+        date,
+        weights: primaryWeights,
+        option: picks[primaryKey]?.option ?? null,
+        minTransferMinutes,
+        maxWaitMinutes,
+        maxTransfers,
+        maxSteps: maxTraceSteps,
+    });
 
     // True minimum time and fare over all journeys, so "no faster/cheaper alternative"
     // is a checked fact rather than a comparison between the three presets only.

@@ -25,7 +25,7 @@
  * trip, which keeps the maximum-wait rule (an earlier arrival can miss a train
  * a later one catches) exact.
  */
-import { MAX_TRANSFERS, MAX_TRACE_STEPS, MAX_WAIT_MINUTES, MIN_TRANSFER_MINUTES } from '../../config/routePlanner.config.js';
+import { MAX_TRANSFERS, MAX_WAIT_MINUTES, MIN_TRANSFER_MINUTES } from '../../config/routePlanner.config.js';
 import { transferTargets } from './timetable.js';
 
 const EPS = 1e-9;
@@ -68,8 +68,7 @@ function insertPareto(bag, label) {
  *
  * Boarding is allowed on trips that leave the origin (on `date`, when given);
  * a change of train needs a wait of minTransferMinutes..maxWaitMinutes and
- * may not go straight back. `trace` (optional) records the steps the replay
- * animation shows, scored with trace.weights.
+ * may not go straight back. The replay animation uses dijkstraTrace.js.
  *
  * Returns the Pareto set at the destination (labels with their trips linked
  * through `parent`) and counters for the benchmark.
@@ -83,7 +82,6 @@ export function paretoSearch({
     maxWaitMinutes = MAX_WAIT_MINUTES,
     maxTransfers = MAX_TRANSFERS,
     targetPruning = true,
-    trace = null,
 }) {
     const bags = new Map(); // trip index -> labels ending with that trip
     const target = [];
@@ -104,7 +102,6 @@ export function paretoSearch({
         }
         if (!insertPareto(bagOf(label.trip), label)) return;
         stats.labelsCreated += 1;
-        trace?.onLabel(label);
         if (label.trip.destination_station_id === destinationStationId) insertPareto(target, label);
         else marked.push(label);
     };
@@ -203,139 +200,3 @@ export function legsOf(option) {
     return legs.reverse();
 }
 
-/**
- * Records the search for the replay animation in the planner's trace format
- * ('visit', 'relax', 'path'), keeping room at the end for the final route.
- */
-export function createTraceRecorder({ weights, maxTransfers = MAX_TRANSFERS, maxSteps = MAX_TRACE_STEPS }) {
-    const steps = [];
-    let truncated = false;
-    const explorationLimit = Math.max(0, maxSteps - (2 * maxTransfers + 1));
-
-    const push = (entry, limit) => {
-        if (steps.length >= limit) {
-            truncated = true;
-            return;
-        }
-        steps.push({ step: steps.length + 1, ...entry });
-    };
-    const round2 = (n) => Number(n.toFixed(2));
-    const costBefore = (label) => (label.parent ? weightedCost(label.parent, weights) : 0);
-
-    return {
-        weights,
-        /** The search starts at the origin station. */
-        visitOrigin(station) {
-            push(
-                {
-                    type: 'visit',
-                    nodeId: 'START',
-                    stationId: station.station_id,
-                    stationName: station.station_name,
-                    city: station.city,
-                    time: null,
-                    cost: 0,
-                    totalTime: 0,
-                    totalPrice: 0,
-                    totalDelay: 0,
-                    transfers: 0,
-                },
-                explorationLimit
-            );
-        },
-        onLabel(label) {
-            const t = label.trip;
-            let cost = costBefore(label);
-            if (label.parent) {
-                const waitCost = weights.time * label.waitMinutes + weights.transfer;
-                cost += waitCost;
-                push(
-                    {
-                        type: 'relax',
-                        fromStationId: t.origin_station_id,
-                        fromCity: t.origin_city,
-                        toStationId: t.origin_station_id,
-                        toCity: t.origin_city,
-                        journeyId: null,
-                        kind: 'transfer',
-                        waitMinutes: label.waitMinutes,
-                        edgeCost: round2(waitCost),
-                        newCost: round2(cost),
-                    },
-                    explorationLimit
-                );
-            }
-            const rideCost = weights.time * t.rideMinutes + weights.price * t.price + weights.delay * t.expectedDelay;
-            push(
-                {
-                    type: 'relax',
-                    fromStationId: t.origin_station_id,
-                    fromCity: t.origin_city,
-                    toStationId: t.destination_station_id,
-                    toCity: t.destination_city,
-                    journeyId: t.journey_id,
-                    kind: 'ride',
-                    waitMinutes: 0,
-                    edgeCost: round2(rideCost),
-                    newCost: round2(cost + rideCost),
-                },
-                explorationLimit
-            );
-            push(
-                {
-                    type: 'visit',
-                    nodeId: `ARR:${t.journey_id}`,
-                    stationId: t.destination_station_id,
-                    stationName: t.destination_station_name,
-                    city: t.destination_city,
-                    time: t.arrIso,
-                    cost: round2(weightedCost(label, weights)),
-                    totalTime: label.time,
-                    totalPrice: round2(label.price),
-                    totalDelay: Number(label.delay.toFixed(1)),
-                    transfers: label.transfers,
-                },
-                explorationLimit
-            );
-        },
-        /** Appends the chosen route and returns the finished trace. */
-        finish(option) {
-            if (option) {
-                for (const leg of legsOf(option)) {
-                    const t = leg.trip;
-                    if (leg.parent) {
-                        push(
-                            {
-                                type: 'path',
-                                fromStationId: t.origin_station_id,
-                                fromCity: t.origin_city,
-                                toStationId: t.origin_station_id,
-                                toCity: t.origin_city,
-                                journeyId: null,
-                                kind: 'transfer',
-                                waitMinutes: leg.waitMinutes,
-                                cost: round2(costBefore(leg) + weights.time * leg.waitMinutes + weights.transfer),
-                            },
-                            maxSteps
-                        );
-                    }
-                    push(
-                        {
-                            type: 'path',
-                            fromStationId: t.origin_station_id,
-                            fromCity: t.origin_city,
-                            toStationId: t.destination_station_id,
-                            toCity: t.destination_city,
-                            journeyId: t.journey_id,
-                            kind: 'ride',
-                            waitMinutes: 0,
-                            cost: round2(weightedCost(leg, weights)),
-                        },
-                        maxSteps
-                    );
-                }
-            }
-            return { steps, truncated, maxSteps };
-        },
-    };
-}

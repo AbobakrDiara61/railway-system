@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | System | Rail Egypt — online railway ticket booking |
-| Requirements baseline | SRS v1.3 (`docs/SRS_Rail_Egypt.md`, `Rail_Egypt_Requirements_Specification.pdf`) |
+| Requirements baseline | SRS v1.7 (`docs/SRS_Rail_Egypt.md`) |
 | Companion documents | `docs/SECURITY.md` (threat model, OWASP mapping), `docs/testing/` (test plan, cases, report), `docs/contracts.md` (API reference) |
 | Scope | Describes the code as it is in this repository: `frontend/`, `backend/`, `ai-service/`, `docker/`, `docker-compose.yml` |
 
@@ -84,7 +84,7 @@ backend/src/
 | Routes | Map path/verb to a chain: `protect` → role guard → (rate limiter) → handler. Authorisation is declared here (NFR-S04). | Contain logic or SQL. |
 | Middlewares | Authentication, authorisation, throttling, error → HTTP translation. | Know about specific entities. |
 | Controllers | Validate and normalise input (`utils/validate.js`), enforce rules (ownership, schedule, booking window), compute prices, call repositories, send `{ success, message, data }`. | Write SQL; catch errors just to re-format them. |
-| Services | Algorithms that are larger than one use case: time-expanded Dijkstra (`routePlanner.service.js`), AI client with fallback (`aiDelay.service.js`). | Touch `req`/`res`. |
+| Services | Algorithms that are larger than one use case: McRAPTOR route planner (`routePlanner.service.js`, `services/routing/`), AI client with fallback (`aiDelay.service.js`). | Touch `req`/`res`. |
 | Repositories | One function per query; parameterised SQL; transactions for multi-statement writes. | Make HTTP decisions (exception: they may throw `HttpError` 400/409 from inside a transaction, e.g. seat conflict). |
 
 **Dependency rule**: dependencies point inwards/downwards only — `routes → middlewares, controllers → services → repositories →
@@ -297,6 +297,8 @@ limits are per client IP) → MySQL pool (10 connections, `utf8mb4`). Without Do
 ---
 
 ## 6. Data view
+
+The diagram shows the main columns of each table; `backend/src/queries/schema.sql` and the migrations have the full list.
 
 ```mermaid
 erDiagram

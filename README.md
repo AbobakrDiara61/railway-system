@@ -44,7 +44,7 @@ A rule-based assistant (no language model is connected) at `POST /api/chat`, for
 ## Tests
 
 ```bash
-docker compose exec backend npm test                          # unit (88): validators, auth codes, pricing, booking rules, route planner, assistant
+docker compose exec backend npm test                          # unit (90): validators, auth codes, pricing, booking rules, route planner, assistant
 docker compose exec -e API_BASE_URL=http://localhost:5000/api backend npm run test:integration   # API + MySQL (9)
 docker restart rail-backend                                   # resets the auth rate limit (do this before each of the next three)
 docker compose exec -e API_BASE_URL=http://localhost:5000/api -e FRONTEND_URL=http://frontend \

@@ -34,7 +34,7 @@ This matrix traces every requirement in [SRS v1.7](../SRS_Rail_Egypt.md) to the 
 | FR-19 | Admin: dashboard and reporting | Should | — | — | — | UAT-13 | D | UAT |
 | FR-20 | Role-based access control | Must | UT-AUTH-09 | IT-04, IT-08, IT-09 | E2E-08, ST-05, ST-12, ST-13 | — | T | Verified |
 | FR-21 | Password reset | Should | UT-AUTH-01 … 04 | — | — | UAT-04 | T, D | Partly verified: the e-mail step needs a Brevo key |
-| FR-22 | Smart route recommendation | Could | UT-RP-01 … 15, UT-RPC-01 … 04, UT-RAP-01 … 05 | — | — | UAT-14 | T, A (NFR-P06) | Verified |
+| FR-22 | Smart route recommendation | Could | UT-RP-01 … 15, UT-RPC-01 … 04, UT-RAP-01 … 07 | — | — | UAT-14 | T, A (NFR-P06) | Verified |
 | FR-23 | Delay prediction and heatmap | Could | UT-RP-08, UT-RPC-05, 06 | — | — | UAT-14 | T | Verified (fallback path; the AI container is not under test) |
 | FR-24 | Admin: booking oversight | Must | — | IT-08 (admin views and cancels any booking), IT-09 | — | UAT-15 | T, D | Partly verified |
 | FR-25 | Journey assistant | Could | UT-CHAT-01 … 17 | — | — | UAT-16 | T, D | Verified |

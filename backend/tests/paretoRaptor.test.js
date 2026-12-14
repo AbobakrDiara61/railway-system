@@ -5,6 +5,7 @@ import { buildTimetable } from '../src/services/routing/timetable.js';
 import { paretoSearch, pickBest, weightedCost } from '../src/services/routing/paretoRaptor.js';
 import { buildTimeExpandedGraph, runTimeExpandedDijkstra } from '../src/services/routing/timeExpandedDijkstra.js';
 import { PRIORITY_WEIGHTS } from '../src/config/routePlanner.config.js';
+import { dijkstraTrace } from '../src/services/routing/dijkstraTrace.js';
 
 /** Seeded random timetable: `stations` stations, `trips` point-to-point trips over two days. */
 function randomTimetable(seed, stations = 8, trips = 90) {
@@ -122,4 +123,58 @@ test('UT-RAP-04 Target pruning changes the work, not the answer', () => {
 
 test('UT-RAP-05 weightedCost scores the four criteria linearly', () => {
     assert.equal(weightedCost({ time: 100, price: 50, delay: 10, transfers: 1 }, { time: 1, price: 2, delay: 3, transfer: 4 }), 234);
+});
+
+const station = (id) => ({ station_id: id, station_name: `S${id}`, city: `C${id}` });
+
+test('UT-RAP-06 [B2B] The replay Dijkstra stops at the same best score as McRAPTOR, and ends on its route', () => {
+    let found = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+        const { journeys, delays, stations } = randomTimetable(seed);
+        const timetable = buildTimetable(journeys, delays);
+        for (let origin = 1; origin <= stations; origin++) {
+            for (let destination = 1; destination <= stations; destination++) {
+                if (origin === destination) continue;
+                const { options } = paretoSearch({ timetable, originStationId: origin, destinationStationId: destination, date: '2027-03-01' });
+                for (const weights of WEIGHTINGS) {
+                    const pick = pickBest(options, weights);
+                    const trace = dijkstraTrace({
+                        timetable, origin: station(origin), destination: station(destination), date: '2027-03-01',
+                        weights, option: pick?.option ?? null, maxSteps: 100000,
+                    });
+                    const where = `seed ${seed} ${origin}->${destination}`;
+                    assert.equal(trace.bestCost === null, !pick, where);
+                    if (!pick) continue;
+                    found++;
+                    assert.ok(Math.abs(trace.bestCost - pick.cost) < 0.006, `${where}: ${trace.bestCost} vs ${pick.cost}`);
+                    const paths = trace.steps.filter((s) => s.type === 'path' && s.kind === 'ride').map((s) => s.journeyId);
+                    const legs = [];
+                    for (let l = pick.option; l; l = l.parent) legs.unshift(l.trip.journey_id);
+                    assert.deepEqual(paths, legs, where);
+                }
+            }
+        }
+    }
+    assert.ok(found > 500, `enough queries had a route (${found})`);
+});
+
+test('UT-RAP-07 Every replay step explains itself, and the search stops at the destination', () => {
+    const { journeys, delays } = randomTimetable(7);
+    const timetable = buildTimetable(journeys, delays);
+    const { options } = paretoSearch({ timetable, originStationId: 1, destinationStationId: 5, date: '2027-03-01' });
+    const pick = pickBest(options, PRIORITY_WEIGHTS.cheapest);
+    assert.ok(pick, 'the sample query has a route');
+    const trace = dijkstraTrace({
+        timetable, origin: station(1), destination: station(5), date: '2027-03-01',
+        weights: PRIORITY_WEIGHTS.cheapest, option: pick.option,
+    });
+    assert.equal(trace.algorithm, 'dijkstra');
+    assert.ok(trace.steps.every((s) => typeof s.text === 'string' && s.text.length > 0 && Number.isInteger(s.queueSize)));
+    const visits = trace.steps.filter((s) => s.type === 'visit');
+    assert.equal(visits[0].nodeId, 'START');
+    assert.match(visits.at(-1).text, /best route/);
+    assert.equal(visits.at(-1).stationId, 5);
+    // Scores leave the queue in order: each taken entry scores no less than the one before
+    const taken = visits.slice(1).map((v) => v.cost);
+    taken.forEach((c, i) => i && assert.ok(c >= taken[i - 1] - 1e-9, `step ${i}: ${c} after ${taken[i - 1]}`));
 });
