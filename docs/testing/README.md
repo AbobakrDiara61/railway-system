@@ -5,7 +5,8 @@ This folder holds the evidence that Rail Egypt was tested and that testing met i
 | Document | What it gives |
 |---|---|
 | [TEST_PLAN.md](TEST_PLAN.md) | Scope, levels, techniques, environment, entry and exit criteria |
-| [TEST_CASES.md](TEST_CASES.md) | Every test case with its technique, requirement and recorded result (134 cases, all pass) |
+| [TEST_CASES.md](TEST_CASES.md) | Every test case with its technique, requirement and recorded result (157 cases, all pass) |
+| [WHITE_BOX_TESTING.md](WHITE_BOX_TESTING.md) | White-box testing: control-flow graphs, V(G), statement, branch and loop coverage of three functions, mocks, and the c8 reports |
 | [TRACEABILITY_MATRIX.md](TRACEABILITY_MATRIX.md) | Each FR and NFR → the test cases and UAT items that verify it |
 | [DEFECT_LOG.md](DEFECT_LOG.md) | 32 defects found and fixed, with the fix commit and the test that now guards each one |
 | [TEST_SUMMARY_REPORT.md](TEST_SUMMARY_REPORT.md) | Results, coverage, performance, exit-criteria check, residual risks |

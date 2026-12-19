@@ -1,30 +1,30 @@
 # Rail Egypt — security test run (OWASP Top 10 2021)
-# 2026-12-14T17:42:00+02:00 · docker exec -e API_BASE_URL=http://localhost:5000/api -e FRONTEND_URL=http://frontend -e JWT_ACCESS_SECRET=<the server's secret> rail-backend node --test --test-reporter=spec tests/security.test.js · Node v20.20.2
+# 2026-12-19T16:43:59+02:00 · docker exec -e API_BASE_URL=http://localhost:5000/api -e FRONTEND_URL=http://frontend -e JWT_ACCESS_SECRET=<the server's secret> rail-backend node --test --test-reporter=spec tests/security.test.js · Node v20.20.2
 # Backend restarted first, so the auth rate limit starts empty.
 
-✔ ST-01 [A03] SQL injection in the login form does not log in (284.6882ms)
-✔ ST-02 [A03] SQL injection in search filters returns no extra data and no error (17.187992ms)
-✔ ST-03 [A03] SQL injection in URL ids is rejected without a server error (7.475079ms)
-✔ ST-04 [A03] Stored script in a name is kept as plain text and served as JSON only (6.14834ms)
-✔ ST-05 [A07] Every protected endpoint refuses a request without a session (24.860739ms)
-✔ ST-06 [A07] Forged, tampered, "none"-algorithm and expired tokens are refused (27.970753ms)
-✔ ST-07 [A07] Session cookie is HttpOnly, SameSite=Strict and Secure; the token never appears in a body (50.561311ms)
-✔ ST-08 [A07] Login and password reset do not reveal which e-mails exist (6.76729ms)
+✔ ST-01 [A03] SQL injection in the login form does not log in (272.696626ms)
+✔ ST-02 [A03] SQL injection in search filters returns no extra data and no error (19.247003ms)
+✔ ST-03 [A03] SQL injection in URL ids is rejected without a server error (8.858974ms)
+✔ ST-04 [A03] Stored script in a name is kept as plain text and served as JSON only (6.947231ms)
+✔ ST-05 [A07] Every protected endpoint refuses a request without a session (25.622652ms)
+✔ ST-06 [A07] Forged, tampered, "none"-algorithm and expired tokens are refused (16.947771ms)
+✔ ST-07 [A07] Session cookie is HttpOnly, SameSite=Strict and Secure; the token never appears in a body (47.744654ms)
+✔ ST-08 [A07] Login and password reset do not reveal which e-mails exist (7.656704ms)
 Database connected successfully
-✔ ST-09 [A07] One wrong OTP or reset code burns the code, so 6 digits cannot be brute-forced (82.267703ms)
-✔ ST-10 [A07] Weak passwords are refused on register and on change password (NFR-S06) (188.84881ms)
-✔ ST-11 [A01] A passenger cannot read or cancel another passenger's booking or ticket (IDOR) (15.458389ms)
-✔ ST-12 [A01] A passenger is refused every administration action (decision table of role × action) (38.606561ms)
-✔ ST-13 [A01] An admin cannot do Super-Admin actions or delete another admin (14.491198ms)
-✔ ST-14 [A01] Mass assignment: registration and profile updates cannot set role, e-mail, verification or hash (59.339601ms)
-✔ ST-15 [A04] Price and payment status sent by the client are ignored (NFR-S05) (25.468007ms)
-✔ ST-16 [A05] API responses carry the security headers (NFR-S09) and no framework banner (1.828239ms)
-✔ ST-17 [A05] The web front end sends CSP, anti-framing and nosniff headers (2.47774ms)
-✔ ST-18 [A05] CORS allows only the configured front-end origin (3.481879ms)
-✔ ST-19 [A05] Bad input never exposes stack traces or SQL (NFR-S07) (38.409809ms)
-✔ ST-20 [A02] No endpoint returns password hashes or one-time codes (NFR-S01) (41.336302ms)
-✔ ST-21 [A07] A deleted account's session stops working at once (58.762068ms)
-✔ ST-22 [A07] Guessing the current password on change password is stopped after 10 tries (DEF-29) (293.006752ms)
+✔ ST-09 [A07] One wrong OTP or reset code burns the code, so 6 digits cannot be brute-forced (75.412295ms)
+✔ ST-10 [A07] Weak passwords are refused on register and on change password (NFR-S06) (190.457187ms)
+✔ ST-11 [A01] A passenger cannot read or cancel another passenger's booking or ticket (IDOR) (15.988056ms)
+✔ ST-12 [A01] A passenger is refused every administration action (decision table of role × action) (38.658099ms)
+✔ ST-13 [A01] An admin cannot do Super-Admin actions or delete another admin (15.045788ms)
+✔ ST-14 [A01] Mass assignment: registration and profile updates cannot set role, e-mail, verification or hash (61.17527ms)
+✔ ST-15 [A04] Price and payment status sent by the client are ignored (NFR-S05) (22.048864ms)
+✔ ST-16 [A05] API responses carry the security headers (NFR-S09) and no framework banner (2.007496ms)
+✔ ST-17 [A05] The web front end sends CSP, anti-framing and nosniff headers (3.862209ms)
+✔ ST-18 [A05] CORS allows only the configured front-end origin (3.023123ms)
+✔ ST-19 [A05] Bad input never exposes stack traces or SQL (NFR-S07) (59.84905ms)
+✔ ST-20 [A02] No endpoint returns password hashes or one-time codes (NFR-S01) (231.439169ms)
+✔ ST-21 [A07] A deleted account's session stops working at once (58.305239ms)
+✔ ST-22 [A07] Guessing the current password on change password is stopped after 10 tries (DEF-29) (292.034756ms)
 ℹ tests 22
 ℹ suites 0
 ℹ pass 22
@@ -32,4 +32,4 @@ Database connected successfully
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 1412.662228
+ℹ duration_ms 1594.971536

@@ -1,12 +1,12 @@
 # Rail Egypt — Test Case Specification and Results
 
-Each row is one test case. The **ID** is also the start of the test name in the code, so a row can be found with a text search. The **Result** column is taken from the recorded run logs in [evidence/](evidence/), not typed by hand. Techniques: **EP** equivalence partitioning, **BVA** boundary value analysis, **Decision table**, **State transition**, **Back-to-back** (two implementations compared); *Functional* means a black-box check of the stated behaviour.
+Each row is one test case. The **ID** is also the start of the test name in the code, so a row can be found with a text search. The **Result** column is taken from the recorded run logs in [evidence/](evidence/), not typed by hand. Techniques: **EP** equivalence partitioning, **BVA** boundary value analysis, **Decision table**, **State transition**, **Back-to-back** (two implementations compared), **White-box** (a path of the function's control-flow graph, chosen for statement, branch or loop coverage); *Functional* means a black-box check of the stated behaviour.
 
-**Totals: 134 test cases, 134 passed, 0 failed.** Runs of 13–14 Dec 2026, against branch `dev` plus this testing work.
+**Totals: 157 test cases, 157 passed, 0 failed.** Every suite was run again on 19 Dec 2026, on branch `dev` with the white-box tests. WB-P6 is ignored on purpose and not counted.
 
 | Level | Cases | Passed | Log |
 |---|---|---|---|
-| Unit | 90 | 90 | [unit-test-run.txt](evidence/unit-test-run.txt) |
+| Unit (white-box WB-… included) | 113 | 113 | [unit-test-run.txt](evidence/unit-test-run.txt) |
 | Integration (API + MySQL) | 9 | 9 | [integration-test-run.txt](evidence/integration-test-run.txt) |
 | System, E2E in the browser | 9 | 9 | [e2e-test-run.txt](evidence/e2e-test-run.txt), [screenshots](evidence/e2e/) |
 | System, performance (PERF-03 is E2E-09, counted above) | 3 | 3 | [nfr-results.md](evidence/performance/nfr-results.md), [nfr-p03-results.json](evidence/performance/nfr-p03-results.json) |
@@ -183,6 +183,38 @@ Module under test: `services/chatbot/*`, `chatbot.controller`
 | UT-CHAT-16 | Functional | FR-25 | one passenger's conversation is not visible to another | **Pass** |
 | UT-CHAT-17 | Functional | FR-25 | the chat handler validates the request before the assistant sees it | **Pass** |
 
+### WB — White-box tests (control-flow graph paths)
+
+Module under test: `services/bookingRules.assertCancellable`, `utils/validate.assertTextFields`, `config/pricing.pricePerSeat`, `routePlanner.controller` (with a mocked planner). File: `backend/tests/whitebox.test.js`. The CFGs, V(G) and the coverage of each set are in [WHITE_BOX_TESTING.md](WHITE_BOX_TESTING.md).
+
+| ID | Technique | Requirement | Test case: input → expected result | Result |
+|---|---|---|---|---|
+| WB-C1 | White-box: statement set | FR-11, UO-10 | path 1-2-3-4-5-7-9-10-11-12-13: no `now` given (mocked clock), owner, train left 1 h ago → 400 | **Pass** |
+| WB-C2 | White-box: statement set | FR-11 | path 1-3-6-13: booking not found → 404 | **Pass** |
+| WB-C3 | White-box: statement set | FR-11 | path 1-3-4-5-7-8-13: owner, booking already cancelled → 400 | **Pass** |
+| WB-C4 | White-box: branch set | FR-11, NFR-S04 | path 1-3-4-5-6-13 (edge 5→6): a passenger cancels someone else's booking → 404 | **Pass** |
+| WB-C5 | White-box: branch set | FR-11, UO-10 | path 1-3-4-7-9-13 (edges 4→7, 9→13): an admin cancels a journey that already left → allowed | **Pass** |
+| WB-C6 | White-box: branch set | FR-11 | path 1-3-4-5-7-9-10-13 (edge 10→13): owner, departure unknown → allowed | **Pass** |
+| WB-C7 | White-box: branch set | FR-11, UO-10 | path 1-3-4-5-7-9-10-11-13 (edge 11→13): owner, train leaves in 1 h → allowed | **Pass** |
+| WB-C8 | White-box: basis path | FR-11 | path 1-3-4-7-8-13: an admin cancels an already cancelled booking → 400 | **Pass** |
+| WB-C9 | White-box: basis path | FR-11 | path 1-3-4-5-7-9-10-11-12-13: owner, departure equal to `now` → 400 | **Pass** |
+| WB-T1 | White-box: statement set | FR-01, FR-05 | path 1-2-3-4-5-6: one field holding an object → 400 | **Pass** |
+| WB-T2 | White-box: branch, loop 0 times | FR-01, FR-05 | path 1-6: no fields to check → passes | **Pass** |
+| WB-T3 | White-box: branch, loop once | FR-01, FR-05 | path 1-2-1-6: an empty (null) field is skipped | **Pass** |
+| WB-T4 | White-box: branch, loop once | FR-01, FR-05 | path 1-2-3-1-6: a string is accepted | **Pass** |
+| WB-T5 | White-box: branch, loop once | FR-01, FR-05 | path 1-2-3-4-1-6: a number is accepted | **Pass** |
+| WB-T6 | White-box: loop many times; timeout | FR-01, FR-05 | 4 fields, the 4th an array → 400; 10 000 text fields → passes within 100 ms | **Pass** |
+| WB-P1 | White-box: statement set | FR-09, NFR-S05 | path 1-2-3-5-6-8-9-11-12: 100 km economy → 50.00 | **Pass** |
+| WB-P2 | White-box: branch set | FR-09, NFR-S05 | path 1-3-4-6-8-9-11-12: no class → economy rate | **Pass** |
+| WB-P4 | White-box: branch set | FR-09, NFR-S05 | path 1-2-3-5-6-7-9-10-12: no distance, first class → minimum fare | **Pass** |
+| WB-P3 | White-box: basis path | FR-09, NFR-S05 | path 1-2-3-4-6-8-9-11-12: unknown class "Sleeper" → economy rate | **Pass** |
+| WB-P5 | White-box: basis path | FR-09, NFR-S05 | path 1-2-3-5-6-8-9-10-12: 10 km, class in capitals → minimum fare | **Pass** |
+| WB-M1 | White-box: mock (verify once) | FR-22 | valid query → the mocked planner is called once with the parsed input; 200 | **Pass** |
+| WB-M2 | White-box: mock (verify never) | FR-22 | bad `excludeTrainIds` → the planner is never called; 400 | **Pass** |
+| WB-M3 | White-box: mock and spy | FR-22, NFR-S07 | the planner throws → 500 with a generic message; the error is logged once | **Pass** |
+
+WB-P6 (*a first-class seat is charged the first-class rate*) is marked `skip`, the `node:test` form of `@Ignore`. It waits for EV-09, so it is not counted as a test case.
+
 ## 2. Integration test cases
 
 Run against the live API and the seeded MySQL: `API_BASE_URL=http://localhost:5000/api npm run test:integration`. Each case goes through the HTTP route, the authentication and role middleware, the controller, the repository and the database.
@@ -205,15 +237,15 @@ Run: `cd e2e && npm test` with the Docker stack up (see [e2e/playwright.config.j
 
 | ID | Requirement | Steps → expected result | Time | Result | Evidence |
 |---|---|---|---|---|---|
-| E2E-01 | FR-01 | Four-step form with a unique e-mail and national ID → home page and "Account created!" message | 2.8s | **Pass** | [a-register-form](evidence/e2e/E2E-01a-register-form.jpg), [b-registered](evidence/e2e/E2E-01b-registered.jpg) |
-| E2E-02 | FR-02, FR-03 | Sign Out from the profile menu, then sign in with the new account → signed in, name in the navigation bar | 5.4s | **Pass** | [signed-in](evidence/e2e/E2E-02-signed-in.jpg) |
-| E2E-03 | FR-07 | Home page: Cairo → Alexandria, tomorrow → results page with "Select Seats" buttons | 1.4s | **Pass** | [search-results](evidence/e2e/E2E-03-search-results.jpg) |
-| E2E-04 | FR-08, FR-09, NFR-U04 | Pick the first free seat (it turns amber), enter the passenger, pay by card → confirmation with booking number | 2.2s | **Pass** | [a-seat-selected](evidence/e2e/E2E-04a-seat-selected.jpg), [b-payment](evidence/e2e/E2E-04b-payment.jpg), [c-booking-confirmed](evidence/e2e/E2E-04c-booking-confirmed.jpg) |
-| E2E-05 | FR-12 | "View Ticket" → ticket page with "Present this QR code at the gate" and a QR code | 365ms | **Pass** | [ticket-qr](evidence/e2e/E2E-05-ticket-qr.jpg) |
-| E2E-06 | FR-10, FR-11, NFR-R03 | My Trips → Cancel → confirm → "Booking cancelled"; the API shows the booking and all its tickets cancelled | 654ms | **Pass** | [a-my-trips](evidence/e2e/E2E-06a-my-trips.jpg), [b-cancelled](evidence/e2e/E2E-06b-cancelled.jpg) |
-| E2E-07 | FR-17 | Admin → Journeys → ADD JOURNEY (train, route, departure, arrival) → 201, "Journey created", stored as scheduled; then deleted | 3.1s | **Pass** | [a-add-journey-form](evidence/e2e/E2E-07a-add-journey-form.jpg), [b-journey-added](evidence/e2e/E2E-07b-journey-added.jpg) |
-| E2E-08 | FR-20, NFR-S04 | Passenger opens /admin/journeys → access denied page; GET /api/users → 403 | 1.4s | **Pass** | [access-denied](evidence/e2e/E2E-08-access-denied.jpg) |
-| E2E-09 | NFR-P03 | Search page loaded 5 times; time from the API response to the first result; then filters, sort, search box and paging used → no API request | 4.1s | **Pass** | [search-client-side](evidence/e2e/E2E-09-search-client-side.jpg) |
+| E2E-01 | FR-01 | Four-step form with a unique e-mail and national ID → home page and "Account created!" message | 4.1s | **Pass** | [a-register-form](evidence/e2e/E2E-01a-register-form.jpg), [b-registered](evidence/e2e/E2E-01b-registered.jpg) |
+| E2E-02 | FR-02, FR-03 | Sign Out from the profile menu, then sign in with the new account → signed in, name in the navigation bar | 5.3s | **Pass** | [signed-in](evidence/e2e/E2E-02-signed-in.jpg) |
+| E2E-03 | FR-07 | Home page: Cairo → Alexandria, tomorrow → results page with "Select Seats" buttons | 2.1s | **Pass** | [search-results](evidence/e2e/E2E-03-search-results.jpg) |
+| E2E-04 | FR-08, FR-09, NFR-U04 | Pick the first free seat (it turns amber), enter the passenger, pay by card → confirmation with booking number | 3.6s | **Pass** | [a-seat-selected](evidence/e2e/E2E-04a-seat-selected.jpg), [b-payment](evidence/e2e/E2E-04b-payment.jpg), [c-booking-confirmed](evidence/e2e/E2E-04c-booking-confirmed.jpg) |
+| E2E-05 | FR-12 | "View Ticket" → ticket page with "Present this QR code at the gate" and a QR code | 1.0s | **Pass** | [ticket-qr](evidence/e2e/E2E-05-ticket-qr.jpg) |
+| E2E-06 | FR-10, FR-11, NFR-R03 | My Trips → Cancel → confirm → "Booking cancelled"; the API shows the booking and all its tickets cancelled | 1.8s | **Pass** | [a-my-trips](evidence/e2e/E2E-06a-my-trips.jpg), [b-cancelled](evidence/e2e/E2E-06b-cancelled.jpg) |
+| E2E-07 | FR-17 | Admin → Journeys → ADD JOURNEY (train, route, departure, arrival) → 201, "Journey created", stored as scheduled; then deleted | 4.8s | **Pass** | [a-add-journey-form](evidence/e2e/E2E-07a-add-journey-form.jpg), [b-journey-added](evidence/e2e/E2E-07b-journey-added.jpg) |
+| E2E-08 | FR-20, NFR-S04 | Passenger opens /admin/journeys → access denied page; GET /api/users → 403 | 1.9s | **Pass** | [access-denied](evidence/e2e/E2E-08-access-denied.jpg) |
+| E2E-09 | NFR-P03 | Search page loaded 5 times; time from the API response to the first result; then filters, sort, search box and paging used → no API request | 4.7s | **Pass** | [search-client-side](evidence/e2e/E2E-09-search-client-side.jpg) |
 
 ## 4. Performance test cases
 
@@ -221,10 +253,10 @@ Run: `cd backend && npm run load` (NFR-P01, P02, P04) and E2E-09 (NFR-P03). Full
 
 | ID | Requirement | Test case | Measured | Limit | Result |
 |---|---|---|---|---|---|
-| PERF-01 | NFR-P01 | Seat availability of a 500-seat journey (BVA: the largest journey the SRS names): 30 requests alone, 100 with 10 sessions at once | worst 87.8 ms (median 4.5 ms alone, 20.2 ms under load) | 2,000 ms | **Pass** |
-| PERF-02 | NFR-P02 | Create a booking: 30 × 1 seat, 5 × 10 seats (BVA: maximum per booking) | worst 8.7 ms (median 6.1 ms) | 3,000 ms | **Pass** |
-| PERF-03 | NFR-P03 | = E2E-09: render time after the data arrives; requests while filtering, sorting and paging | worst 19.1 ms; 0 requests | 2,000 ms; 0 requests | **Pass** |
-| PERF-04 | NFR-P04, NFR-R02 | 10 sessions book different seats at the same moment (10 rounds); 10 sessions race for one seat (10 rounds) | 100/100 booked, p95 48.1 ms; race: 10 × 201 and 90 × 409, one winner every round; 0 server errors | no 5xx or deadlock; p95 < 3,000 ms | **Pass** |
+| PERF-01 | NFR-P01 | Seat availability of a 500-seat journey (BVA: the largest journey the SRS names): 30 requests alone, 100 with 10 sessions at once | worst 84.8 ms (median 4.3 ms alone, 19.5 ms under load) | 2,000 ms | **Pass** |
+| PERF-02 | NFR-P02 | Create a booking: 30 × 1 seat, 5 × 10 seats (BVA: maximum per booking) | worst 9.6 ms (median 6.4 ms) | 3,000 ms | **Pass** |
+| PERF-03 | NFR-P03 | = E2E-09: render time after the data arrives; requests while filtering, sorting and paging | worst 31 ms; 0 requests | 2,000 ms; 0 requests | **Pass** |
+| PERF-04 | NFR-P04, NFR-R02 | 10 sessions book different seats at the same moment (10 rounds); 10 sessions race for one seat (10 rounds) | 100/100 booked, p95 49 ms; race: 10 × 201 and 90 × 409, one winner every round; 0 server errors | no 5xx or deadlock; p95 < 3,000 ms | **Pass** |
 
 
 ## 5. Security test cases

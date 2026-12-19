@@ -2,145 +2,188 @@
 > backend@1.0.0 test:coverage:system
 > sh scripts/coverage-system.sh
 
-✔ IT-01 every response uses the { success, message, data } envelope (NFR-M04) (279.200194ms)
-✔ IT-02 login: wrong email and wrong password give the same generic 401, no token in the body (133.004717ms)
-✔ IT-03 register: validates input, stores names, account unverified but usable (FR-01/FR-04) (87.204642ms)
-✔ IT-04 search: guests are rejected, filters are optional, only future journeys (FR-07) (32.775723ms)
-✔ IT-05 booking: server price, client money fields ignored, double booking 409 (FR-09) (44.134031ms)
-✔ IT-06 booking: rejects seats from another train and missing passenger details (35.807106ms)
-✔ IT-07 cancel: cancelled booking stays in history after its seat is re-booked (FR-10/FR-11) (145.475132ms)
-✔ IT-08 ownership: a passenger cannot view or cancel someone else's booking (26.189712ms)
-✔ IT-09 rbac: passengers blocked from admin APIs; journey delete is Super-Admin only (FR-17/FR-20) (264.395479ms)
-✔ UT-AUTH-01 [BVA] generated codes are always 6 digits in 100000–999999 (2.800633ms)
-✔ UT-AUTH-02 [EP] issued codes expire after the OTP (3 min) and reset (10 min) lifetimes (0.120597ms)
-✔ UT-AUTH-03 [BVA] code expiry: valid 1 ms before expiry, invalid at and after expiry (0.093606ms)
-✔ UT-AUTH-04 [EP] code value: wrong code, shorter/longer code, no stored code are all invalid (0.122368ms)
-✔ UT-AUTH-05 [EP] constant-time comparison handles equal, different and different-length inputs (0.125219ms)
-✔ UT-AUTH-06 [EP] session cookie: HttpOnly, SameSite=Strict JWT holding id, email and role (NFR-S02) (2.673234ms)
-✔ UT-AUTH-07 [EP] logout clears the same cookie (0.165791ms)
-✔ UT-AUTH-08 [EP] the public user view never contains the hash or any code (NFR-S01) (0.145209ms)
-✔ UT-AUTH-09 [DT] role checks: decision table of user role × required role (FR-20, NFR-S04) (0.282358ms)
-✔ UT-BKG-01 [BVA] seat count: 0 rejected, 1 and 10 accepted, 11 rejected (3.495749ms)
-✔ UT-BKG-02 [EP] a seat listed twice counts once, so 11 entries with one duplicate is valid (0.100587ms)
-✔ UT-BKG-03 [EP] seat list type: missing, null and non-array are invalid partitions (0.524964ms)
-✔ UT-BKG-04 [EP] passenger fields: missing name, bad national ID, bad seat id are rejected (0.156221ms)
-✔ UT-BKG-05 [EP] valid seats are normalised (numbers, trimmed text) (0.544875ms)
-✔ UT-BKG-06 [DT] journey open for booking: journey status × departure time × train status (0.203224ms)
-✔ UT-BKG-07 [BVA] booking closes exactly at departure: 1 minute before is open, at departure is closed (0.195932ms)
-✔ UT-BKG-08 [DT] cancellation: booking state × who asks × departure (FR-11, UO-10) (0.218795ms)
-✔ UT-BKG-09 [BVA] passenger cancellation closes at departure time (0.236715ms)
-✔ UT-CHAT-01 station names match by city, station name and common spellings (2.044113ms)
-✔ UT-CHAT-02 dates, priorities and hours are read from plain phrases (1.640228ms)
-✔ UT-CHAT-03 one station takes the other end from the previous question (0.791222ms)
-✔ UT-CHAT-04 phrases map to the intended tool (0.726607ms)
-✔ UT-CHAT-05 a route question answers from the planner and links to it (3.83314ms)
-✔ UT-CHAT-06 a follow-up reuses the stations and date of the previous question (0.556637ms)
-✔ UT-CHAT-07 "why" explains the recommended option with the planner explanation (0.531285ms)
-✔ UT-CHAT-08 schedule answers list direct trains with status and expected delay (0.872277ms)
-✔ UT-CHAT-09 a delay question without stations uses the heatmap (0.358204ms)
-✔ UT-CHAT-10 bookings shown are the signed-in passenger's own only (1.629526ms)
-✔ UT-CHAT-11 a passenger is warned about delays and cancellations on upcoming trips (0.856626ms)
-✔ UT-CHAT-12 system figures are refused to passengers and given to administrators (0.388185ms)
-✔ UT-CHAT-13 general questions and unrecognised messages get useful answers (0.608509ms)
-✔ UT-CHAT-14 what the planner refuses is passed on as its own message (0.441009ms)
-✔ UT-CHAT-15 a tool that changes data runs only after an explicit confirmation (0.480852ms)
-✔ UT-CHAT-16 one passenger's conversation is not visible to another (0.184653ms)
-✔ UT-CHAT-17 the chat handler validates the request before the assistant sees it (0.375075ms)
+✔ IT-01 every response uses the { success, message, data } envelope (NFR-M04) (292.247548ms)
+✔ IT-02 login: wrong email and wrong password give the same generic 401, no token in the body (131.603025ms)
+✔ IT-03 register: validates input, stores names, account unverified but usable (FR-01/FR-04) (89.227383ms)
+✔ IT-04 search: guests are rejected, filters are optional, only future journeys (FR-07) (58.490124ms)
+✔ IT-05 booking: server price, client money fields ignored, double booking 409 (FR-09) (43.652715ms)
+✔ IT-06 booking: rejects seats from another train and missing passenger details (95.346982ms)
+✔ IT-07 cancel: cancelled booking stays in history after its seat is re-booked (FR-10/FR-11) (139.474867ms)
+✔ IT-08 ownership: a passenger cannot view or cancel someone else's booking (26.749839ms)
+✔ IT-09 rbac: passengers blocked from admin APIs; journey delete is Super-Admin only (FR-17/FR-20) (269.5051ms)
+✔ UT-AUTH-01 [BVA] generated codes are always 6 digits in 100000–999999 (2.986222ms)
+✔ UT-AUTH-02 [EP] issued codes expire after the OTP (3 min) and reset (10 min) lifetimes (0.263436ms)
+✔ UT-AUTH-03 [BVA] code expiry: valid 1 ms before expiry, invalid at and after expiry (0.118418ms)
+✔ UT-AUTH-04 [EP] code value: wrong code, shorter/longer code, no stored code are all invalid (0.187201ms)
+✔ UT-AUTH-05 [EP] constant-time comparison handles equal, different and different-length inputs (0.178781ms)
+✔ UT-AUTH-06 [EP] session cookie: HttpOnly, SameSite=Strict JWT holding id, email and role (NFR-S02) (3.375857ms)
+✔ UT-AUTH-07 [EP] logout clears the same cookie (0.230864ms)
+✔ UT-AUTH-08 [EP] the public user view never contains the hash or any code (NFR-S01) (0.148599ms)
+✔ UT-AUTH-09 [DT] role checks: decision table of user role × required role (FR-20, NFR-S04) (0.353412ms)
+✔ UT-BKG-01 [BVA] seat count: 0 rejected, 1 and 10 accepted, 11 rejected (1.1484ms)
+✔ UT-BKG-02 [EP] a seat listed twice counts once, so 11 entries with one duplicate is valid (0.143119ms)
+✔ UT-BKG-03 [EP] seat list type: missing, null and non-array are invalid partitions (0.189461ms)
+✔ UT-BKG-04 [EP] passenger fields: missing name, bad national ID, bad seat id are rejected (0.276197ms)
+✔ UT-BKG-05 [EP] valid seats are normalised (numbers, trimmed text) (0.733185ms)
+✔ UT-BKG-06 [DT] journey open for booking: journey status × departure time × train status (0.288277ms)
+✔ UT-BKG-07 [BVA] booking closes exactly at departure: 1 minute before is open, at departure is closed (0.220173ms)
+✔ UT-BKG-08 [DT] cancellation: booking state × who asks × departure (FR-11, UO-10) (0.311089ms)
+✔ UT-BKG-09 [BVA] passenger cancellation closes at departure time (0.15032ms)
+✔ UT-CHAT-01 station names match by city, station name and common spellings (1.555835ms)
+✔ UT-CHAT-02 dates, priorities and hours are read from plain phrases (1.693693ms)
+✔ UT-CHAT-03 one station takes the other end from the previous question (0.763377ms)
+✔ UT-CHAT-04 phrases map to the intended tool (0.81811ms)
+✔ UT-CHAT-05 a route question answers from the planner and links to it (4.043968ms)
+✔ UT-CHAT-06 a follow-up reuses the stations and date of the previous question (0.587866ms)
+✔ UT-CHAT-07 "why" explains the recommended option with the planner explanation (0.596437ms)
+✔ UT-CHAT-08 schedule answers list direct trains with status and expected delay (0.872464ms)
+✔ UT-CHAT-09 a delay question without stations uses the heatmap (0.403225ms)
+✔ UT-CHAT-10 bookings shown are the signed-in passenger's own only (1.555245ms)
+✔ UT-CHAT-11 a passenger is warned about delays and cancellations on upcoming trips (1.305729ms)
+✔ UT-CHAT-12 system figures are refused to passengers and given to administrators (0.352401ms)
+✔ UT-CHAT-13 general questions and unrecognised messages get useful answers (0.670551ms)
+✔ UT-CHAT-14 what the planner refuses is passed on as its own message (0.433837ms)
+✔ UT-CHAT-15 a tool that changes data runs only after an explicit confirmation (0.473659ms)
+✔ UT-CHAT-16 one passenger's conversation is not visible to another (0.341611ms)
+✔ UT-CHAT-17 the chat handler validates the request before the assistant sees it (0.436317ms)
 Database connection warning: Pool is closed.
-✔ UT-ERR-01 [EP] client errors keep their status and message (3.759169ms)
-✔ UT-ERR-02 [EP] known MySQL errors become clear 4xx responses without SQL text (0.390855ms)
-✔ UT-ERR-03 [EP] unexpected errors return a generic 500 with no stack trace (NFR-S07) (0.279149ms)
-✔ UT-ERR-04 [EP] unknown routes and empty lookups give 404 (0.558237ms)
-✔ UT-JRN-01 [ST] Arrived scheduled or active journeys are marked completed; cancelled ones are not touched (0.961173ms)
-✔ UT-JRN-02 The job logs a database failure instead of crashing the server (3.465116ms)
+✔ UT-ERR-01 [EP] client errors keep their status and message (2.713237ms)
+✔ UT-ERR-02 [EP] known MySQL errors become clear 4xx responses without SQL text (0.360622ms)
+✔ UT-ERR-03 [EP] unexpected errors return a generic 500 with no stack trace (NFR-S07) (0.284457ms)
+✔ UT-ERR-04 [EP] unknown routes and empty lookups give 404 (0.733675ms)
+✔ UT-JRN-01 [ST] Arrived scheduled or active journeys are marked completed; cancelled ones are not touched (1.282574ms)
+✔ UT-JRN-02 The job logs a database failure instead of crashing the server (3.184315ms)
 Database connection warning: Pool is closed.
-✔ UT-SEC-01 [EP] a strong configured secret is used as it is (0.888018ms)
-✔ UT-SEC-02 [EP] a missing, empty or public demo secret is replaced by a random one, with a warning (0.46712ms)
-✔ UT-SEC-03 [BVA] secret length: 31 characters replaced, 32 kept (0.215094ms)
-✔ UT-RAP-01 [B2B] Pareto search gives the same best cost as Time-Expanded Dijkstra for every weighting (135.960461ms)
-✔ UT-RAP-02 No option in the Pareto set is beaten on all four criteria by another (0.6088ms)
-✔ UT-RAP-03 Changes of train respect the wait window, the transfer limit and the no-U-turn rule (0.516404ms)
-✔ UT-RAP-04 Target pruning changes the work, not the answer (2.094337ms)
-✔ UT-RAP-05 weightedCost scores the four criteria linearly (0.097626ms)
-✔ UT-RAP-06 [B2B] The replay Dijkstra stops at the same best score as McRAPTOR, and ends on its route (204.280007ms)
-✔ UT-RAP-07 Every replay step explains itself, and the search stops at the destination (0.700636ms)
-✔ UT-PRC-01 [BVA] minimum fare: just below, at and just above the floor distance (0.877978ms)
-✔ UT-PRC-02 [BVA] zero, missing and invalid distance cost the minimum fare (never 0 or NaN) (0.092956ms)
-✔ UT-PRC-03 [EP] seat class partitions: economy, business, first, and unknown/missing → economy (0.089365ms)
-✔ UT-PRC-04 [EP] prices are rounded to 2 decimal places (piastres) (0.106827ms)
-✔ UT-PRC-05 [EP] booking quote: Cairo → Alexandria (208 km), 2 seats = 104.00 per seat, 208.00 total (0.559637ms)
-✔ UT-PRC-06 [BVA] booking quote at the seat-count limits: 1 seat and 10 seats (0.142999ms)
-✔ UT-RP-01 MinHeap pops items in ascending cost order (1.335757ms)
-✔ UT-RP-02 Direct route: selects valid scheduled direct journey and emits trace (2.44608ms)
-✔ UT-RP-03 Route with transfer: connects Cairo -> Asyut -> Aswan with valid >=15m wait (0.790902ms)
-✔ UT-RP-04 Impossible & tight connections (<15m or departing before arrival) are rejected (0.402277ms)
-✔ UT-RP-05 No route found returns found: false cleanly (0.238336ms)
-✔ UT-RP-06 Cancelled, maintenance-train, full-seat, and excluded journeys are ignored (0.417938ms)
-✔ UT-RP-07 Fastest, cheapest, and safest produce genuinely different routes (0.675824ms)
-✔ UT-RP-08 Fallback delay provider activates cleanly when Python AI service is unreachable (1.880353ms)
-✔ UT-RP-09 Validation errors & trace cap are enforced cleanly (0.91545ms)
-✔ UT-RP-10 A trace that ran out of room still ends with the final route (1.418173ms)
-✔ UT-RP-11 An impossible calendar date is refused like a badly formatted one (0.181832ms)
-✔ UT-RP-12 Explanations state when priorities share a route and nothing beats it (0.372184ms)
-✔ UT-RP-13 Explanations recognise the same itinerary on a different date (0.385666ms)
-✔ UT-RP-14 No "no cheaper alternative" claim when a cheaper route exists but was not selected (0.285239ms)
-✔ UT-RP-15 delayed trains are still routable; trains in maintenance are not (0.317011ms)
+✔ UT-SEC-01 [EP] a strong configured secret is used as it is (1.187123ms)
+✔ UT-SEC-02 [EP] a missing, empty or public demo secret is replaced by a random one, with a warning (0.616117ms)
+✔ UT-SEC-03 [BVA] secret length: 31 characters replaced, 32 kept (0.177281ms)
+✔ UT-RAP-01 [B2B] Pareto search gives the same best cost as Time-Expanded Dijkstra for every weighting (130.284199ms)
+✔ UT-RAP-02 No option in the Pareto set is beaten on all four criteria by another (0.411115ms)
+✔ UT-RAP-03 Changes of train respect the wait window, the transfer limit and the no-U-turn rule (0.407725ms)
+✔ UT-RAP-04 Target pruning changes the work, not the answer (1.449019ms)
+✔ UT-RAP-05 weightedCost scores the four criteria linearly (0.086235ms)
+✔ UT-RAP-06 [B2B] The replay Dijkstra stops at the same best score as McRAPTOR, and ends on its route (177.102915ms)
+✔ UT-RAP-07 Every replay step explains itself, and the search stops at the destination (0.515042ms)
+✔ UT-PRC-01 [BVA] minimum fare: just below, at and just above the floor distance (0.680321ms)
+✔ UT-PRC-02 [BVA] zero, missing and invalid distance cost the minimum fare (never 0 or NaN) (0.108536ms)
+✔ UT-PRC-03 [EP] seat class partitions: economy, business, first, and unknown/missing → economy (0.107817ms)
+✔ UT-PRC-04 [EP] prices are rounded to 2 decimal places (piastres) (0.16088ms)
+✔ UT-PRC-05 [EP] booking quote: Cairo → Alexandria (208 km), 2 seats = 104.00 per seat, 208.00 total (0.709864ms)
+✔ UT-PRC-06 [BVA] booking quote at the seat-count limits: 1 seat and 10 seats (0.175301ms)
+✔ UT-RP-01 MinHeap pops items in ascending cost order (2.141171ms)
+✔ UT-RP-02 Direct route: selects valid scheduled direct journey and emits trace (2.671589ms)
+✔ UT-RP-03 Route with transfer: connects Cairo -> Asyut -> Aswan with valid >=15m wait (0.774477ms)
+✔ UT-RP-04 Impossible & tight connections (<15m or departing before arrival) are rejected (0.3314ms)
+✔ UT-RP-05 No route found returns found: false cleanly (0.274597ms)
+✔ UT-RP-06 Cancelled, maintenance-train, full-seat, and excluded journeys are ignored (0.473139ms)
+✔ UT-RP-07 Fastest, cheapest, and safest produce genuinely different routes (0.812709ms)
+✔ UT-RP-08 Fallback delay provider activates cleanly when Python AI service is unreachable (1.867064ms)
+✔ UT-RP-09 Validation errors & trace cap are enforced cleanly (1.490042ms)
+✔ UT-RP-10 A trace that ran out of room still ends with the final route (0.593166ms)
+✔ UT-RP-11 An impossible calendar date is refused like a badly formatted one (0.219654ms)
+✔ UT-RP-12 Explanations state when priorities share a route and nothing beats it (0.438107ms)
+✔ UT-RP-13 Explanations recognise the same itinerary on a different date (0.482369ms)
+✔ UT-RP-14 No "no cheaper alternative" claim when a cheaper route exists but was not selected (0.376483ms)
+✔ UT-RP-15 delayed trains are still routable; trains in maintenance are not (0.48574ms)
 Database connection warning: Pool is closed.
-✔ UT-RPC-01 recommendRoutesHandler returns 200 with meta, recommendations, and trace (3.020877ms)
-✔ UT-RPC-02 recommendRoutesHandler parses excludeTrainIds and replans cleanly (0.789862ms)
-✔ UT-RPC-03 recommendRoutesHandler supports custom weights (time, price, delay, transfers) (0.493242ms)
-✔ UT-RPC-04 recommendRoutesHandler rejects invalid query params with clear 400 error codes (0.607769ms)
-✔ UT-RPC-05 getDelayHeatmapHandler returns predicted delays for given hour and month (0.574918ms)
-✔ UT-RPC-06 getAiStatusHandler returns 200 fallback payload when Python service is down (0.208544ms)
+✔ UT-RPC-01 recommendRoutesHandler returns 200 with meta, recommendations, and trace (4.235166ms)
+✔ UT-RPC-02 recommendRoutesHandler parses excludeTrainIds and replans cleanly (1.112738ms)
+✔ UT-RPC-03 recommendRoutesHandler supports custom weights (time, price, delay, transfers) (0.821641ms)
+✔ UT-RPC-04 recommendRoutesHandler rejects invalid query params with clear 400 error codes (0.684491ms)
+✔ UT-RPC-05 getDelayHeatmapHandler returns predicted delays for given hour and month (0.920206ms)
+✔ UT-RPC-06 getAiStatusHandler returns 200 fallback payload when Python service is down (0.297198ms)
 Database connection warning: Pool is closed.
-﹣ ST-23 [A07] Password guessing is stopped after 20 attempts an hour, and a forged X-Forwarded-For does not reset the count (0.488502ms) # Set FRONTEND_URL (the nginx proxy in front of the API)
-✔ ST-01 [A03] SQL injection in the login form does not log in (291.255461ms)
-✔ ST-02 [A03] SQL injection in search filters returns no extra data and no error (16.105167ms)
-✔ ST-03 [A03] SQL injection in URL ids is rejected without a server error (7.561315ms)
-✔ ST-04 [A03] Stored script in a name is kept as plain text and served as JSON only (5.766242ms)
-✔ ST-05 [A07] Every protected endpoint refuses a request without a session (17.809733ms)
-✔ ST-06 [A07] Forged, tampered, "none"-algorithm and expired tokens are refused (22.323746ms)
-✔ ST-07 [A07] Session cookie is HttpOnly, SameSite=Strict and Secure; the token never appears in a body (58.137612ms)
-✔ ST-08 [A07] Login and password reset do not reveal which e-mails exist (7.800154ms)
+﹣ ST-23 [A07] Password guessing is stopped after 20 attempts an hour, and a forged X-Forwarded-For does not reset the count (1.192876ms) # Set FRONTEND_URL (the nginx proxy in front of the API)
+✔ ST-01 [A03] SQL injection in the login form does not log in (296.742566ms)
+✔ ST-02 [A03] SQL injection in search filters returns no extra data and no error (16.360191ms)
+✔ ST-03 [A03] SQL injection in URL ids is rejected without a server error (7.280415ms)
+✔ ST-04 [A03] Stored script in a name is kept as plain text and served as JSON only (5.707975ms)
+✔ ST-05 [A07] Every protected endpoint refuses a request without a session (19.514973ms)
+✔ ST-06 [A07] Forged, tampered, "none"-algorithm and expired tokens are refused (22.969785ms)
+✔ ST-07 [A07] Session cookie is HttpOnly, SameSite=Strict and Secure; the token never appears in a body (58.480997ms)
+✔ ST-08 [A07] Login and password reset do not reveal which e-mails exist (6.77816ms)
 Database connected successfully
-✔ ST-09 [A07] One wrong OTP or reset code burns the code, so 6 digits cannot be brute-forced (1105.981717ms)
-✔ ST-10 [A07] Weak passwords are refused on register and on change password (NFR-S06) (234.757901ms)
-✔ ST-11 [A01] A passenger cannot read or cancel another passenger's booking or ticket (IDOR) (17.582919ms)
-✔ ST-12 [A01] A passenger is refused every administration action (decision table of role × action) (40.723889ms)
-✔ ST-13 [A01] An admin cannot do Super-Admin actions or delete another admin (20.247249ms)
-✔ ST-14 [A01] Mass assignment: registration and profile updates cannot set role, e-mail, verification or hash (71.207286ms)
-✔ ST-15 [A04] Price and payment status sent by the client are ignored (NFR-S05) (27.323937ms)
-✔ ST-16 [A05] API responses carry the security headers (NFR-S09) and no framework banner (2.093046ms)
-﹣ ST-17 [A05] The web front end sends CSP, anti-framing and nosniff headers (0.061274ms) # Set FRONTEND_URL
-✔ ST-18 [A05] CORS allows only the configured front-end origin (3.464227ms)
-✔ ST-19 [A05] Bad input never exposes stack traces or SQL (NFR-S07) (28.826895ms)
-✔ ST-20 [A02] No endpoint returns password hashes or one-time codes (NFR-S01) (34.672032ms)
-✔ ST-21 [A07] A deleted account's session stops working at once (71.134672ms)
-✔ ST-22 [A07] Guessing the current password on change password is stopped after 10 tries (DEF-29) (360.774351ms)
-✔ UT-VAL-01 [EP] requireFields: blank, whitespace, null and undefined are missing; 0 and "x" are present (1.296645ms)
-✔ UT-VAL-02 [EP] oneOf: allowed value in any case is accepted and normalised; others rejected (0.240906ms)
-✔ UT-VAL-03 [BVA] positiveNumber: 0 is rejected, the smallest positive and the max are accepted, max+1 rejected (0.230835ms)
-✔ UT-VAL-04 [EP] positiveNumber: non-numbers and fractions (when whole is required) are rejected (0.184492ms)
-✔ UT-VAL-05 [EP] validDate: ISO dates and date-times are valid; blank and garbage are not (0.282748ms)
-✔ UT-VAL-06 [BVA] password length: 7 characters rejected, 8 accepted (NFR-S06) (0.676674ms)
-✔ UT-VAL-07 [EP] password classes: each missing character class is its own invalid partition (NFR-S06) (0.45825ms)
-✔ UT-VAL-08 [EP] email: valid address accepted after normalising; malformed ones rejected (1.950797ms)
-✔ UT-VAL-09 [BVA] national ID length: 13 and 15 digits rejected, 14 accepted (0.335322ms)
-✔ UT-VAL-10 [EP] national ID content: letters, inner spaces and blanks rejected; surrounding spaces trimmed (0.346253ms)
-✔ UT-VAL-11 [EP] text fields: strings and numbers accepted; objects and arrays rejected (DEF-26) (0.421458ms)
-✔ UT-VAL-12 [EP][BVA] URL ids: positive whole numbers only (DEF-27) (0.212683ms)
-ℹ tests 122
-ℹ suites 0
-ℹ pass 120
+✔ ST-09 [A07] One wrong OTP or reset code burns the code, so 6 digits cannot be brute-forced (1141.689757ms)
+✔ ST-10 [A07] Weak passwords are refused on register and on change password (NFR-S06) (231.881153ms)
+✔ ST-11 [A01] A passenger cannot read or cancel another passenger's booking or ticket (IDOR) (15.936502ms)
+✔ ST-12 [A01] A passenger is refused every administration action (decision table of role × action) (39.964ms)
+✔ ST-13 [A01] An admin cannot do Super-Admin actions or delete another admin (19.880876ms)
+✔ ST-14 [A01] Mass assignment: registration and profile updates cannot set role, e-mail, verification or hash (72.994781ms)
+✔ ST-15 [A04] Price and payment status sent by the client are ignored (NFR-S05) (26.762992ms)
+✔ ST-16 [A05] API responses carry the security headers (NFR-S09) and no framework banner (2.064293ms)
+﹣ ST-17 [A05] The web front end sends CSP, anti-framing and nosniff headers (0.063624ms) # Set FRONTEND_URL
+✔ ST-18 [A05] CORS allows only the configured front-end origin (3.475961ms)
+✔ ST-19 [A05] Bad input never exposes stack traces or SQL (NFR-S07) (52.466334ms)
+✔ ST-20 [A02] No endpoint returns password hashes or one-time codes (NFR-S01) (183.192966ms)
+✔ ST-21 [A07] A deleted account's session stops working at once (72.900889ms)
+✔ ST-22 [A07] Guessing the current password on change password is stopped after 10 tries (DEF-29) (362.995283ms)
+✔ UT-VAL-01 [EP] requireFields: blank, whitespace, null and undefined are missing; 0 and "x" are present (1.874635ms)
+✔ UT-VAL-02 [EP] oneOf: allowed value in any case is accepted and normalised; others rejected (0.340831ms)
+✔ UT-VAL-03 [BVA] positiveNumber: 0 is rejected, the smallest positive and the max are accepted, max+1 rejected (0.254126ms)
+✔ UT-VAL-04 [EP] positiveNumber: non-numbers and fractions (when whole is required) are rejected (0.16948ms)
+✔ UT-VAL-05 [EP] validDate: ISO dates and date-times are valid; blank and garbage are not (0.438147ms)
+✔ UT-VAL-06 [BVA] password length: 7 characters rejected, 8 accepted (NFR-S06) (0.579405ms)
+✔ UT-VAL-07 [EP] password classes: each missing character class is its own invalid partition (NFR-S06) (0.384374ms)
+✔ UT-VAL-08 [EP] email: valid address accepted after normalising; malformed ones rejected (1.878035ms)
+✔ UT-VAL-09 [BVA] national ID length: 13 and 15 digits rejected, 14 accepted (0.343211ms)
+✔ UT-VAL-10 [EP] national ID content: letters, inner spaces and blanks rejected; surrounding spaces trimmed (0.283608ms)
+✔ UT-VAL-11 [EP] text fields: strings and numbers accepted; objects and arrays rejected (DEF-26) (0.388684ms)
+✔ UT-VAL-12 [EP][BVA] URL ids: positive whole numbers only (DEF-27) (0.148369ms)
+▶ assertCancellable — statement set
+  ✔ WB-C1 path 1-2-3-4-5-7-9-10-11-12-13: no `now` given (mocked clock), owner, train left 1 h ago → 400 (1.419756ms)
+  ✔ WB-C2 path 1-3-6-13: booking not found → 404 (0.277567ms)
+  ✔ WB-C3 path 1-3-4-5-7-8-13: owner, booking already cancelled → 400 (0.410675ms)
+✔ assertCancellable — statement set (2.869146ms)
+▶ assertCancellable — branch set: adds the edges the first set misses
+  ✔ WB-C4 path 1-3-4-5-6-13 (edge 5→6): a passenger cancels someone else's booking → 404 (0.313249ms)
+  ✔ WB-C5 path 1-3-4-7-9-13 (edges 4→7, 9→13): an admin cancels a journey that already left → allowed (0.151759ms)
+  ✔ WB-C6 path 1-3-4-5-7-9-10-13 (edge 10→13): owner, departure unknown → allowed (0.107057ms)
+  ✔ WB-C7 path 1-3-4-5-7-9-10-11-13 (edge 11→13): owner, train leaves in 1 h → allowed (0.15403ms)
+✔ assertCancellable — branch set: adds the edges the first set misses (0.97911ms)
+▶ assertCancellable — remaining basis paths (9 independent paths in total)
+  ✔ WB-C8 path 1-3-4-7-8-13: an admin cancels an already cancelled booking → 400 (0.116307ms)
+  ✔ WB-C9 path 1-3-4-5-7-9-10-11-12-13: same as WB-C1 with `now` passed in; departure equal to now → 400 (0.179991ms)
+✔ assertCancellable — remaining basis paths (9 independent paths in total) (0.374643ms)
+▶ assertTextFields — statement set
+  ✔ WB-T1 path 1-2-3-4-5-6: one field holding an object → 400 (every node, 5 of 9 edges) (0.145379ms)
+✔ assertTextFields — statement set (0.210383ms)
+▶ assertTextFields — branch and loop set
+  ✔ WB-T2 loop 0 times, path 1-6: no fields to check → passes (0.146339ms)
+  ✔ WB-T3 loop once, path 1-2-1-6 (edge 2→1): an empty (null) field is skipped (0.104126ms)
+  ✔ WB-T4 loop once, path 1-2-3-1-6 (edge 3→1): a string is accepted (0.043652ms)
+  ✔ WB-T5 loop once, path 1-2-3-4-1-6 (edge 4→1): a number is accepted (phone typed as a number) (0.026632ms)
+  ✔ WB-T6 loop many times: 3 fields pass and the 4th (an array) fails; 10 000 fields in under 100 ms (6.603969ms)
+✔ assertTextFields — branch and loop set (7.804922ms)
+▶ pricePerSeat — statement set
+  ✔ WB-P1 path 1-2-3-5-6-8-9-11-12: 100 km economy → 50.00 EGP (0.121027ms)
+✔ pricePerSeat — statement set (0.157649ms)
+▶ pricePerSeat — branch set
+  ✔ WB-P2 path 1-3-4-6-8-9-11-12 (edges 1→3, 3→4, 4→6): no class given → economy rate (0.036692ms)
+  ✔ WB-P4 path 1-2-3-5-6-7-9-10-12 (edges 6→7, 7→9, 9→10, 10→12): no distance, first class → minimum fare (0.020422ms)
+✔ pricePerSeat — branch set (0.086225ms)
+▶ pricePerSeat — remaining basis paths (5 independent paths in total)
+  ✔ WB-P3 path 1-2-3-4-6-8-9-11-12: unknown class "Sleeper" → economy rate (0.033522ms)
+  ✔ WB-P5 path 1-2-3-5-6-8-9-10-12: 10 km, class in capitals → below the floor → minimum fare (0.017541ms)
+  ﹣ WB-P6 booking a first-class seat charges the first-class rate (EV-09) (0.015671ms) # EV-09 not built yet: bookings use the economy rate (C-09)
+✔ pricePerSeat — remaining basis paths (5 independent paths in total) (0.114817ms)
+▶ route-planner controller with a mocked planner
+  ✔ WB-M1 valid query: the planner is called once with the parsed input, the client gets 200 (1.150245ms)
+  ✔ WB-M2 bad excludeTrainIds: the planner is never called (verify never), the client gets 400 (0.276366ms)
+  ✔ WB-M3 the planner fails: 500 with a generic message, and the error is logged once (0.438466ms)
+✔ route-planner controller with a mocked planner (2.133625ms)
+Database connection warning: Pool is closed.
+ℹ tests 146
+ℹ suites 9
+ℹ pass 143
 ℹ fail 0
 ℹ cancelled 0
-ℹ skipped 2
+ℹ skipped 3
 ℹ todo 0
-ℹ duration_ms 3395.06314
+ℹ duration_ms 3694.141107
 ------------------------------|---------|----------|---------|---------|----------------------------
 File                          | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s          
 ------------------------------|---------|----------|---------|---------|----------------------------
-All files                     |   88.66 |    83.73 |   68.57 |   88.66 |                            
+All files                     |   88.82 |    84.12 |   68.66 |   88.82 |                            
  src                          |    92.5 |    66.66 |     100 |    92.5 |                            
   index.js                    |    92.5 |    66.66 |     100 |    92.5 | 49-50,76-79                
  src/config                   |   94.63 |     87.5 |     100 |   94.63 |                            
@@ -150,14 +193,14 @@ All files                     |   88.66 |    83.73 |   68.57 |   88.66 |
   jwtSecret.js                |     100 |      100 |     100 |     100 |                            
   pricing.js                  |     100 |      100 |     100 |     100 |                            
   routePlanner.config.js      |     100 |      100 |     100 |     100 |                            
- src/controllers              |    82.6 |    77.71 |   47.82 |    82.6 |                            
+ src/controllers              |   83.33 |    79.31 |   47.82 |   83.33 |                            
   auth.controller.js          |    89.1 |    79.48 |   84.21 |    89.1 | ...124,129-136,171-174,185 
   booking.controller.js       |   87.35 |      100 |   71.42 |   87.35 | 72-80,85-86                
   carriage.controller.js      |   65.07 |      100 |       0 |   65.07 | 27,33-41,47-54,59-62       
   chatbot.controller.js       |     100 |       90 |     100 |     100 | 10                         
   journey.controller.js       |   96.19 |    57.14 |   72.72 |   96.19 | 49-50,81-82                
   route.controller.js         |   54.71 |      100 |       0 |   54.71 | 21-32,38-45,49-52          
-  routePlanner.controller.js  |   82.47 |    76.27 |    87.5 |   82.47 | ...170-176,183-184,202-218 
+  routePlanner.controller.js  |   85.47 |    80.59 |    87.5 |   85.47 | ...170-176,183-184,202-218 
   seat.controller.js          |     100 |      100 |       0 |     100 |                            
   station.controller.js       |   68.18 |      100 |   14.28 |   68.18 | 15-20,30-31,35-36,40-43    
   ticket.controller.js        |   80.43 |       75 |      40 |   80.43 | 25,34-39,44-45             
@@ -193,9 +236,9 @@ All files                     |   88.66 |    83.73 |   68.57 |   88.66 |
   ticket.route.js             |     100 |      100 |     100 |     100 |                            
   train.route.js              |     100 |      100 |     100 |     100 |                            
   users.route.js              |     100 |      100 |     100 |     100 |                            
- src/services                 |   82.76 |    79.21 |   79.48 |   82.76 |                            
+ src/services                 |   82.76 |    79.13 |   79.48 |   82.76 |                            
   aiDelay.service.js          |   71.42 |    46.34 |   61.53 |   71.42 | ...203-233,236-262,265-266 
-  bookingDelay.service.js     |     100 |    88.88 |     100 |     100 | 16                         
+  bookingDelay.service.js     |     100 |     87.5 |     100 |     100 | 16                         
   bookingRules.js             |     100 |      100 |     100 |     100 |                            
   journeyLifecycle.service.js |     100 |       80 |     100 |     100 | 18,25                      
   routePlanner.service.js     |   84.67 |    83.52 |   83.33 |   84.67 | ...594-595,598-599,644-659 
@@ -203,7 +246,7 @@ All files                     |   88.66 |    83.73 |   68.57 |   88.66 |
   chatbot.service.js          |   90.62 |       70 |   71.42 |   90.62 | ...115-120,130-133,181-185 
   nlu.js                      |   97.53 |    88.65 |     100 |   97.53 | 91-95,101                  
   tools.js                    |   90.25 |    70.07 |   91.17 |   90.25 | ...372,388-398,432-435,444 
- src/services/routing         |   98.66 |    92.11 |   95.55 |   98.66 |                            
+ src/services/routing         |   98.69 |    92.63 |   95.65 |   98.69 |                            
   dijkstraTrace.js            |     100 |      100 |     100 |     100 |                            
   paretoRaptor.js             |   97.01 |    92.59 |      90 |   97.01 | 180-184,192                
   timeExpandedDijkstra.js     |   98.21 |    87.05 |   92.85 |   98.21 | 20-21,251-255,260          

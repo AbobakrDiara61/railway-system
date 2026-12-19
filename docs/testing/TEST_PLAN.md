@@ -58,7 +58,8 @@ Each test name starts with its case ID, and, where a technique was used to choos
 | **[DT]** | Decision table: every combination of conditions is one rule | UT-BKG-06 combines journey status × departure × train status; UT-BKG-08 combines booking state × requester × departure; UT-AUTH-09 combines role × guard |
 | **[ST]** | State transition: allowed and refused status changes | UT-JRN-01 (scheduled/active → completed; cancelled stays); IT-07 (confirmed → cancelled, and cancelling twice is refused) |
 | **[B2B]** | Back-to-back testing: two independent implementations must agree | UT-RAP-01 checks that McRAPTOR and the reference Time-Expanded Dijkstra find the same best cost |
-| *(white-box)* | Statement and branch coverage measured with c8 (V8 coverage) | `npm run test:coverage`, `npm run test:coverage:system` → [coverage/](coverage/) |
+| **[WB]** | White-box: control-flow graph, V(G), one test per independent path; a statement-coverage set first, then a branch-coverage set; loops run 0, 1 and many times. Mocks (`mock.fn`, `mock.method`, mocked clock) replace dependencies | WB-C1 … C9 (`assertCancellable`), WB-T1 … T6 (a loop), WB-P1 … P5, WB-M1 … M3; see [WHITE_BOX_TESTING.md](WHITE_BOX_TESTING.md) |
+| *(coverage)* | Statement and branch coverage of the whole backend measured with c8 (V8 coverage) | `npm run test:coverage`, `npm run test:coverage:system` → [coverage/](coverage/) |
 | *(static)* | Code review of every branch before merging; the SRS-against-code audits (see [DEFECT_LOG.md](DEFECT_LOG.md)) | — |
 
 ### 5.3 Test data
@@ -121,6 +122,7 @@ Each test name starts with its case ID, and, where a technique was used to choos
 | Execution logs | [evidence/unit-test-run.txt](evidence/unit-test-run.txt), [evidence/integration-test-run.txt](evidence/integration-test-run.txt), [evidence/e2e-test-run.txt](evidence/e2e-test-run.txt), [evidence/coverage-system-run.txt](evidence/coverage-system-run.txt) |
 | E2E screenshots | [evidence/e2e/](evidence/e2e/) |
 | Performance results | [evidence/performance/](evidence/performance/) |
+| White-box analysis and figures | [WHITE_BOX_TESTING.md](WHITE_BOX_TESTING.md), [evidence/white-box/](evidence/white-box/) |
 | Coverage reports (HTML, with summary screenshots) | [coverage/unit/index.html](coverage/unit/index.html), [coverage/system/index.html](coverage/system/index.html), [evidence/coverage-unit.png](evidence/coverage-unit.png), [evidence/coverage-system.png](evidence/coverage-system.png) |
 
 ## 10. Environment
@@ -148,6 +150,7 @@ Each test name starts with its case ID, and, where a technique was used to choos
 | SRS-against-code audits (static testing) | 12–13 Dec 2026 |
 | Unit tests for auth, codes, booking rules and validators; E2E suite; coverage; load test | 13 Dec 2026 |
 | Security testing (attack suite, ZAP scan, dependency audit), fixes and full regression run | 13 Dec 2026 |
+| White-box tests (CFG, statement and branch coverage, mocks); full re-run of every suite | 19 Dec 2026 |
 | UAT session | Before the final submission |
 
 ## 13. Risks and contingencies

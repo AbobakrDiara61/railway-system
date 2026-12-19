@@ -13,17 +13,17 @@ This matrix traces every requirement in [SRS v1.7](../SRS_Rail_Egypt.md) to the 
 
 | FR | Requirement | Priority | Unit | Integration | System (E2E) | UAT | Method | Status |
 |---|---|---|---|---|---|---|---|---|
-| FR-01 | User registration | Must | UT-VAL-01, 03, 05, 08, 09, 10 | IT-03 | E2E-01 | UAT-01 | T, D | Verified |
+| FR-01 | User registration | Must | UT-VAL-01, 03, 05, 08, 09, 10, WB-T1 … T6 | IT-03 | E2E-01 | UAT-01 | T, D | Verified |
 | FR-02 | User login | Must | UT-AUTH-06 | IT-02 | E2E-02 | UAT-01 | T | Verified |
 | FR-03 | User logout | Must | UT-AUTH-07 | — | E2E-02 | — | T | Verified |
 | FR-04 | OTP e-mail verification and resend | Should | UT-AUTH-01 … 05 | IT-03 (wrong code → 400; unverified account usable) | — | UAT-03 | T, D | Partly verified: the e-mail step needs a Brevo key |
-| FR-05 | Profile management and account deletion | Must | UT-AUTH-08, UT-VAL-11 | IT-03 (delete account) | E2E suite clean-up deletes its account; ST-14 (role and e-mail cannot be changed), ST-21 (deleted account's session refused) | UAT-05, UAT-06 | T, D | Partly verified: profile editing in UAT |
+| FR-05 | Profile management and account deletion | Must | UT-AUTH-08, UT-VAL-11, WB-T1 … T6 | IT-03 (delete account) | E2E suite clean-up deletes its account; ST-14 (role and e-mail cannot be changed), ST-21 (deleted account's session refused) | UAT-05, UAT-06 | T, D | Partly verified: profile editing in UAT |
 | FR-06 | Change password | Must | UT-VAL-06, 07 (password rules) | — | ST-10 (weak password refused), ST-22 (guessing limited) | UAT-05 | T, D | Partly verified |
 | FR-07 | Journey search and filtering | Must | — | IT-04 | E2E-03, E2E-09 | UAT-02 | T | Verified |
 | FR-08 | Seat availability display | Must | — | IT-04 (free seats listed) | E2E-04 | UAT-02 | T, A (PERF-01) | Verified |
-| FR-09 | Booking creation | Must | UT-BKG-01 … 07, UT-PRC-01 … 06, UT-VAL-09, 10 | IT-05, IT-06 | E2E-04 | UAT-02 | T, A (PERF-02, 04) | Verified |
+| FR-09 | Booking creation | Must | UT-BKG-01 … 07, UT-PRC-01 … 06, UT-VAL-09, 10, WB-P1 … P5 | IT-05, IT-06 | E2E-04 | UAT-02 | T, A (PERF-02, 04) | Verified |
 | FR-10 | Booking history and tracking | Must | — | IT-07 | E2E-06 | UAT-02 | T | Verified |
-| FR-11 | Booking cancellation | Must | UT-BKG-08, 09 | IT-07, IT-08 | E2E-06, ST-11 (cannot cancel another passenger's booking) | — | T | Verified |
+| FR-11 | Booking cancellation | Must | UT-BKG-08, 09, WB-C1 … C9 | IT-07, IT-08 | E2E-06, ST-11 (cannot cancel another passenger's booking) | — | T | Verified |
 | FR-12 | View ticket details | Must | — | IT-07, IT-08 | E2E-05 | UAT-02 (print) | T, D | Verified |
 | FR-13 | Admin: train management | Must | — | — | — | UAT-07 | D | UAT (the load test creates and deletes trains through this API as its setup) |
 | FR-14 | Admin: carriage management | Must | — | — | — | UAT-08 | D | UAT (the load test creates a 500-seat carriage through this API) |
@@ -34,7 +34,7 @@ This matrix traces every requirement in [SRS v1.7](../SRS_Rail_Egypt.md) to the 
 | FR-19 | Admin: dashboard and reporting | Should | — | — | — | UAT-13 | D | UAT |
 | FR-20 | Role-based access control | Must | UT-AUTH-09 | IT-04, IT-08, IT-09 | E2E-08, ST-05, ST-12, ST-13 | — | T | Verified |
 | FR-21 | Password reset | Should | UT-AUTH-01 … 04 | — | — | UAT-04 | T, D | Partly verified: the e-mail step needs a Brevo key |
-| FR-22 | Smart route recommendation | Could | UT-RP-01 … 15, UT-RPC-01 … 04, UT-RAP-01 … 07 | — | — | UAT-14 | T, A (NFR-P06) | Verified |
+| FR-22 | Smart route recommendation | Could | UT-RP-01 … 15, UT-RPC-01 … 04, UT-RAP-01 … 07, WB-M1 … M3 | — | — | UAT-14 | T, A (NFR-P06) | Verified |
 | FR-23 | Delay prediction and heatmap | Could | UT-RP-08, UT-RPC-05, 06 | — | — | UAT-14 | T | Verified (fallback path; the AI container is not under test) |
 | FR-24 | Admin: booking oversight | Must | — | IT-08 (admin views and cancels any booking), IT-09 | — | UAT-15 | T, D | Partly verified |
 | FR-25 | Journey assistant | Could | UT-CHAT-01 … 17 | — | — | UAT-16 | T, D | Verified |
@@ -52,9 +52,9 @@ This matrix traces every requirement in [SRS v1.7](../SRS_Rail_Egypt.md) to the 
 
 | NFR | Requirement (short) | Verified by | Method | Status |
 |---|---|---|---|---|
-| NFR-P01 | Seat availability < 2 s for up to 500 seats | PERF-01 | A | Verified: worst 88 ms |
-| NFR-P02 | Booking transaction < 3 s | PERF-02 | A | Verified: worst 9 ms |
-| NFR-P03 | Search results render < 2 s after data; client-side filtering | PERF-03 / E2E-09 | A, T | Verified: worst 19 ms, 0 requests |
+| NFR-P01 | Seat availability < 2 s for up to 500 seats | PERF-01 | A | Verified: worst 85 ms |
+| NFR-P02 | Booking transaction < 3 s | PERF-02 | A | Verified: worst 10 ms |
+| NFR-P03 | Search results render < 2 s after data; client-side filtering | PERF-03 / E2E-09 | A, T | Verified: worst 31 ms, 0 requests |
 | NFR-P04 | ≥ 10 concurrent booking sessions, no degradation or deadlock | PERF-04 | A | Verified: 100/100 booked, 0 server errors, one winner per seat race |
 | NFR-P05 | AI wait ≤ 1.5 s; predictions cached 60 s | UT-RP-08 (fallback when the service is unreachable) | T, I | Partly verified: the timeout value is checked by inspection only |
 | NFR-P06 | Route search ≤ 100 ms median at 2,500 stations | Benchmark in [ALGORITHM_ANALYSIS.md](../ALGORITHM_ANALYSIS.md) | A | Verified: 57 ms |

@@ -2,14 +2,14 @@
 
 | | |
 |---|---|
-| **Identifier** | RE-TSR-1.1 (1.1 adds security testing) |
+| **Identifier** | RE-TSR-1.2 (1.1 added security testing; 1.2 adds white-box testing) |
 | **Test plan** | [RE-TP-2.0](TEST_PLAN.md) |
-| **Test cycle** | 13 December 2026 (final cycle before submission) |
-| **Build under test** | Branch `dev` (based on commit `ba58637`) plus the test work in this cycle, which added the `utils/codes` and `services/bookingRules` modules, and the fixes from security testing (`4b6bbef`). Docker images rebuilt on 13 Dec 2026; every suite was run again on the final build |
+| **Test cycle** | 13 December 2026, with a white-box cycle and a full re-run on 19 December 2026 (final runs before submission) |
+| **Build under test** | Branch `dev` (based on commit `ba58637`) plus the test work in this cycle, which added the `utils/codes` and `services/bookingRules` modules, and the fixes from security testing (`4b6bbef`). Docker images rebuilt on 13 Dec 2026 and again on 19 Dec 2026, after the white-box tests were added; on 19 Dec every suite was run again on that build |
 
 ## 1. Summary
 
-All **134** automated test cases passed: 90 unit, 9 integration, 9 end-to-end in the browser, 23 security and 3 performance cases. All four performance requirements (NFR-P01 … P04) are met with a wide margin. The unit, integration and security suites together cover **88.1 %** of the backend lines and **83.1 %** of its branches. The defect log records **32** defects, all closed. None is open.
+All **157** automated test cases passed: 113 unit (23 of them white-box), 9 integration, 9 end-to-end in the browser, 23 security and 3 performance cases. One more white-box test, WB-P6, is marked *ignored* on purpose: it waits for the planned per-class pricing (EV-09) and is not counted. All four performance requirements (NFR-P01 … P04) are met with a wide margin. The unit, integration and security suites together cover **88.8 %** of the backend lines and **84.1 %** of its branches. The defect log records **32** defects, all closed. None is open.
 
 **Security testing** (attack suite, OWASP ZAP scan, `npm audit`) found 6 of these defects. One was critical: the Docker stack signed sessions with a secret that is public in the repository. All six are fixed and re-tested. Details: [SECURITY_TEST_REPORT.md](SECURITY_TEST_REPORT.md).
 
@@ -19,16 +19,18 @@ Six of the seven exit criteria are met. The seventh, UAT sign-off, is waiting fo
 
 | Level | Cases | Passed | Failed | Log |
 |---|---|---|---|---|
-| Unit (`backend/tests`, `node:test`) | 90 | 90 | 0 | [unit-test-run.txt](evidence/unit-test-run.txt) |
+| Unit (`backend/tests`, `node:test`), white-box WB-… included | 113 | 113 | 0 | [unit-test-run.txt](evidence/unit-test-run.txt) |
 | Integration (live API + MySQL) | 9 | 9 | 0 | [integration-test-run.txt](evidence/integration-test-run.txt) |
 | System: E2E (Playwright, Chromium) | 9 | 9 | 0 | [e2e-test-run.txt](evidence/e2e-test-run.txt), [screenshots](evidence/e2e/) |
 | System: security (OWASP Top 10 attacks) | 23 | 23 | 0 | [security-test-run.txt](evidence/security/security-test-run.txt), [security-ratelimit-run.txt](evidence/security/security-ratelimit-run.txt) |
 | System: performance (load script; PERF-03 is E2E-09) | 3 | 3 | 0 | [nfr-results.md](evidence/performance/nfr-results.md) |
-| **Total** | **134** | **134** | **0** | |
+| **Total** | **157** | **157** | **0** | |
 
 Every case, with its technique and requirement, is listed in [TEST_CASES.md](TEST_CASES.md).
 
-**New in this cycle.**
+**New on 19 Dec: white-box testing.** 23 test cases (WB-C1 … C9, WB-T1 … T6, WB-P1 … P5, WB-M1 … M3) derived from the control-flow graphs of `assertCancellable`, `assertTextFields` and `pricePerSeat`: statement coverage first, then branch coverage, loop coverage and independent paths, plus mocks (`mock.fn`, `mock.method`, mocked clock). Details: [WHITE_BOX_TESTING.md](WHITE_BOX_TESTING.md).
+
+**New in the 13 Dec cycle.**
 - **38 unit tests for validation, codes, pricing, booking rules and errors:**
   - UT-VAL-01 … 10 (input validation);
   - UT-AUTH-01 … 09 (codes, cookie and roles);
@@ -47,12 +49,12 @@ Every case, with its technique and requirement, is listed in [TEST_CASES.md](TES
 
 ## 3. Coverage (white-box)
 
-Measured with c8 (V8 coverage) over all 65 files in `backend/src`; files that no test loads count as 0 %.
+Measured with c8 (V8 coverage) over all 65 files in `backend/src`; files that no test loads count as 0 %. The statement and branch coverage of single functions, worked by hand from their control-flow graphs, is in [WHITE_BOX_TESTING.md](WHITE_BOX_TESTING.md).
 
 | Run | Lines | Branches | Functions | Report |
 |---|---|---|---|---|
-| Unit tests only (`npm run test:coverage`) | 59.2 % (3,416 / 5,768) | 80.5 % (823 / 1,022) | 69.4 % | [coverage/unit/index.html](coverage/unit/index.html) |
-| Unit + integration + security, with the server under c8 (`npm run test:coverage:system`) | **88.7 %** (5,114 / 5,768) | **83.7 %** (1,035 / 1,236) | 68.6 % | [coverage/system/index.html](coverage/system/index.html) |
+| Unit tests only (`npm run test:coverage`) | 59.5 % (3,445 / 5,790) | 81.1 % (849 / 1,047) | 69.5 % | [coverage/unit/index.html](coverage/unit/index.html) |
+| Unit + integration + security, with the server under c8 (`npm run test:coverage:system`) | **88.8 %** (5,143 / 5,790) | **84.1 %** (1,060 / 1,260) | 68.7 % | [coverage/system/index.html](coverage/system/index.html) |
 
 ![Coverage report, unit + integration + security](evidence/coverage-system.png)
 
@@ -69,9 +71,9 @@ Measured with c8 (V8 coverage) over all 65 files in `backend/src`; files that no
 | `config/jwtSecret.js` | 100 % | 100 % |
 | `middlewares/roleMiddleware.js` | 100 % | 100 % |
 | `middlewares/errorHandler.js` | 100 % | 90 % |
-| `services/routing/paretoRaptor.js` | 98.2 % | 94.4 % |
+| `services/routing/paretoRaptor.js` | 97.0 % | 92.6 % |
 
-**Lowest system coverage.** The least-covered files are the administration controllers for carriages, routes, stations, trains and users (54–72 % lines). The automated suites do not drive these screens; they are checked by UAT-07 … UAT-12.
+**Lowest system coverage.** The least-covered files are the administration controllers for carriages, routes, stations and trains (55–71 % lines). The automated suites do not drive these screens; they are checked by UAT-07 … UAT-12.
 
 The function percentage is lower than the line percentage for two reasons:
 - V8 also counts small callbacks inside SQL helpers and route files as functions;
@@ -79,22 +81,24 @@ The function percentage is lower than the line percentage for two reasons:
 
 ## 4. Performance (NFR-P01 … P04)
 
-**Environment.** The Docker stack ran on an AMD Ryzen 7 9800X3D, with the client on the same machine. The fixture was a 500-seat carriage and ten passenger sessions.
+**Environment.** Run of 19 Dec 2026. The Docker stack ran on an AMD Ryzen 7 9800X3D, with the client on the same machine. The fixture was a 500-seat carriage and ten passenger sessions.
 
 | Req. | Measurement | Median | p95 | Worst | Limit | Result |
 |---|---|---|---|---|---|---|
-| NFR-P01 | Seat availability, 500 seats, 1 session | 4.5 ms | 6.9 ms | 8.2 ms | 2,000 ms | Pass |
-| NFR-P01 | Same, 10 sessions at once | 20.2 ms | 61.7 ms | 87.8 ms | 2,000 ms | Pass |
-| NFR-P02 | Create booking, 1 seat | 6.1 ms | 7.2 ms | 8.7 ms | 3,000 ms | Pass |
-| NFR-P02 | Create booking, 10 seats | 6.8 ms | 7.9 ms | 7.9 ms | 3,000 ms | Pass |
-| NFR-P03 | Search page render after the data arrives (5 loads, 407 results) | — | — | 19.1 ms | 2,000 ms | Pass |
-| NFR-P04 | 10 sessions booking different seats at once (100 bookings) | 32.3 ms | 48.1 ms | 56.5 ms | 3,000 ms | Pass |
+| NFR-P01 | Seat availability, 500 seats, 1 session | 4.3 ms | 4.9 ms | 5.4 ms | 2,000 ms | Pass |
+| NFR-P01 | Same, 10 sessions at once | 19.5 ms | 61.2 ms | 84.8 ms | 2,000 ms | Pass |
+| NFR-P02 | Create booking, 1 seat | 6.4 ms | 7.4 ms | 9.6 ms | 3,000 ms | Pass |
+| NFR-P02 | Create booking, 10 seats | 6.6 ms | 7.1 ms | 7.1 ms | 3,000 ms | Pass |
+| NFR-P03 | Search page render after the data arrives (5 loads, 2,514 results) | — | — | 31 ms | 2,000 ms | Pass |
+| NFR-P04 | 10 sessions booking different seats at once (100 bookings) | 33.8 ms | 49 ms | 53.7 ms | 3,000 ms | Pass |
+
+![Measured time against each performance limit](evidence/performance/nfr-limits.png)
 
 **NFR-P04, correctness under load.**
 - **Different seats:** 100 of 100 concurrent bookings succeeded.
 - **Same-seat races:** in 10 races of 10 sessions for one seat, exactly one booking won each time (10 × 201, 90 × 409).
 - **No server errors or deadlocks.**
-- **Slowdown:** latency under ten sessions rose about 6.7× at p95 (7.2 → 48.1 ms), still about 60× below the limit.
+- **Slowdown:** latency under ten sessions rose about 6.6× at p95 (7.4 → 49 ms), still about 60× below the limit.
 
 **NFR-P03, client-side work.** Filtering, sorting, the search box and paging sent **no** API request.
 
@@ -126,12 +130,12 @@ The function percentage is lower than the line percentage for two reasons:
 
 | # | Criterion (Test plan §7.2) | Target | Actual | Met |
 |---|---|---|---|---|
-| X1 | Automated cases passed | 100 % | 134 / 134 | Yes |
+| X1 | Automated cases passed | 100 % | 157 / 157 | Yes |
 | X2 | Every *Must* FR has a passing test or UAT item | 100 % | 25 / 25 FRs traced | Yes |
 | X3 | NFR-P01 … P04 measured and within limits | 4 / 4 | 4 / 4 | Yes |
 | X4 | Open Critical or Major defects | 0 | 0 | Yes |
 | X5 | Business-rule modules, line coverage | 100 % | 100 % (six modules) | Yes |
-| X6 | Backend line coverage, unit + integration | ≥ 80 % | 88.7 % (unit + integration + security) | Yes |
+| X6 | Backend line coverage, unit + integration | ≥ 80 % | 88.8 % (unit + integration + security) | Yes |
 | X7 | UAT checklist signed by two or more members | Signed | Pending | **No** (scheduled) |
 
 ## 8. Residual risks

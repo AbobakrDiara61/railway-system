@@ -61,7 +61,7 @@ This document describes **what** the system shall do. Design detail (module stru
 | 1.4 | December 2026 | All members | **Final.** Merged the v1.3 PDF wording; verified every requirement against the delivered code. Added FR-21 (password reset), FR-22 (smart route planner), FR-23 (delay prediction and heatmap), FR-24 (admin booking oversight); every FR now states priority, actor, access and acceptance criteria. Corrected: API base URL, response envelope, search filters and time slots, OTP resend (HTTP 429), double-booking key (`seat_id, journey_id, active_flag`), 14-digit national IDs, 10-seat limit, bookable-journey rule, passenger cancellation of upcoming trips only, journey update scope, account deletion scope. Added security, availability and maintainability NFRs (helmet, rate limiting, health check, Docker, automated tests). Added architecture, deployment, use case, class and sequence diagrams (with scenarios); traceability matrix. |
 | 1.5 | December 2026 | All members | Merged the second development stream. Added FR-25 (journey assistant) with SF-26, UO-32 and the chat rate limit in NFR-S08. Extended FR-10 (expected delay and operator cancellation on upcoming trips, notification bell), FR-22 (search replay, live re-planning, per-leg price and seats, model information panel, hour slider for the heatmap) and FR-24 (correcting one ticket keeps the booking total and status consistent). Added `price_per_seat` to journey details, the dashboard breakdowns and the *Departed* label (FR-17, FR-19). Updated the use case, class, sequence (Scenario 7) and architecture diagrams. |
 | 1.6 | December 2026 | All members | Benchmarked five route-search algorithms on the real timetable and three generated networks (§6.3, [ALGORITHM_ANALYSIS.md](ALGORITHM_ANALYSIS.md)); the planner now uses one McRAPTOR Pareto search (FR-22) and lists all best trade-offs. Added NFR-P06. Separate password-reset code (FR-21), overlap check when a cancelled journey is restored (FR-17), seat details in the ticket QR code (FR-12), editing carriages and routes (FR-14, FR-16), Secure cookie in Docker. Arrived journeys are marked `completed` automatically (FR-17). |
-| 1.7 | December 2026 | All members | Added Section 11, *Verification and Testing*: test levels and techniques, results (134 automated cases, security testing included), coverage, measured NFR-P01 … P04, defect summary and exit criteria; Appendix E now names the test cases for each requirement. The testing documents are in [testing/](testing/README.md). FR-22: the search replay is shown as a Dijkstra search. Appendix D: the demo timetable has a daily Cairo hub, so every station reaches every other one. |
+| 1.7 | December 2026 | All members | Added Section 11, *Verification and Testing*: test levels and techniques, results (157 automated cases, security testing included), coverage, white-box testing with control-flow graphs, statement and branch coverage (§11.4), measured NFR-P01 … P04, defect summary and exit criteria; Appendix E now names the test cases for each requirement. The testing documents are in [testing/](testing/README.md). FR-22: the search replay is shown as a Dijkstra search. Appendix D: the demo timetable has a daily Cairo hub, so every station reaches every other one. |
 
 ---
 
@@ -639,7 +639,7 @@ Every requirement below is numbered, has a priority (**Must** = required for acc
 | **Processing** | 1. Validate inputs (400 with a `code`: `MISSING_PARAMS`, `INVALID_WEIGHTS`, `INVALID_FILTER_IDS`, `INVALID_PRIORITY`, `UNKNOWN_STATION`, `SAME_STATION`, `INVALID_DATE`, `PAST_DATE`). 2. Load stations and candidate journeys: `scheduled`, future departure, train `active` or `delayed`, at least one free seat, not excluded. When `date` is given, the first train must depart on that date; connecting trains may run after midnight. 3. Obtain an expected delay for each candidate (FR-23). 4. Run one **McRAPTOR** search *(v1.6)*: journeys of at most **3 trains (2 transfers)**, each change waiting **15–240 minutes** at the same station and not going straight back; it keeps the Pareto set over duration, fare, expected delay and transfers. 5. Pick, for each priority (and for custom weights), the Pareto option with the lowest cost = time × minutes + price × EGP + delay × expected-delay minutes + transfer × transfers. Fixed weights: fastest (1.0, 0, 0.2, 15), cheapest (0.05, 1.0, 0, 5), safest (0.25, 0, 2.5, 35). The lowest duration and fare in the set back the "no faster / no cheaper alternative" notes. 6. Price each leg with the FR-09 formula. The choice of algorithm is explained in §6.3. |
 | **Output** | **200** `{ success, message, found, origin, destination, date, selectedPriority, delaySource, fallbackReason, recommendations: { fastest, cheapest, safest[, custom] }, alternatives, trace, meta }`. `alternatives` *(v1.6)* lists the Pareto set (up to 12 options, quickest first), each with `totals`, `segments` and `chosenFor` (the priorities that picked it). Each recommendation also has its weighted `cost` and `transfersDetail`; `meta` includes `algorithm` (`mcraptor`) and `paretoOptionCount`. Each found recommendation has `totals` (`total_time_minutes`, `total_price`, `expected_delay_minutes`, `transfers`), `segments` (train, stations, departure/arrival, wait before, price, available seats) and a data-driven `explanation`. No route → 200 with `found: false`. Full contract: [contracts.md](contracts.md). |
 | **Booking** | "Book first leg" opens the seat map (FR-08/FR-09) of the first segment; other legs are booked separately (EV-11). Each leg shows its own price and free seats. |
-| **Visualisation** *(v1.5)* | The page draws the network and the chosen route; **Search replay** steps through the search `trace` (play, step, speed): a Dijkstra search for the selected priority, which takes the lowest-score train from a queue, adds the trains the passenger can change to and stops when the destination comes out. Each step has a sentence and the queue size, and the replay ends on the card's route; it reaches the same best score as McRAPTOR *(v1.7)*. An **All best trade-offs** table *(v1.6)* lists the Pareto set, including options no preset picked. **Live re-plan** marks a leg as missed or a train as cancelled and asks again with `excludeJourneyIds` / `excludeTrainIds`, showing the old and new route. A **model information** panel shows the AI model's MAE, RMSE, R² and feature importances (`GET /api/ai/model-info`), and the heatmap has an hour slider (0–23). |
+| **Visualisation** *(v1.5)* | The page draws the network and the chosen route; **Search replay** steps through the search `trace` (play, step, speed): a Dijkstra search for the selected priority that takes the lowest-score train from a queue, adds the trains the passenger can change to and stops at the destination. It ends on the card's route, with the same best score as McRAPTOR *(v1.7)*. An **All best trade-offs** table *(v1.6)* lists the Pareto set, including options no preset picked. **Live re-plan** marks a leg as missed or a train as cancelled and asks again with `excludeJourneyIds` / `excludeTrainIds`, showing the old and new route. A **model information** panel shows the AI model's MAE, RMSE, R² and feature importances (`GET /api/ai/model-info`), and the heatmap has an hour slider (0–23). |
 | **Acceptance** | Cairo → Alexandria returns a direct trip priced at distance × 0.50. A pair without a direct train returns a connecting trip whose wait is ≥ 15 minutes. With the AI service stopped the endpoint still returns 200 with `delaySource = historical_average`. |
 
 ### FR-23: Delay Prediction & Delay Heatmap *(added v1.4, extension)*
@@ -995,6 +995,7 @@ This section summarises how the requirements in Sections 7 and 9 were verified. 
 - the defect log;
 - the test summary report;
 - the security test report;
+- the white-box testing report;
 - the UAT checklist;
 - run logs, screenshots and coverage reports.
 
@@ -1002,7 +1003,7 @@ This section summarises how the requirements in Sections 7 and 9 were verified. 
 
 | Level | What it checks | Tool | Cases |
 |---|---|---|---|
-| Unit | One module alone, with no database: validators, one-time codes, pricing, booking rules, error handling, route planner, journey assistant | `node:test` (`backend/tests`) | 90 |
+| Unit | One module alone, with no database: validators, one-time codes, pricing, booking rules, error handling, route planner, journey assistant; white-box tests from control-flow graphs (§11.4) | `node:test` (`backend/tests`), c8 | 113 |
 | Integration | HTTP route → middleware → controller → repository → MySQL, on the seeded database | `node:test` + `fetch` | 9 |
 | System (E2E) | The main flows in a real browser: register → sign in → search → book → ticket QR → cancel; admin adds a journey; a passenger is refused the admin panel; search page speed (NFR-P03) | Playwright, Chromium (`e2e/`) | 9 |
 | System (security) | One attack per security control, grouped by the OWASP Top 10 (2021): SQL injection, forged tokens, access to other users' data, admin actions without the role, client-set prices, brute force, headers, error leakage. Also a scan of the web front end and an audit of third-party packages | `node:test` + `fetch` (`backend/tests/security*.test.js`), OWASP ZAP baseline scan, `npm audit` | 23 |
@@ -1024,14 +1025,14 @@ Test inputs were chosen with named black-box techniques, and the technique is wr
 - **State transitions:** a journey becomes completed after arrival; a booking goes from confirmed to cancelled.
 - **Back-to-back testing:** McRAPTOR against the reference Time-Expanded Dijkstra.
 
-White-box coverage was measured with c8. Static testing consisted of code review and two audits of the code against this SRS.
+White-box testing (control-flow graphs, statement, branch and loop coverage, mocks) is described in §11.4; coverage was measured with c8. Static testing consisted of code review and two audits of the code against this SRS.
 
 ### 11.2 Results
 
 | Measure | Result |
 |---|---|
-| Automated test cases | **134 run, 134 passed, 0 failed** (14 Dec 2026) |
-| Backend line / branch coverage, unit + integration + security | **88.7 % / 83.7 %**. Business-rule modules: 100 % lines under unit tests alone |
+| Automated test cases | **157 run, 157 passed, 0 failed** (19 Dec 2026). One more white-box test (WB-P6) is ignored on purpose until EV-09 is built |
+| Backend line / branch coverage, unit + integration + security | **88.8 % / 84.1 %**. Business-rule modules: 100 % lines under unit tests alone |
 | Defects recorded | 32 (5 critical, 20 major, 7 minor), **all closed**. Each one names the test case that now guards it |
 | Security testing | All 23 attack cases pass. The OWASP ZAP scan reports no failure. The backend has no known vulnerability in its production packages. Security testing found 6 of the 32 defects, among them a critical one: the Docker setup signed sessions with a secret that was public in the repository, so anyone could have forged an administrator's token. Remaining risks are listed in the [Security Test Report](testing/SECURITY_TEST_REPORT.md) |
 | Requirements traced | 25 of 25 FRs have passing automated tests or a UAT item. 14 FRs are fully verified by automated tests, 6 partly, and 5 (administration screens) by UAT only |
@@ -1040,10 +1041,12 @@ White-box coverage was measured with c8. Static testing consisted of code review
 
 | Requirement | Limit | Worst measured | Result |
 |---|---|---|---|
-| NFR-P01 Seat availability, up to 500 seats | 2 s | 88 ms (10 sessions at once) | Pass |
-| NFR-P02 Booking transaction | 3 s | 9 ms | Pass |
-| NFR-P03 Search results render after the data; no requests for filter, sort or paging | 2 s; 0 requests | 19 ms; 0 requests | Pass |
-| NFR-P04 10 concurrent booking sessions, no degradation or deadlock | No 5xx; every request answered within NFR-P02 | 100 / 100 booked, p95 48 ms; in 10 same-seat races exactly one booking won each time; 0 server errors | Pass |
+| NFR-P01 Seat availability, up to 500 seats | 2 s | 85 ms (10 sessions at once) | Pass |
+| NFR-P02 Booking transaction | 3 s | 10 ms | Pass |
+| NFR-P03 Search results render after the data; no requests for filter, sort or paging | 2 s; 0 requests | 31 ms; 0 requests | Pass |
+| NFR-P04 10 concurrent booking sessions, no degradation or deadlock | No 5xx; every request answered within NFR-P02 | 100 / 100 booked, p95 49 ms; in 10 same-seat races exactly one booking won each time; 0 server errors | Pass |
+
+![Measured time against each performance limit](testing/evidence/performance/nfr-limits.png)
 
 ### 11.3 Exit Criteria
 
@@ -1058,6 +1061,103 @@ Testing is complete when all of the following hold:
 - the UAT checklist is signed by at least two members.
 
 The first six criteria are met (see the [Test Summary Report](testing/TEST_SUMMARY_REPORT.md)). The UAT sign-off is the last step before acceptance.
+
+### 11.4 White-Box Testing: Statement and Branch Coverage
+
+White-box test cases are derived from the code, not from the requirements. Three functions were analysed with the method of the course. Each one gets:
+
+- a control-flow graph (CFG);
+- its cyclomatic complexity V(G);
+- its independent paths;
+- a test set that reaches 100 % **statement coverage**, then the extra tests that reach 100 % **branch coverage**.
+
+The tests are in `backend/tests/whitebox.test.js` (IDs WB-…). The full analysis, with every path and ratio, is in [WHITE_BOX_TESTING.md](testing/WHITE_BOX_TESTING.md).
+
+**Tools.** The course uses Java tools. The backend is JavaScript, so the same work is done with the standard tools of Node.js:
+
+| Course (Java) | Rail Egypt (Node.js) |
+|---|---|
+| JUnit `@Test`, `assertEquals` | `node:test` `test`, `assert.equal` |
+| `@BeforeClass`, `@AfterClass`, `@Before`, `@After` | `before`, `after`, `beforeEach`, `afterEach` |
+| `@Test(expected = …)`, `@Test(timeout = 100)`, `@Ignore` | `assert.throws(…)`, `{ timeout: 100 }`, `{ skip: 'reason' }` |
+| Mockito `mock`, `when(…).thenReturn(…)`, `verify(…)` | `mock.fn`, `mock.method`, `fn.mock.callCount()`, a mocked clock |
+| JaCoCo coverage report | c8 (V8 coverage, istanbul HTML report) |
+
+**Method.**
+
+1. Number the lines and draw the CFG. A compound condition (`a && b`, `a || b`) is split into one decision node per simple condition.
+2. Compute V(G) three ways: E − N + 2, P + 1 (P = simple predicates), and the number of regions.
+3. Write one test per independent path.
+4. **Statement coverage** = nodes executed / all nodes. **Branch coverage** = edges executed / all edges.
+5. Loops are also run 0 times, once and many times.
+
+**Example 1: `assertCancellable`** (`services/bookingRules.js`, FR-11). It decides who may cancel a booking.
+
+![Control-flow graph of assertCancellable](testing/evidence/white-box/cfg-assertCancellable.png)
+
+N = 13, E = 20, P = 8, so V(G) = 20 − 13 + 2 = 8 + 1 = **9**, and the graph has 9 regions.
+
+| ID | Path | Input → expected | Statement (cumulative) | Branch (cumulative) |
+|---|---|---|---|---|
+| WB-C1 | 1-2-3-4-5-7-9-10-11-12-13 | no `now` (mocked clock), owner, train left 1 h ago → 400 | 11/13 | 10/20 |
+| WB-C2 | 1-3-6-13 | booking not found → 404 | 12/13 | 13/20 |
+| WB-C3 | 1-3-4-5-7-8-13 | owner, booking already cancelled → 400 | **13/13 (100 %)** | **15/20 (75 %)** |
+| WB-C4 | 1-3-4-5-6-13 | passenger, someone else's booking → 404 | 13/13 | 16/20 |
+| WB-C5 | 1-3-4-7-9-13 | admin, journey already left → allowed | 13/13 | 18/20 |
+| WB-C6 | 1-3-4-5-7-9-10-13 | owner, departure unknown → allowed | 13/13 | 19/20 |
+| WB-C7 | 1-3-4-5-7-9-10-11-13 | owner, train leaves in 1 h → allowed | 13/13 | **20/20 (100 %)** |
+| WB-C8 | 1-3-4-7-8-13 | admin, booking already cancelled → 400 | 13/13 | 20/20 |
+| WB-C9 | 1-3-4-5-7-9-10-11-12-13 | owner, departure equal to `now` → 400 | 13/13 | 20/20 |
+
+The first three tests already run every statement (100 %), but they take only 75 % of the branches. They never test edge 5→6, *a passenger cannot cancel someone else's booking*. So a test set with 100 % statement coverage would still pass if the ownership check were deleted. Branch coverage finds that gap; statement coverage does not. WB-C4 … C7 add the missing edges, and WB-C8 and C9 complete the 9 independent paths.
+
+**Example 2: `assertTextFields`, a loop** (`utils/validate.js`, FR-01, FR-05). It rejects a name, phone or address sent as an object or array instead of text.
+
+![Control-flow graph of assertTextFields](testing/evidence/white-box/cfg-assertTextFields.png)
+
+N = 6, E = 9, P = 4, so V(G) = 9 − 6 + 2 = 4 + 1 = **5**.
+
+| Test set | Tests | Statement | Branch |
+|---|---|---|---|
+| Statement set | WB-T1 (an object → 400) | 6/6 (100 %) | 5/9 (56 %) |
+| + branch set | WB-T2 … T5 (no fields; null; text; a number) | 6/6 (100 %) | 9/9 (100 %) |
+| Loop coverage | WB-T2 (0 times), WB-T3 … T5 (once), WB-T6 (4 fields; 10 000 fields within a 100 ms timeout) | | |
+
+**Example 3: `pricePerSeat`** (`config/pricing.js`, FR-09, NFR-S05). The function has no `if` statement. Its four decisions are hidden in `?.`, `??`, `||` and `Math.max`.
+
+![Control-flow graph of pricePerSeat](testing/evidence/white-box/cfg-pricePerSeat.png)
+
+N = 12, E = 15, P = 4, so V(G) = 15 − 12 + 2 = 4 + 1 = **5**.
+
+| Test set | Tests | Statement (CFG nodes) | Branch (CFG edges) | c8 report |
+|---|---|---|---|---|
+| Statement set | WB-P1 (100 km, economy → 50.00) | 9/12 | 8/15 | 100 % statements, **50 % branches (2/4)** |
+| + branch set | WB-P2 (no class), WB-P4 (no distance → minimum fare) | 12/12 | 15/15 | 100 % statements, **100 % branches (5/5)** |
+| + basis paths | WB-P3 (unknown class), WB-P5 (10 km → minimum fare) | 12/12 | 15/15 | 5 of 5 independent paths |
+
+The c8 report shows the same result as the hand analysis. After WB-P1 alone every line is green, but the `??` and `||` parts are marked as branches not taken. After the branch set nothing is marked:
+
+![c8 report for pricing.js after the statement set](testing/evidence/white-box/c8-pricing-statement-set.png)
+
+![c8 report for pricing.js after the branch set](testing/evidence/white-box/c8-pricing-branch-set.png)
+
+*Functions 1/2:* the second function in the file is covered by the pricing unit tests, not by this set.
+
+c8 measures V8 block coverage. It does not split `a && b` into two decisions, so for Examples 1 and 2 it already shows 100 % branches after the statement set. The CFGs show that only 75 % and 56 % of the edges were taken. JaCoCo counts each condition separately. This is why the CFG is still drawn by hand.
+
+A fourth test, WB-P6 (*a first-class seat is charged the first-class rate*), is marked `skip`, the `node:test` form of `@Ignore`. It waits for EV-09, because bookings use the economy rate today (C-09). It is not counted as a test case.
+
+**Mocking.** The route-planner controller receives its planner as a parameter, so the tests give it a mock:
+
+- **WB-M1:** a valid query calls the mock once, with the parsed input (`verify(times(1))`).
+- **WB-M2:** a bad train-id list never calls it (`verify(never())`).
+- **WB-M3:** a failing planner gives a generic 500, and a spy on `console.error` shows that the error is logged once.
+
+**Results.** All 23 white-box tests pass. Each of the three functions reaches 100 % statement coverage and 100 % branch coverage, and runs all of its independent paths. The whole backend, under unit, integration and security tests, is covered at 88.8 % of lines and 84.1 % of branches:
+
+![c8 coverage summary, unit + integration + security](testing/evidence/coverage-system.png)
+
+![Test results of the white-box tests](testing/evidence/white-box/whitebox-test-run.png)
 
 ---
 
@@ -1298,7 +1398,7 @@ The full database schema is in `backend/src/queries/schema.sql`.
 
 ### Appendix D — Demonstration Data
 
-`docker/seed.sql` is loaded automatically on the first `docker compose up` and provides a complete demo, generated by `scripts/generate-seed.mjs`: 22 stations in the main Egyptian cities (with coordinates for the route planner), 78 routes with distances, about 110 express, regional and sleeper trains with economy/business/first carriages and generated seats, a daily timetable of about 270 departures (14 a day each way between Cairo and Alexandria; no train is ever on two journeys at once), journeys created relative to `NOW()` so that upcoming trips always exist, completed journeys with recorded delays (input for delay prediction), and six months of booking history (live and cancelled) from about 75 passengers. Every station has a direct line to Cairo Ramses, and a daily wave of trains (arriving at Cairo by 10:30, leaving at 11:15) lets any station reach any other one every day with at most one change. Counts vary slightly with the day the database is initialised; see the header of `docker/seed.sql`. Seeded accounts:
+`docker/seed.sql`, generated by `scripts/generate-seed.mjs`, is loaded automatically on the first `docker compose up`. It holds 22 stations in the main Egyptian cities (with coordinates for the route planner), 78 routes, about 110 express and normal trains with economy/business/first carriages, a daily timetable of about 270 departures created relative to `NOW()` (so upcoming trips always exist), completed journeys with recorded delays (input for delay prediction), and six months of booking history (live and cancelled). Every station has a direct line to Cairo Ramses, and a daily wave of trains through Cairo lets any station reach any other one with at most one change. Counts vary slightly with the day the database is initialised; see the header of `docker/seed.sql`. Seeded accounts:
 
 | Role | Email | Password |
 |------|-------|----------|
@@ -1335,7 +1435,7 @@ Each functional requirement is traced to its user objectives, system functions, 
 | FR-19 | UO-17 | SF-20 | `DashboardPage`, report repositories | UAT-13 |
 | FR-20 | all | SF-21 | `authMiddleware.protect`, `roleMiddleware` | UT-AUTH-09; IT-04, 08, 09; E2E-08; ST-05, 12, 13 |
 | FR-21 | UO-28 | SF-23 | `auth.controller.forgotPassword / resetPassword`, `utils/codes` | UT-AUTH-01…04; UAT-04 |
-| FR-22 | UO-29 | SF-24 | `routePlanner.controller`, `routePlanner.service` | UT-RP-01…15; UT-RPC-01…04; UT-RAP-01…05; UAT-14 |
+| FR-22 | UO-29 | SF-24 | `routePlanner.controller`, `routePlanner.service` | UT-RP-01…15; UT-RPC-01…04; UT-RAP-01…07; UAT-14 |
 | FR-23 | UO-30 | SF-25 | `aiDelay.service`, `ai-service/app.py` | UT-RP-08; UT-RPC-05, 06; UAT-14 |
 | FR-24 | UO-24 | SF-19 | `booking.controller.getBookingHistory`, `ticket.repository.updateTicketStatus`, `admin/BookingsPage` | IT-08, 09; UAT-15 |
 | FR-25 | UO-32 | SF-26 | `chatbot.controller`, `services/chatbot/*` | UT-CHAT-01…17; UAT-16 |
@@ -1355,7 +1455,7 @@ Each functional requirement is traced to its user objectives, system functions, 
 8. Brevo (Sendinblue) API Documentation — Transactional email API. Available at: https://developers.brevo.com
 9. TailwindCSS Documentation — Utility-first CSS framework. Available at: https://tailwindcss.com/docs
 10. Framer Motion Documentation — Animation library for React. Available at: https://www.framer.com/motion/
-11. Mermaid Documentation — Diagram syntax used for all models in this document. Available at: https://mermaid.js.org
+11. PlantUML and Mermaid Documentation — Diagram tools used for the models in this document (PlantUML for the use case, class and sequence diagrams; Mermaid for the deployment view). Available at: https://plantuml.com and https://mermaid.js.org
 12. scikit-learn Documentation — RandomForestRegressor. Available at: https://scikit-learn.org
 13. Dijkstra, E. W. (1959). A note on two problems in connexion with graphs. *Numerische Mathematik*, 1, 269–271.
 14. Delling, D., Pajor, T., & Werneck, R. F. (2015). Round-Based Public Transit Routing. *Transportation Science*, 49(3), 591–604.
